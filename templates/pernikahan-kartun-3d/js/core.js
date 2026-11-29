@@ -279,6 +279,8 @@ function makeBB(sheet,opts){
   return {mesh,tex,mat:m};
 }
 W.makeBB=makeBB;
+/* dipakai multi.js (avatar tamu lain) */
+W.scene=scene;W.camera=camera;W.setFrame=setFrame;W.pickView=pickView;W.ROWMAP=ROWMAP;W.extraEnts=[];
 /* bayangan bulat: satu InstancedMesh untuk semua makhluk */
 const SH_MAX=96;
 const shadowMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(0.6,14).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),SH_MAX);
@@ -871,12 +873,14 @@ function update(dt){
   /* ----- entitas scene ----- */
   S.npcs.forEach(n=>updNPC(n,dt,rgt,fwd));
   S.mobs.forEach(m=>updMob(m,dt));
+  if(W.afterUpdate)W.afterUpdate(dt,rgt,fwd);
   S.ups.forEach(f=>f(dt,S));
   /* bayangan */
   let sc=0;
   const put=(x,y,z,r)=>{if(sc>=SH_MAX)return;dummy.position.set(x,y+0.07,z);dummy.scale.setScalar(r);dummy.updateMatrix();shadowMesh.setMatrixAt(sc++,dummy.matrix);};
   if(W.started&&!W.fps)put(pos.x,Math.max(groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-groundAt(pos.x,pos.z))*0.1,0.35,1)*1.1);
   W.ents.forEach(e=>{if(e.mesh.visible&&!(e.kind==='butterfly')&&!(e.kind==='bird'&&e.fly)){const gy=groundAt(e.x,e.z);put(e.x,e.type==='mob'&&e.water!=null?e.water:gy,e.z,(e.type==='npc'?1.0*e.scale:e.sr*1.4)*(e.type==='mob'?clamp(1-(e.y-gy)*0.5,0.4,1):1));}});
+  W.extraEnts.forEach(e=>{if(e.mesh.visible)put(e.x,groundAt(e.x,e.z),e.z,1.0);});
   shadowMesh.count=sc;shadowMesh.instanceMatrix.needsUpdate=true;
 
   /* ----- aksi terdekat + tombol ----- */

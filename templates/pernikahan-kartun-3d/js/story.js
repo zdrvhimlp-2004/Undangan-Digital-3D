@@ -444,6 +444,7 @@ async function begin(){
 /* sinematik pembuka: jalan FPS ke Pak Salim lalu berbincang */
 async function intro(){
   const S=W.S,n=S.salim;
+  let skipped=false,bobT=null;   /* dideklarasikan lebih awal: tombol lewati bisa ditekan sebelum jalan dimulai */
   W.cine={onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
   document.body.classList.add('cine');
   W.chapterCard('Bab 1','Gerbang Walimah',"Perjalanan menuju walimatul 'urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan);
@@ -452,7 +453,7 @@ async function intro(){
   W.cam.yaw=W.cam.yawT=Math.atan2(-dx/dl,-dz/dl);W.st.faceX=dx/dl;W.st.faceZ=dz/dl;
   W.fps=true;W.fpsPitch=-0.03;W.cam.tx=W.pos.x;W.cam.tz=W.pos.z;
   await sleep(1700);
-  let skipped=false,bobT=setInterval(()=>{W.fpsBob=Math.sin(performance.now()/1000*9.5)*0.05;},16);
+  bobT=setInterval(()=>{W.fpsBob=Math.sin(performance.now()/1000*9.5)*0.05;},16);
   function skipWalk(){if(skipped)return;skipped=true;W.pos.set(gx,S.H(gx,gz),gz);const cm=W.cineMove;W.cineMove=null;cm&&cm.res&&cm.res();}
   const onPtr=()=>skipWalk();W.canvas.addEventListener('pointerdown',onPtr);
   await new Promise(res=>{W.cineMove={x:gx,z:gz,stop:0.35,speed:4.4,res};});

@@ -10,6 +10,13 @@
    ===================================================================== */
 window.UNDANGAN = {
 
+  /* ---------- room tamu (opsional) ----------
+     Aktif otomatis bila undangan dibuka lewat server.js dan admin mengaktifkan room.
+     Hapus tanda komentar untuk mematikan atau mengarahkan ke server lain:
+  multi: { enabled: false },
+  multi: { slug: 'nama-undangan', server: 'https://undangan.domainmu.com' },
+  */
+
   /* ---------- mempelai ---------- */
   pria: {
     nama: 'Ahmad Fauzi',

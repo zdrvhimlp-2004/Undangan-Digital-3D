@@ -1,0 +1,6 @@
+node_modules/
+# data server (akun admin, daftar undangan, room)
+data/
+# undangan pelanggan dibuat/diunggah lewat admin, jangan ikut git
+undangan/*
+!undangan/.gitkeep

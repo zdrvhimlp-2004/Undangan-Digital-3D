@@ -1,96 +1,144 @@
-# Undangan Walimah 3D (2.5D)
+# Undangan Kartun
 
-Undangan pernikahan berupa **dunia kecil yang bisa dijelajahi**, dibuat dengan gaya yang sama seperti
-[Digital War](https://github.com/zdrvhimlp-2004/Digital-War-): sprite pixel-art 2.5D (karakter **tanpa wajah**,
-8 arah pandang) di atas dunia low-poly Three.js, dengan siklus siang-malam, audio sintetis, joystick di HP,
-tombol aksi `E`, dan dialog sinematik dengan teks mengetik.
+Tiga hal dalam satu repo, tanpa dependency (cukup Node.js 18+):
 
-Tamu "berjalan" menuju acara walimah: bicara dengan warga, membuka gerbang, mengelus kelinci, mengumpulkan
-melati, mengisi buku tamu, lalu sampai di pelaminan dan bertemu kedua mempelai. Di akhir, kartu undangan resmi
-(tanggal, tempat, hitung mundur, peta, kalender, konfirmasi WhatsApp) terbuka.
-
-Tanpa dependensi dan tanpa langkah build: cukup file statis.
-
-## Mengganti isi undangan
-
-**Edit satu file saja: [`config.js`](config.js).** Nama mempelai, orang tua, tanggal, jam, tempat, alamat,
-tautan peta, nomor WhatsApp, kisah, hidangan, dan susunan acara semuanya dibaca dari sana. Data di dalamnya
-hanyalah contoh.
-
-Nama tamu bisa dipersonalisasi lewat tautan:
-
-```
-https://domainmu/index.html?to=Budi+Santoso
-```
-
-Jam di dalam dunia adalah **simulasi menuju jam acara**: Bab 1 dimulai 3 jam sebelum acara dan Bab 4 tepat pada
-jam acara (jika acara sore atau malam, langitnya ikut senja atau malam dan lampu-lampu menyala).
-Hitung mundur di layar memakai tanggal asli acara.
+1. **Landing page** (`index.html`) untuk menjual undangan pernikahan kartun, lengkap dengan contoh dan tombol
+   WhatsApp penjual (**0821-3250-3180**).
+2. **Server** (`server.js`) yang menyajikan semuanya, menyediakan API, dan menjalankan **room**: tamu yang membuka
+   undangan bisa saling bertemu dan ngobrol. Minimal dan maksimal tamu per room diatur dari admin.
+3. **Halaman admin** (`/admin`) untuk menggandakan template menjadi undangan, mengunggah undangan, dan mengatur room.
 
 ## Menjalankan
 
-Buka lewat server statis apa pun (tidak bisa dari `file://` karena browser membatasi beberapa fitur).
-
 ```bash
-python3 -m http.server 8080      # lalu buka http://localhost:8080
-# atau: npx serve .
+node server.js            # atau: npm start
+PORT=8080 node server.js
 ```
 
-Untuk dipublikasikan: **GitHub Pages**, Netlify, Cloudflare Pages, atau hosting statis lain. Seluruh isi folder ini
-diunggah apa adanya (Three.js sudah disertakan di `vendor/`). Font Poppins, Playfair Display, dan Amiri dimuat dari
-Google Fonts; bila gagal, tampilan memakai font cadangan.
+Saat pertama kali dijalankan, server membuat akun admin dan **menampilkan password acak sekali di terminal**
+(pengguna `admin`). Ganti di `/admin` › Pengaturan. Untuk menentukan sendiri: `ADMIN_PASSWORD=... node server.js`
+(hanya dipakai saat akun dibuat pertama kali).
 
-## Skenario
+| URL | Isi |
+|---|---|
+| `/` | landing page penjualan |
+| `/admin` | halaman admin |
+| `/templates/<id>/` | template (sekaligus demo di landing page) |
+| `/undangan/<slug>/` | undangan pelanggan |
 
-| Bab | Scene | Yang terjadi |
+| Env | Fungsi | Bawaan |
 |---|---|---|
-| 1 | **Gerbang Walimah** | Sinematik pembuka (jalan sudut pandang orang pertama) lalu bicara dengan Pak Salim. Kunci gerbang dibawa Dito: elus 2 kelinci, ambil kunci, buka gerbang. |
-| 2 | **Taman Kelinci** | Bu Rina kehilangan 3 tangkai melati. Cari yang berkilau, rangkai buket. Kakek Hasan bercerita tentang mempelai, makna walimah, dan doa. Ada kolam, bebek, ikan koi, kucing, kincir angin, dan ayunan. |
-| 3 | **Halaman Walimah** | Mbak Rani (penerima tamu): informasi acara, **buku tamu**, **konfirmasi kehadiran** lewat WhatsApp. Ada hidangan, kandang kambing, dan photobooth (foto bisa diunduh). |
-| 4 | **Pelaminan** | Sapa mempelai pria, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah)**, orang tua, dan pembawa acara. Serahkan buket melati. Acara "dibuka" tepat pada jam acara dan **kartu undangan** muncul. |
+| `PORT`, `HOST` | alamat server | `3000`, `0.0.0.0` |
+| `DATA_FILE` | berkas data (admin, undangan, room) | `data/data.json` |
+| `INVITES_DIR` | folder undangan | `undangan/` |
+| `TEMPLATES_DIR` | folder template | `templates/` |
+| `MAX_UPLOAD_MB` | batas ukuran ZIP | `60` |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, acak |
+| `TRUST_PROXY=1` | pakai `X-Forwarded-For` di belakang reverse proxy | mati |
 
-Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan musik, suara, serta kualitas.
-
-## Kontrol
-
-| Aksi | Keyboard | HP |
-|---|---|---|
-| Jalan / lari | WASD atau panah / Shift | joystick (setengah layar kiri) |
-| Kamera | seret mouse, Q / R, roda mouse zoom | geser layar kanan |
-| Lompat | Spasi | tombol Lompat |
-| Bicara / aksi | E atau Enter | tombol Aksi |
-| Lanjut dialog / pilih jawaban | Spasi, Enter, E / angka 1-4 | ketuk kotak dialog |
-| Lewati dialog | Esc | tombol "Lewati" |
-| Sembunyikan tombol | H | ikon kotak-kotak |
-
-## Dibuat agar ringan
-
-- **Setiap scene dibangun saat dimasuki dan dibuang saat ditinggalkan** (geometri, material, dan tekstur dilepas),
-  jadi memori tidak menumpuk. Hanya satu scene yang hidup pada satu waktu.
-- Mesh statis digabung per material saat scene selesai dibangun, pohon dan bunga memakai `InstancedMesh`, semua
-  bayangan makhluk satu `InstancedMesh`, semua cahaya lampu satu `Points`, semua partikel satu `Points`.
-  Ukuran terukur (render software, bukan GPU): sekitar 50-75 draw call per scene.
-- **Mode ringan** (otomatis pada layar sentuh; bisa diubah di layar awal atau menu): tanpa antialias, resolusi 1x,
-  pohon, bunga, dan hewan dikurangi sekitar 45%, kelopak bunga lebih jarang.
-- Musik latar dan efek suara dibuat langsung dengan WebAudio, tanpa berkas audio.
-- Semua gambar adalah pixel-art prosedural yang digambar lewat kode, tanpa berkas gambar.
+Di belakang reverse proxy (Nginx, Caddy) pastikan **WebSocket** diteruskan untuk path `/ws`.
 
 ## Struktur
 
 ```
-index.html        markup dan CSS (kartu, HUD, dialog)
-config.js         DATA UNDANGAN, edit di sini
-js/core.js        mesin: renderer, siang-malam, partikel, audio, input, dialog, manajer scene, AI hewan
-js/sprites.js     pixel-art manusia (tanpa wajah) dan hewan
-js/scenes.js      empat scene dunia
-js/story.js       skenario, dialog NPC, quest, kartu undangan, buku tamu, RSVP
-vendor/           Three.js r128 (lisensi MIT)
+index.html                  landing page (root)
+admin.html                  halaman admin (dilayani di /admin)
+server.js                   server, API, room WebSocket
+assets/                     gambar landing page (tangkapan layar asli) dan ikon
+templates/<id>/             template: index.html + aset (+ config.js, template.json)
+  pernikahan-kartun-3d/     template bawaan: undangan kartun 2.5D
+undangan/<slug>/            undangan pelanggan (diisi dari admin; tidak masuk git)
+data/data.json              akun admin, daftar undangan, room (tidak masuk git)
 ```
 
-Menambah NPC: panggil `W.addNPC(S, {name, role, look, x, z, talk})` di scene dan tulis dialognya di `story.js`
-dengan `await say(npc, '...')` dan `await W.choose([...])`. Tampilan baru ditambah di `W.LOOKS` pada `sprites.js`.
+Landing page tetap utuh di hosting statis (GitHub Pages dan sejenisnya); yang butuh server hanya admin, room, dan
+daftar contoh tambahan.
 
-## Catatan
+## Membuat undangan
 
-- Buku tamu tersimpan di perangkat tamu (localStorage) dan bisa dikirim ke panitia lewat WhatsApp; tidak ada server.
-- Semua karakter dan hewan sengaja digambar tanpa mata, hidung, dan mulut.
+Di `/admin` ada tiga cara:
+
+- **Gandakan template**: tab Undangan › *Buat dari template*. Pilih template, isi nama, tanggal, tempat, dan seterusnya
+  (kolom cepat atau JSON lengkap). Server menyalin template ke `undangan/<slug>/` dan menulis `config.js`.
+- **Unggah ZIP**: tab Undangan › *Unggah ZIP*. ZIP berisi `index.html` (boleh di dalam satu folder). Diekstrak ke
+  `undangan/<slug>/`.
+- **Taruh folder langsung**: salin folder (harus ada `index.html`) ke `undangan/` lewat FTP/scp. Otomatis terdaftar
+  dan muncul di admin.
+
+Tautan undangan: `https://domainmu/undangan/<slug>/`. Nama tamu: tambahkan `?to=Budi+Santoso`. Di admin ada
+pembuat tautan per tamu beserta tombol kirim WhatsApp.
+
+Template baru: tab Template › *Unggah template (ZIP)*. Agar bisa diisi lewat admin, sertakan `config.js` yang
+mendefinisikan `window.UNDANGAN = {...}`. Template yang belum punya `config.js` tetap bisa digandakan apa adanya.
+
+## Room: bertemu dan ngobrol
+
+Setiap undangan punya satu atau lebih room. Tamu otomatis masuk ke room pertama yang belum penuh. Pengaturan
+(admin › Undangan › Kelola › *Room & obrolan*):
+
+| Pengaturan | Arti |
+|---|---|
+| Aktif | mati = undangan berjalan sendiri tanpa room |
+| **Minimal tamu** | selama tamu di room kurang dari ini, room "menunggu": tamu lain belum terlihat dan chat belum terbuka |
+| **Maksimal tamu** | kapasitas room (1 sampai 200). Yang penuh menolak tamu baru |
+| Buat room otomatis | bila semua room penuh dibuatkan room baru (sampai batas jumlah room); room otomatis dihapus saat kosong |
+| Obrolan | mati = tamu hanya saling melihat |
+| Panjang pesan | batas karakter per pesan |
+
+Admin juga bisa menambah, mengganti nama, mengubah min/maks, dan menutup room tertentu, melihat tamu yang sedang
+online, dan mengeluarkan tamu. Menurunkan maksimal di bawah jumlah tamu saat ini tidak mengeluarkan siapa pun;
+hanya menahan tamu baru.
+
+Tamu dapat menyalin tautan room (`?room=ID`) untuk mengajak teman ke room yang sama. Demo di landing page juga
+memakai room (`demo-<id-template>`), jadi pengunjung demo bisa saling bertemu. Atur atau matikan lewat admin
+(Undangan › Demo ...) bila tidak diinginkan.
+
+## API
+
+### Publik
+
+| | |
+|---|---|
+| `GET /api/katalog` | `{whatsapp, templates[], contoh[]}`: dipakai landing page |
+| `GET /api/rooms/<slug>` | `{enabled, chat, chatMax, rooms:[{id,name,n,min,max,active,full}]}` |
+| `WS /ws` | protokol room di bawah |
+
+### Protokol WebSocket (JSON)
+
+Klien → server
+
+| Pesan | Fungsi |
+|---|---|
+| `{t:'join', inv, room?, name, look, scene}` | masuk (tanpa `room` = otomatis; mengirim lagi = pindah room) |
+| `{t:'pos', s, x, y, z, fx, fz, mv}` | posisi, arah, dan status berjalan (±10 kali per detik) |
+| `{t:'chat', m}` | kirim pesan |
+| `{t:'wave'}` | lambaikan tangan |
+
+Server → klien: `welcome` (id, room, tamu lain, riwayat), `join`, `leave`, `state` (jumlah, aktif/menunggu),
+`snap` (posisi tamu di scene yang sama), `chat`, `wave`, `err` (`full`, `waiting`, `slow`, `nochat`, `disabled`,
+`notfound`), `kicked`, `closed`.
+
+Batas di server: pesan maksimal 4 KB, pesan chat dibatasi laju, posisi dibatasi ±25 kali per detik, koneksi per
+IP dibatasi, wajib `join` dalam 10 detik, teks dibersihkan dari karakter kontrol dan `<` `>`.
+
+### Admin (`/api/admin/...`, cookie sesi + header `X-Admin: 1`)
+
+`login`, `logout`, `me`, `password`, `overview`, `settings`; `templates/upload`, `templates/<id>` (DELETE),
+`templates/<id>/data`; `invitations` (POST dari template), `invitations/upload` (POST ZIP),
+`invitations/<slug>` (PUT/DELETE), `invitations/<slug>/data` (GET/PUT);
+`invitations/<slug>/rooms`, `.../rooms/<id>` (PUT/DELETE), `.../rooms/<id>/kick`.
+
+## Keamanan
+
+- Admin memakai cookie `HttpOnly; SameSite=Strict`, password di-hash (scrypt), percobaan login dibatasi.
+- Server hanya menyajikan `index.html`, `/admin`, `templates/`, `undangan/`, dan `assets/`; berkas dengan awalan
+  titik tidak dilayani. ZIP diperiksa (tanpa `..`, symlink, atau terenkripsi; batas jumlah dan ukuran isi) dan
+  diekstrak ke folder sementara lebih dulu.
+- **Hanya unggah ZIP dan template yang kamu percayai.** Skrip di dalamnya berjalan di browser tamu, satu origin
+  dengan admin, dan `config.js` dibaca server dalam sandbox `vm` (bukan batas keamanan yang kuat).
+- Pasang HTTPS di depan server (reverse proxy) untuk produksi.
+
+## Pengujian
+
+`server.js` tidak punya suite uji di repo. Alur API, ZIP (termasuk ZIP berbahaya), room (min/maks, penuh,
+pindah otomatis, kick, tutup), dan klien browser dua sampai tiga tamu sudah diuji manual dengan skrip sementara.

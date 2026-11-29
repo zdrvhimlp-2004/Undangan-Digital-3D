@@ -1,0 +1,1035 @@
+#!/usr/bin/env node
+/*
+ * SERVER UNDANGAN — satu file, tanpa dependency (cukup Node.js 18+)
+ *
+ *   node server.js            -> http://localhost:3000
+ *   PORT=8080 node server.js  -> ganti port
+ *
+ * Halaman:
+ *   /                     landing page penjualan (index.html di root)
+ *   /admin                halaman admin (template, undangan, room, pengaturan)
+ *   /templates/<id>/      template undangan (juga berfungsi sebagai contoh/demo)
+ *   /undangan/<slug>/     undangan milik pelanggan (dibuat dari admin atau diunggah ke folder ini)
+ *
+ * API publik (dipakai landing page dan index.html undangan):
+ *   GET  /api/katalog           daftar template + contoh + nomor WhatsApp penjual
+ *   GET  /api/rooms/<slug>      daftar room undangan dan jumlah tamu yang sedang online
+ *   WS   /ws                    room: tamu saling bertemu dan ngobrol (lihat README)
+ *
+ * API admin (cookie sesi): /api/admin/...  (lihat README)
+ *
+ * Data (akun admin, undangan, room) disimpan di data/data.json (ubah dengan env DATA_FILE).
+ */
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const zlib = require('zlib');
+const vm = require('vm');
+
+/* ====================================================================
+ *  KONFIGURASI
+ * ==================================================================== */
+const ROOT = __dirname;
+const PORT = parseInt(process.env.PORT, 10) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+const DATA_FILE = process.env.DATA_FILE || path.join(ROOT, 'data', 'data.json');
+const TEMPLATES_DIR = path.resolve(process.env.TEMPLATES_DIR || path.join(ROOT, 'templates'));
+const INVITES_DIR = path.resolve(process.env.INVITES_DIR || path.join(ROOT, 'undangan'));
+const MAX_UPLOAD = (parseInt(process.env.MAX_UPLOAD_MB, 10) || 60) * 1024 * 1024;
+const MAX_UNZIPPED = 300 * 1024 * 1024;
+const MAX_ZIP_FILES = 4000;
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const MAX_CONN_PER_IP = parseInt(process.env.MAX_CONN_PER_IP, 10) || 30;
+const WA_DEFAULT = '6282132503180';
+
+const ROOM_LIMIT = 200;           // batas keras kapasitas satu room
+const CHAT_HISTORY = 40;
+const TICK_MS = 100;
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const WS_MAX_PAYLOAD = 4096;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const now = () => Date.now();
+
+/* ====================================================================
+ *  UTIL
+ * ==================================================================== */
+function httpErr(code, message) { const e = new Error(message); e.status = code; return e; }
+function num(v, min, max, def) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return def;
+  return Math.max(min, Math.min(max, n));
+}
+const CTRL_RE = new RegExp('[\\u0000-\\u001f\\u007f<>\\u200b-\\u200f\\u2028-\\u202e\\u2066-\\u2069\\ufeff]', 'g');
+function cleanText(s, max) {
+  const t = String(s == null ? '' : s)
+    .replace(CTRL_RE, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return Array.from(t).slice(0, max).join('');
+}
+function cleanSlug(s) {
+  const t = String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
+  return t;
+}
+function validSlug(s) { return typeof s === 'string' && s.length >= 2 && s.length <= 40 && SLUG_RE.test(s); }
+function cleanPhone(s) {
+  let d = String(s || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  return d.length >= 9 && d.length <= 16 ? d : '';
+}
+function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 32).toString('hex'); }
+function sameHex(a, b) {
+  const x = Buffer.from(String(a), 'hex'), y = Buffer.from(String(b), 'hex');
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+function rid(n) { return crypto.randomBytes(n).toString('hex'); }
+function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
+function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
+function rmrf(p) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { } }
+
+/* ====================================================================
+ *  DATA (JSON di disk)
+ * ==================================================================== */
+const ROOM_DEFAULTS = { enabled: true, min: 1, max: 20, chat: true, chatMax: 140, autoCreate: true, maxRooms: 10 };
+
+function normRoomCfg(c, base) {
+  const b = Object.assign({}, ROOM_DEFAULTS, base || {});
+  c = c || {};
+  const max = num(c.max != null ? c.max : b.max, 1, ROOM_LIMIT, b.max);
+  const min = Math.min(num(c.min != null ? c.min : b.min, 1, ROOM_LIMIT, b.min), max);
+  return {
+    enabled: c.enabled != null ? !!c.enabled : !!b.enabled,
+    min, max,
+    chat: c.chat != null ? !!c.chat : !!b.chat,
+    chatMax: num(c.chatMax != null ? c.chatMax : b.chatMax, 20, 400, b.chatMax),
+    autoCreate: c.autoCreate != null ? !!c.autoCreate : !!b.autoCreate,
+    maxRooms: num(c.maxRooms != null ? c.maxRooms : b.maxRooms, 1, 100, b.maxRooms)
+  };
+}
+
+function freshDB() {
+  const first = !process.env.ADMIN_PASSWORD;
+  const pw = process.env.ADMIN_PASSWORD || rid(5);
+  const salt = rid(16);
+  const user = process.env.ADMIN_USER || 'admin';
+  console.log('\n  Akun admin dibuat.\n  Pengguna : ' + user + '\n  Password : ' + pw + (first ? '\n  (hanya ditampilkan sekali; ganti di halaman admin > Pengaturan)' : '') + '\n');
+  return {
+    v: 1,
+    admin: { user, salt, hash: hashPw(pw, salt), initial: first },
+    settings: { whatsapp: WA_DEFAULT },
+    defaults: Object.assign({}, ROOM_DEFAULTS),
+    invitations: {},
+    rooms: {}
+  };
+}
+function loadDB() {
+  let j = null;
+  try { j = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') console.error('Gagal membaca ' + DATA_FILE + ':', e.message); }
+  if (!j || !j.admin) { j = freshDB(); }
+  j.settings = Object.assign({ whatsapp: WA_DEFAULT }, j.settings);
+  j.defaults = normRoomCfg(j.defaults);
+  j.invitations = j.invitations || {};
+  j.rooms = j.rooms || {};
+  return j;
+}
+const DB = loadDB();
+let saveTimer = null;
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(DB, null, 1));
+    fs.renameSync(tmp, DATA_FILE);
+  } catch (e) { console.error('Gagal menyimpan data:', e.message); }
+}
+function save() { if (!saveTimer) saveTimer = setTimeout(saveNow, 150); }
+saveNow();
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); process.exit(0); });
+
+/* ====================================================================
+ *  TEMPLATE & UNDANGAN (folder)
+ * ==================================================================== */
+function templateDir(id) { return validSlug(id) ? path.join(TEMPLATES_DIR, id) : null; }
+function inviteDir(slug) { return validSlug(slug) ? path.join(INVITES_DIR, slug) : null; }
+
+function readTemplateMeta(id) {
+  const dir = templateDir(id);
+  if (!dir || !isFile(path.join(dir, 'index.html'))) return null;
+  let m = {};
+  try { m = JSON.parse(fs.readFileSync(path.join(dir, 'template.json'), 'utf8')); } catch (e) { }
+  const preview = ['preview.jpg', 'preview.png', 'preview.webp'].find(f => isFile(path.join(dir, f)));
+  return {
+    id,
+    name: cleanText(m.name || id, 80),
+    description: cleanText(m.description || '', 300),
+    category: cleanText(m.category || 'Pernikahan', 40),
+    hasConfig: isFile(path.join(dir, 'config.js')),
+    demo: '/templates/' + id + '/',
+    preview: preview ? '/templates/' + id + '/' + preview : null
+  };
+}
+function listTemplates() {
+  let names = [];
+  try { names = fs.readdirSync(TEMPLATES_DIR, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch (e) { }
+  return names.sort().map(readTemplateMeta).filter(Boolean);
+}
+
+/* Membaca window.UNDANGAN dari config.js tanpa menjalankan apa pun selain skrip itu sendiri (di vm terbatas). */
+function readConfigFile(dir) {
+  const f = path.join(dir, 'config.js');
+  if (!isFile(f) || fs.statSync(f).size > 400 * 1024) return null;
+  const sandbox = Object.create(null);
+  sandbox.window = {};
+  const ctx = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } });
+  try { vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { timeout: 1000 }); } catch (e) { throw httpErr(422, 'config.js tidak bisa dibaca: ' + e.message); }
+  const d = sandbox.window && sandbox.window.UNDANGAN;
+  if (!d || typeof d !== 'object') return null;
+  return JSON.parse(JSON.stringify(d));
+}
+function configJs(data, title) {
+  return '/* =====================================================================\n' +
+    '   DATA UNDANGAN: ' + String(title || '').replace(/\*\//g, '') + '\n' +
+    '   Dibuat oleh server undangan. Boleh diubah lewat halaman admin\n' +
+    '   (Undangan > Data) atau langsung di file ini.\n' +
+    '   ===================================================================== */\n' +
+    'window.UNDANGAN = ' + JSON.stringify(data, null, 2) + ';\n';
+}
+function copyTemplate(id, dest) {
+  const src = templateDir(id);
+  const skip = new Set(['template.json', 'README.md', 'preview.jpg', 'preview.png', 'preview.webp']);
+  fs.cpSync(src, dest, {
+    recursive: true,
+    filter: (s) => !skip.has(path.relative(src, s)) && !path.basename(s).startsWith('.')
+  });
+}
+
+/* ---------- ZIP (pembaca minimal; inflate lewat zlib bawaan) ---------- */
+function readZip(buf) {
+  if (buf.length < 22) throw httpErr(400, 'File ZIP tidak valid.');
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw httpErr(400, 'File ZIP tidak valid (bukan arsip .zip).');
+  const total = buf.readUInt16LE(eocd + 10), cdOff = buf.readUInt32LE(eocd + 16);
+  if (total === 0xffff || cdOff === 0xffffffff) throw httpErr(400, 'ZIP64 tidak didukung. Kompres ulang dengan ZIP biasa.');
+  const out = [];
+  let p = cdOff;
+  for (let i = 0; i < total; i++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw httpErr(400, 'Struktur ZIP rusak.');
+    const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10);
+    const csize = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
+    const nl = buf.readUInt16LE(p + 28), el = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32);
+    const ext = buf.readUInt32LE(p + 38), lho = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nl);
+    p += 46 + nl + el + cl;
+    out.push({ name, flags, method, csize, size, ext, lho });
+  }
+  return out;
+}
+function extractZip(buf, dest) {
+  const entries = readZip(buf);
+  const keep = [];
+  for (const e of entries) {
+    let n = e.name.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
+    if (!n || n.endsWith('/')) continue;                       // folder
+    if (((e.ext >>> 16) & 0o170000) === 0o120000) continue;     // symlink
+    const segs = n.split('/');
+    if (n.startsWith('/') || /^[a-zA-Z]:/.test(n) || n.includes('\0') || segs.some(s => s === '..')) throw httpErr(400, 'ZIP berisi path yang tidak aman: ' + cleanText(n, 80));
+    if (segs[0] === '__MACOSX' || segs.some(s => s.startsWith('.')) || segs[segs.length - 1] === 'Thumbs.db') continue;
+    if (e.flags & 1) throw httpErr(400, 'ZIP terenkripsi (password) tidak didukung.');
+    keep.push({ e, segs });
+  }
+  if (!keep.length) throw httpErr(400, 'ZIP kosong.');
+  if (keep.length > MAX_ZIP_FILES) throw httpErr(400, 'ZIP berisi terlalu banyak file (maks ' + MAX_ZIP_FILES + ').');
+  let declared = 0; for (const k of keep) declared += k.e.size;
+  if (declared > MAX_UNZIPPED) throw httpErr(400, 'Isi ZIP terlalu besar setelah diekstrak.');
+  // jika semua file ada di dalam satu folder teratas, buang folder itu
+  let strip = 0;
+  if (keep.every(k => k.segs.length > 1 && k.segs[0] === keep[0].segs[0])) strip = 1;
+  const files = keep.map(k => ({ e: k.e, rel: k.segs.slice(strip).join('/') }));
+  if (!files.some(f => f.rel === 'index.html')) throw httpErr(400, 'ZIP harus memiliki index.html di dalamnya (di tingkat paling atas).');
+  fs.mkdirSync(dest, { recursive: true });
+  let written = 0;
+  for (const f of files) {
+    const e = f.e;
+    if (e.lho + 30 > buf.length || buf.readUInt32LE(e.lho) !== 0x04034b50) throw httpErr(400, 'Struktur ZIP rusak.');
+    const start = e.lho + 30 + buf.readUInt16LE(e.lho + 26) + buf.readUInt16LE(e.lho + 28);
+    const raw = buf.subarray(start, start + e.csize);
+    let data;
+    if (e.method === 0) data = raw;
+    else if (e.method === 8) {
+      try { data = zlib.inflateRawSync(raw, { maxOutputLength: e.size + 1 }); } catch (err) { throw httpErr(400, 'Gagal mengekstrak ' + cleanText(f.rel, 80)); }
+    } else throw httpErr(400, 'Metode kompresi ZIP tidak didukung pada ' + cleanText(f.rel, 80));
+    if (data.length !== e.size) throw httpErr(400, 'Ukuran file tidak cocok pada ' + cleanText(f.rel, 80));
+    written += data.length;
+    if (written > MAX_UNZIPPED) throw httpErr(400, 'Isi ZIP terlalu besar setelah diekstrak.');
+    const target = path.resolve(dest, f.rel);
+    if (target !== dest && !target.startsWith(dest + path.sep)) throw httpErr(400, 'Path tidak aman di ZIP.');
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, data);
+  }
+  return files.length;
+}
+/* ekstrak ke folder sementara dulu, baru dipindah (atomik) */
+function installZip(buf, baseDir, id) {
+  fs.mkdirSync(baseDir, { recursive: true });
+  const tmp = path.join(baseDir, '.tmp-' + rid(6));
+  try {
+    const n = extractZip(buf, tmp);
+    const dest = path.join(baseDir, id);
+    if (fs.existsSync(dest)) throw httpErr(409, 'Sudah ada: ' + id);
+    fs.renameSync(tmp, dest);
+    return n;
+  } finally { rmrf(tmp); }
+}
+
+/* ---------- registri undangan ---------- */
+function newInvitation(slug, title, template, extra) {
+  const inv = Object.assign({
+    slug, title: cleanText(title || slug, 80), template: template || null, created: now(),
+    showOnLanding: false, roomCfg: normRoomCfg({}, DB.defaults)
+  }, extra || {});
+  DB.invitations[slug] = inv;
+  ensureRooms(slug);
+  save();
+  return inv;
+}
+/* folder yang diletakkan manual (mis. diunggah lewat FTP/scp) di undangan/ otomatis terdaftar */
+function adoptFolders() {
+  let names = [];
+  try { names = fs.readdirSync(INVITES_DIR, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch (e) { }
+  for (const n of names) {
+    if (!validSlug(n) || DB.invitations[n]) continue;
+    if (isFile(path.join(INVITES_DIR, n, 'index.html'))) newInvitation(n, n, null);
+  }
+}
+function getInv(slug) {
+  if (typeof slug !== 'string') return null;
+  let inv = DB.invitations[slug];
+  if (inv) {
+    if (inv.demo) { if (!readTemplateMeta(inv.template)) return null; }
+    else if (!isFile(path.join(INVITES_DIR, slug, 'index.html'))) return null;
+    return inv;
+  }
+  if (slug.startsWith('demo-')) {
+    const tid = slug.slice(5);
+    const meta = validSlug(tid) && readTemplateMeta(tid);
+    if (meta) return newInvitation(slug, 'Demo ' + meta.name, tid, { demo: true });
+    return null;
+  }
+  if (validSlug(slug) && isFile(path.join(INVITES_DIR, slug, 'index.html'))) return newInvitation(slug, slug, null);
+  return null;
+}
+function invUrl(inv) { return inv.demo ? '/templates/' + inv.template + '/' : '/undangan/' + inv.slug + '/'; }
+
+/* ---------- definisi room (persisten) ---------- */
+function ensureRooms(slug) {
+  const list = DB.rooms[slug] || (DB.rooms[slug] = []);
+  const inv = DB.invitations[slug];
+  if (!list.length && inv) list.push({ id: rid(3), name: 'Ruang 1', min: inv.roomCfg.min, max: inv.roomCfg.max });
+  return list;
+}
+function roomDef(slug, id) { return (DB.rooms[slug] || []).find(r => r.id === id) || null; }
+function nextRoomName(slug) {
+  const used = new Set((DB.rooms[slug] || []).map(r => r.name));
+  for (let i = 1; i < 1000; i++) { const n = 'Ruang ' + i; if (!used.has(n)) return n; }
+  return 'Ruang ' + rid(2);
+}
+
+/* ====================================================================
+ *  ROOM (memori): pemain, chat, posisi
+ * ==================================================================== */
+const live = new Map();   // slug -> Map(roomId -> room)
+let playerSeq = 0;
+
+function liveRoom(slug, id, create) {
+  let m = live.get(slug);
+  if (!m) { if (!create) return null; m = new Map(); live.set(slug, m); }
+  let r = m.get(id);
+  if (!r && create) { r = { slug, id, players: new Map(), chat: [], dirty: false }; m.set(id, r); }
+  return r || null;
+}
+function roomCount(slug, id) { const r = liveRoom(slug, id); return r ? r.players.size : 0; }
+function roomState(slug, def) {
+  const n = roomCount(slug, def.id);
+  return { id: def.id, name: def.name, n, min: def.min, max: def.max, active: n >= def.min, full: n >= def.max };
+}
+function pubPlayer(p) { return { id: p.id, name: p.name, look: p.look, scene: p.scene }; }
+function sendRoom(room, obj, exceptId) {
+  const s = JSON.stringify(obj);
+  for (const p of room.players.values()) if (p.id !== exceptId && p.joined) p.ws.send(s);
+}
+function broadcastState(slug, id) {
+  const room = liveRoom(slug, id), def = roomDef(slug, id);
+  if (!room || !def) return;
+  const inv = DB.invitations[slug];
+  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && inv.roomCfg.chat) }, roomState(slug, def)));
+}
+function pickRoom(slug, inv, wantId) {
+  const defs = ensureRooms(slug);
+  if (wantId) {
+    const d = roomDef(slug, wantId);
+    if (!d) return { err: 'notfound' };
+    return roomCount(slug, d.id) >= d.max ? { err: 'full' } : { def: d };
+  }
+  for (const d of defs) if (roomCount(slug, d.id) < d.max) return { def: d };
+  if (inv.roomCfg.autoCreate && defs.length < inv.roomCfg.maxRooms) {
+    const d = { id: rid(3), name: nextRoomName(slug), min: inv.roomCfg.min, max: inv.roomCfg.max, auto: true };
+    defs.push(d); save();
+    return { def: d };
+  }
+  return { err: 'full' };
+}
+function leaveRoom(p, silent) {
+  const room = p.room;
+  if (!room) return;
+  room.players.delete(p.id);
+  p.room = null;
+  const wasJoined = p.joined; p.joined = false;
+  if (!silent && wasJoined) {
+    sendRoom(room, { t: 'leave', id: p.id });
+    broadcastState(room.slug, room.id);
+  }
+  if (!room.players.size) {
+    const m = live.get(room.slug);
+    if (m) { m.delete(room.id); if (!m.size) live.delete(room.slug); }
+    const def = roomDef(room.slug, room.id);
+    if (def && def.auto) {   // room otomatis dihapus bila kosong
+      DB.rooms[room.slug] = DB.rooms[room.slug].filter(r => r.id !== def.id);
+      if (!DB.rooms[room.slug].length) ensureRooms(room.slug);
+      save();
+    }
+  }
+}
+function sysMsg(room, text) {
+  const m = { id: 0, name: '', m: text, ts: now(), sys: 1 };
+  room.chat.push(m); if (room.chat.length > CHAT_HISTORY) room.chat.shift();
+  sendRoom(room, { t: 'chat', id: 0, name: '', m: text, ts: m.ts, sys: 1 });
+}
+
+function wsErr(ws, code, message) { ws.send(JSON.stringify({ t: 'err', code, m: message })); }
+
+function onJoin(ws, msg) {
+  const slug = String(msg.inv || '');
+  const inv = getInv(slug);
+  if (!inv) return wsErr(ws, 'notfound', 'Undangan tidak ditemukan.');
+  if (!inv.roomCfg.enabled) return wsErr(ws, 'disabled', 'Room belum diaktifkan untuk undangan ini.');
+  if (ws.player) leaveRoom(ws.player);
+  const picked = pickRoom(slug, inv, msg.room ? String(msg.room) : '');
+  if (picked.err === 'notfound') return wsErr(ws, 'notfound', 'Room tidak ditemukan.');
+  if (picked.err === 'full') return wsErr(ws, 'full', 'Semua room penuh. Coba lagi nanti.');
+  const def = picked.def;
+  const room = liveRoom(slug, def.id, true);
+  const p = ws.player || { id: ++playerSeq, ws };
+  Object.assign(p, {
+    name: cleanText(msg.name, 24) || 'Tamu',
+    look: num(msg.look, 0, 11, 0),
+    scene: /^[a-z0-9_-]{1,20}$/i.test(String(msg.scene || '')) ? String(msg.scene) : 'x',
+    x: 0, y: 0, z: 0, fx: 0, fz: 1, mv: 0, posT: 0, chatTokens: 3, chatT: now(), since: now(), room, joined: true
+  });
+  ws.player = p;
+  room.players.set(p.id, p);
+  ws.send(JSON.stringify({
+    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax,
+    room: roomState(slug, def),
+    players: [...room.players.values()].filter(o => o.id !== p.id).map(pubPlayer),
+    history: room.chat.slice(-CHAT_HISTORY)
+  }));
+  sendRoom(room, { t: 'join', p: pubPlayer(p) }, p.id);
+  broadcastState(slug, def.id);
+  sysMsg(room, p.name + ' bergabung');
+}
+
+function onMessage(ws, str) {
+  if (str.length > WS_MAX_PAYLOAD) return ws.terminate();
+  const t = now();
+  ws.bucket = Math.min(60, (ws.bucket == null ? 60 : ws.bucket) + (t - (ws.bucketT || t)) / 1000 * 30);
+  ws.bucketT = t;
+  if (--ws.bucket < 0) return ws.terminate();   // spam
+  let msg; try { msg = JSON.parse(str); } catch (e) { return; }
+  if (!msg || typeof msg !== 'object') return;
+  const p = ws.player;
+  switch (msg.t) {
+    case 'join': return onJoin(ws, msg);
+    case 'ping': return ws.send('{"t":"pong"}');
+    case 'pos': {
+      if (!p || !p.joined) return;
+      if (t - p.posT < 40) return;
+      p.posT = t;
+      const room = p.room;
+      const sc = String(msg.s || '');
+      if (/^[a-z0-9_-]{1,20}$/i.test(sc)) p.scene = sc;
+      const c = (v, lim) => { v = Number(v); return Number.isFinite(v) ? Math.round(Math.max(-lim, Math.min(lim, v)) * 100) / 100 : 0; };
+      p.x = c(msg.x, 1000); p.y = c(msg.y, 200); p.z = c(msg.z, 1000);
+      p.fx = c(msg.fx, 1); p.fz = c(msg.fz, 1); p.mv = msg.mv ? 1 : 0;
+      room.dirty = true;
+      return;
+    }
+    case 'chat': {
+      if (!p || !p.joined) return;
+      const inv = DB.invitations[p.room.slug], def = roomDef(p.room.slug, p.room.id);
+      if (!inv || !def) return;
+      if (!inv.roomCfg.chat) return wsErr(ws, 'nochat', 'Chat dimatikan untuk undangan ini.');
+      if (p.room.players.size < def.min) return wsErr(ws, 'waiting', 'Room belum aktif. Menunggu tamu lain.');
+      p.chatTokens = Math.min(3, p.chatTokens + (t - p.chatT) / 1000 / 1.0); p.chatT = t;
+      if (p.chatTokens < 1) return wsErr(ws, 'slow', 'Pelan-pelan, jangan terlalu cepat mengirim pesan.');
+      const text = cleanText(msg.m, inv.roomCfg.chatMax);
+      if (!text) return;
+      p.chatTokens -= 1;
+      const m = { id: p.id, name: p.name, m: text, ts: t };
+      p.room.chat.push(m); if (p.room.chat.length > CHAT_HISTORY) p.room.chat.shift();
+      sendRoom(p.room, { t: 'chat', id: p.id, name: p.name, m: text, ts: t });
+      return;
+    }
+    case 'wave': {
+      if (!p || !p.joined) return;
+      const def = roomDef(p.room.slug, p.room.id);
+      if (def && p.room.players.size >= def.min) sendRoom(p.room, { t: 'wave', id: p.id }, p.id);
+      return;
+    }
+    case 'leave': if (p) leaveRoom(p); return;
+  }
+}
+function onClose(ws) {
+  if (ws.player) { const p = ws.player; ws.player = null; leaveRoom(p); }
+}
+
+setInterval(() => {
+  for (const m of live.values()) for (const room of m.values()) {
+    if (!room.dirty) continue;
+    room.dirty = false;
+    const def = roomDef(room.slug, room.id);
+    if (!def || room.players.size < def.min || room.players.size < 2) continue;
+    const byScene = new Map();
+    for (const p of room.players.values()) { let a = byScene.get(p.scene); if (!a) byScene.set(p.scene, a = []); a.push(p); }
+    for (const [scene, list] of byScene) {
+      if (list.length < 2) continue;
+      const msg = JSON.stringify({ t: 'snap', s: scene, p: list.map(p => [p.id, p.x, p.y, p.z, p.fx, p.fz, p.mv]) });
+      for (const p of list) p.ws.send(msg);
+    }
+  }
+}, TICK_MS);
+
+/* ====================================================================
+ *  WEBSOCKET (implementasi minimal, RFC 6455)
+ * ==================================================================== */
+function wsFrame(op, payload) {
+  const len = payload.length;
+  let h;
+  if (len < 126) h = Buffer.from([0x80 | op, len]);
+  else if (len < 65536) { h = Buffer.alloc(4); h[0] = 0x80 | op; h[1] = 126; h.writeUInt16BE(len, 2); }
+  else { h = Buffer.alloc(10); h[0] = 0x80 | op; h[1] = 127; h.writeUInt32BE(0, 2); h.writeUInt32BE(len, 6); }
+  return Buffer.concat([h, payload]);
+}
+const allSockets = new Set();
+const connPerIp = new Map();
+function clientIp(req) {
+  if (TRUST_PROXY) { const f = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim(); if (f) return f; }
+  return String(req.socket.remoteAddress || '?');
+}
+function acceptWebSocket(req, socket) {
+  const key = req.headers['sec-websocket-key'];
+  if (!key || String(req.headers.upgrade || '').toLowerCase() !== 'websocket') { socket.destroy(); return; }
+  const ip = clientIp(req);
+  const c = connPerIp.get(ip) || 0;
+  if (c >= MAX_CONN_PER_IP) { socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n'); socket.destroy(); return; }
+  connPerIp.set(ip, c + 1);
+  const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+  socket.setNoDelay(true);
+  socket.setTimeout(0);
+
+  const ws = {
+    socket, closed: false, alive: true, player: null, buf: Buffer.alloc(0), frag: [], fragOp: 0,
+    send(str) {
+      if (ws.closed) return;
+      if (socket.writableLength > 1024 * 1024) { ws.terminate(); return; }
+      socket.write(wsFrame(1, Buffer.from(str)));
+    },
+    terminate() { if (ws.closed) return; ws.closed = true; try { socket.destroy(); } catch (e) { } finish(); },
+    close() { if (ws.closed) return; try { socket.write(wsFrame(8, Buffer.alloc(0))); socket.end(); } catch (e) { } ws.closed = true; finish(); }
+  };
+  let finished = false;
+  function finish() {
+    if (finished) return; finished = true;
+    allSockets.delete(ws);
+    const n = (connPerIp.get(ip) || 1) - 1; if (n <= 0) connPerIp.delete(ip); else connPerIp.set(ip, n);
+    onClose(ws);
+  }
+  ws.kick = (code, text) => { ws.send(JSON.stringify({ t: 'kicked', code, m: text })); setTimeout(() => ws.close(), 50); };
+  allSockets.add(ws);
+  // wajib join dalam 10 detik
+  const joinTimer = setTimeout(() => { if (!ws.player) ws.terminate(); }, 10000);
+  socket.on('data', chunk => {
+    ws.buf = ws.buf.length ? Buffer.concat([ws.buf, chunk]) : chunk;
+    if (ws.buf.length > WS_MAX_PAYLOAD * 8) return ws.terminate();
+    for (;;) {
+      const b = ws.buf;
+      if (b.length < 2) break;
+      const fin = !!(b[0] & 0x80), op = b[0] & 0x0f, masked = !!(b[1] & 0x80);
+      let len = b[1] & 0x7f, off = 2;
+      if (len === 126) { if (b.length < 4) break; len = b.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (b.length < 10) break; if (b.readUInt32BE(2) !== 0) return ws.terminate(); len = b.readUInt32BE(6); off = 10; }
+      if (len > WS_MAX_PAYLOAD || !masked) return ws.terminate();
+      if (b.length < off + 4 + len) break;
+      const mask = b.subarray(off, off + 4);
+      const payload = Buffer.from(b.subarray(off + 4, off + 4 + len));
+      for (let i = 0; i < len; i++) payload[i] ^= mask[i & 3];
+      ws.buf = b.subarray(off + 4 + len);
+      if (op === 8) { ws.close(); return; }
+      if (op === 9) { if (!ws.closed) socket.write(wsFrame(10, payload)); continue; }
+      if (op === 10) { ws.alive = true; continue; }
+      if (op === 1 || op === 2) { ws.fragOp = op; ws.frag = [payload]; }
+      else if (op === 0) ws.frag.push(payload);
+      else continue;
+      if (fin) {
+        const full = Buffer.concat(ws.frag); ws.frag = [];
+        if (ws.fragOp === 1) { try { onMessage(ws, full.toString('utf8')); } catch (e) { console.error('ws error:', e); } }
+      }
+    }
+  });
+  socket.on('close', () => { clearTimeout(joinTimer); ws.closed = true; finish(); });
+  socket.on('error', () => { });
+}
+setInterval(() => {
+  for (const ws of allSockets) {
+    if (!ws.alive) { ws.terminate(); continue; }
+    ws.alive = false;
+    try { ws.socket.write(wsFrame(9, Buffer.alloc(0))); } catch (e) { }
+  }
+}, 20000);
+
+/* ====================================================================
+ *  SESI ADMIN
+ * ==================================================================== */
+const sessions = new Map();   // token -> expiry
+const SESSION_MS = 12 * 3600 * 1000;
+const loginFails = new Map(); // ip -> {n, until}
+function parseCookies(req) {
+  const out = {};
+  String(req.headers.cookie || '').split(';').forEach(c => { const i = c.indexOf('='); if (i > 0) out[c.slice(0, i).trim()] = c.slice(i + 1).trim(); });
+  return out;
+}
+function authOf(req) {
+  const tok = parseCookies(req).sid;
+  const exp = tok && sessions.get(tok);
+  if (!exp) return null;
+  if (exp < now()) { sessions.delete(tok); return null; }
+  return tok;
+}
+setInterval(() => { const t = now(); for (const [k, v] of sessions) if (v < t) sessions.delete(k); for (const [k, v] of loginFails) if (v.until < t) loginFails.delete(k); }, 60000);
+
+/* ====================================================================
+ *  HTTP: util
+ * ==================================================================== */
+const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
+function json(res, code, obj, extra) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) }, SEC, extra));
+  res.end(body);
+}
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const cl = parseInt(req.headers['content-length'], 10);
+    if (cl > limit) { req.resume(); return reject(httpErr(413, 'Ukuran file melebihi batas ' + Math.round(limit / 1048576) + ' MB.')); }
+    const chunks = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n > limit) { req.destroy(); reject(httpErr(413, 'Ukuran file melebihi batas.')); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+async function readJson(req) {
+  const b = await readBody(req, 1024 * 1024);
+  if (!b.length) return {};
+  try { const j = JSON.parse(b.toString('utf8')); return j && typeof j === 'object' ? j : {}; } catch (e) { throw httpErr(400, 'JSON tidak valid.'); }
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf'
+};
+const GZ = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.xml']);
+const gzCache = new Map(); let gzBytes = 0;
+const ADMIN_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+function sendFile(req, res, file, st, extraHeaders) {
+  const ext = path.extname(file).toLowerCase();
+  const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
+  const heavy = /\.(png|jpe?g|webp|gif|woff2?|ttf|mp3|ogg|wav|mp4|webm)$/.test(ext);
+  const h = Object.assign({
+    'Content-Type': MIME[ext] || 'application/octet-stream', 'ETag': etag,
+    'Cache-Control': heavy ? 'public, max-age=86400' : 'no-cache', 'Vary': 'Accept-Encoding'
+  }, SEC, extraHeaders);
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
+  const wantGz = GZ.has(ext) && st.size > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+  if (wantGz) {
+    const key = file + '|' + etag;
+    let buf = gzCache.get(key);
+    if (!buf) {
+      buf = zlib.gzipSync(fs.readFileSync(file), { level: 6 });
+      if (gzBytes + buf.length > 64 * 1024 * 1024) { gzCache.clear(); gzBytes = 0; }
+      gzCache.set(key, buf); gzBytes += buf.length;
+    }
+    h['Content-Encoding'] = 'gzip'; h['Content-Length'] = buf.length;
+    res.writeHead(200, h);
+    return res.end(req.method === 'HEAD' ? undefined : buf);
+  }
+  h['Content-Length'] = st.size;
+  res.writeHead(200, h);
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+}
+
+/* peta URL -> berkas. Hanya folder yang diizinkan yang bisa diakses. */
+function staticTarget(pathname) {
+  let p;
+  try { p = decodeURIComponent(pathname); } catch (e) { return null; }
+  if (p.includes('\0') || p.includes('\\')) return null;
+  const segs = p.split('/').filter(Boolean);
+  if (segs.some(s => s === '..' || s.startsWith('.'))) return null;
+  let base, rest;
+  if (!segs.length) return { file: path.join(ROOT, 'index.html') };
+  if (segs.length === 1 && segs[0] === 'index.html') return { file: path.join(ROOT, 'index.html') };
+  if (segs.length === 1 && segs[0] === 'admin') return { file: path.join(ROOT, 'admin.html'), admin: true };
+  if (segs[0] === 'templates') { base = TEMPLATES_DIR; rest = segs.slice(1); }
+  else if (segs[0] === 'undangan') { base = INVITES_DIR; rest = segs.slice(1); }
+  else if (segs[0] === 'assets') { base = path.join(ROOT, 'assets'); rest = segs.slice(1); }
+  else return null;
+  const file = path.resolve(base, ...rest);
+  if (file !== base && !file.startsWith(base + path.sep)) return null;
+  return { file, base, trailing: p.endsWith('/'), isRoot: !rest.length };
+}
+function serveStatic(req, res, u) {
+  const t = staticTarget(u.pathname);
+  if (!t) return notFound(res);
+  let st;
+  try { st = fs.statSync(t.file); } catch (e) { return notFound(res); }
+  if (st.isDirectory()) {
+    if (!t.trailing) { res.writeHead(301, { Location: u.pathname + '/' + u.search }); return res.end(); }
+    const idx = path.join(t.file, 'index.html');
+    if (!isFile(idx)) return notFound(res);
+    return sendFile(req, res, idx, fs.statSync(idx));
+  }
+  return sendFile(req, res, t.file, st, t.admin ? { 'Content-Security-Policy': ADMIN_CSP, 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' } : null);
+}
+function notFound(res) {
+  const body = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>404</title><body style="font:16px system-ui;background:#fbf6ec;color:#2b2233;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div><h1 style="margin:0 0 8px">404</h1><p>Halaman tidak ditemukan.</p><p><a href="/">Kembali ke beranda</a></p></div>';
+  res.writeHead(404, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, SEC));
+  res.end(body);
+}
+
+/* ====================================================================
+ *  API PUBLIK
+ * ==================================================================== */
+function invPublic(inv) {
+  return { slug: inv.slug, title: inv.title, template: inv.template, url: invUrl(inv) };
+}
+function apiPublic(req, res, u) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+  if (req.method !== 'GET') return json(res, 405, { ok: false, error: 'Method not allowed' }, CORS);
+  const p = u.pathname;
+  if (p === '/api/health') return json(res, 200, { ok: true, time: now() }, CORS);
+  if (p === '/api/katalog') {
+    adoptFolders();
+    const templates = listTemplates().map(t => ({ id: t.id, name: t.name, description: t.description, category: t.category, demo: t.demo, preview: t.preview }));
+    const contoh = Object.values(DB.invitations).filter(i => i.showOnLanding && !i.demo && getInv(i.slug)).map(invPublic);
+    return json(res, 200, { ok: true, whatsapp: DB.settings.whatsapp, templates, contoh }, CORS);
+  }
+  const m = p.match(/^\/api\/rooms\/([a-z0-9-]+)$/);
+  if (m) {
+    const inv = getInv(m[1]);
+    if (!inv) return json(res, 404, { ok: false, error: 'Undangan tidak ditemukan.' }, CORS);
+    const c = inv.roomCfg;
+    const rooms = c.enabled ? ensureRooms(inv.slug).map(d => roomState(inv.slug, d)) : [];
+    return json(res, 200, { ok: true, slug: inv.slug, title: inv.title, enabled: c.enabled, chat: c.chat, chatMax: c.chatMax, rooms }, CORS);
+  }
+  return json(res, 404, { ok: false, error: 'Endpoint tidak ditemukan.' }, CORS);
+}
+
+/* ====================================================================
+ *  API ADMIN
+ * ==================================================================== */
+function invAdmin(inv) {
+  const rooms = (DB.rooms[inv.slug] || []);
+  let players = 0; for (const d of rooms) players += roomCount(inv.slug, d.id);
+  const dir = inv.demo ? templateDir(inv.template) : inviteDir(inv.slug);
+  return {
+    slug: inv.slug, title: inv.title, template: inv.template, demo: !!inv.demo, url: invUrl(inv), created: inv.created,
+    showOnLanding: !!inv.showOnLanding, roomCfg: inv.roomCfg, hasConfig: !!(dir && isFile(path.join(dir, 'config.js'))),
+    liveRooms: rooms.length, livePlayers: players
+  };
+}
+function roomAdmin(slug, d) {
+  const room = liveRoom(slug, d.id);
+  return Object.assign(roomState(slug, d), {
+    auto: !!d.auto,
+    players: room ? [...room.players.values()].map(p => ({ id: p.id, name: p.name, scene: p.scene, since: p.since })) : []
+  });
+}
+function mustInv(slug) { const inv = getInv(slug); if (!inv) throw httpErr(404, 'Undangan tidak ditemukan.'); return inv; }
+function mustDef(slug, id) { const d = roomDef(slug, id); if (!d) throw httpErr(404, 'Room tidak ditemukan.'); return d; }
+function closeRoomPlayers(slug, id, code, text) {
+  const room = liveRoom(slug, id);
+  if (!room) return;
+  for (const p of [...room.players.values()]) {
+    const ws = p.ws;
+    leaveRoom(p, true);
+    ws.send(JSON.stringify({ t: 'closed', code, m: text }));
+  }
+}
+function validateRoomInput(b, curMin, curMax) {
+  const max = b.max != null ? num(b.max, 1, ROOM_LIMIT, NaN) : curMax;
+  const min = b.min != null ? num(b.min, 1, ROOM_LIMIT, NaN) : curMin;
+  if (!Number.isFinite(max) || !Number.isFinite(min)) throw httpErr(400, 'Minimal dan maksimal harus berupa angka.');
+  if (min > max) throw httpErr(400, 'Minimal tidak boleh lebih besar dari maksimal.');
+  return { min, max };
+}
+function removeInvitation(inv) {
+  for (const d of [...(DB.rooms[inv.slug] || [])]) closeRoomPlayers(inv.slug, d.id, 'deleted', 'Undangan dihapus.');
+  delete DB.rooms[inv.slug];
+  delete DB.invitations[inv.slug];
+  save();
+}
+
+async function apiAdmin(req, res, u) {
+  const p = u.pathname.slice('/api/admin'.length) || '/';
+  const method = req.method;
+  const ip = clientIp(req);
+
+  if (p === '/login' && method === 'POST') {
+    const f = loginFails.get(ip);
+    if (f && f.n >= 5 && f.until > now()) throw httpErr(429, 'Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+    const b = await readJson(req);
+    const ok = String(b.user || '') === DB.admin.user && sameHex(hashPw(b.password || '', DB.admin.salt), DB.admin.hash);
+    if (!ok) {
+      const x = loginFails.get(ip) || { n: 0, until: 0 };
+      x.n++; x.until = now() + 60000; loginFails.set(ip, x);
+      await new Promise(r => setTimeout(r, 400));
+      throw httpErr(401, 'Pengguna atau password salah.');
+    }
+    loginFails.delete(ip);
+    const tok = rid(24); sessions.set(tok, now() + SESSION_MS);
+    const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    return json(res, 200, { ok: true, initial: !!DB.admin.initial }, { 'Set-Cookie': 'sid=' + tok + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + (SESSION_MS / 1000) + secure });
+  }
+
+  const tok = authOf(req);
+  if (!tok) throw httpErr(401, 'Belum masuk.');
+  if (method !== 'GET' && req.headers['x-admin'] !== '1') throw httpErr(403, 'Permintaan ditolak.');
+
+  if (p === '/logout' && method === 'POST') { sessions.delete(tok); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' }); }
+  if (p === '/me' && method === 'GET') return json(res, 200, { ok: true, user: DB.admin.user, initial: !!DB.admin.initial });
+
+  if (p === '/password' && method === 'POST') {
+    const b = await readJson(req);
+    if (!sameHex(hashPw(b.old || '', DB.admin.salt), DB.admin.hash)) throw httpErr(401, 'Password lama salah.');
+    const np = String(b.password || '');
+    if (np.length < 8) throw httpErr(400, 'Password baru minimal 8 karakter.');
+    DB.admin.salt = rid(16); DB.admin.hash = hashPw(np, DB.admin.salt); DB.admin.initial = false;
+    for (const k of [...sessions.keys()]) if (k !== tok) sessions.delete(k);
+    save();
+    return json(res, 200, { ok: true });
+  }
+
+  if (p === '/overview' && method === 'GET') {
+    adoptFolders();
+    for (const t of listTemplates()) getInv('demo-' + t.id);
+    return json(res, 200, {
+      ok: true, settings: DB.settings, defaults: DB.defaults, templates: listTemplates(),
+      invitations: Object.values(DB.invitations).filter(i => getInv(i.slug)).sort((a, b) => (a.demo - b.demo) || (b.created - a.created)).map(invAdmin),
+      limits: { roomMax: ROOM_LIMIT, uploadMB: Math.round(MAX_UPLOAD / 1048576) }
+    });
+  }
+
+  if (p === '/settings' && method === 'PUT') {
+    const b = await readJson(req);
+    if (b.whatsapp != null) {
+      const w = cleanPhone(b.whatsapp);
+      if (!w) throw httpErr(400, 'Nomor WhatsApp tidak valid. Contoh: 082132503180');
+      DB.settings.whatsapp = w;
+    }
+    if (b.defaults) { validateRoomInput(b.defaults, DB.defaults.min, DB.defaults.max); DB.defaults = normRoomCfg(b.defaults, DB.defaults); }
+    save();
+    return json(res, 200, { ok: true, settings: DB.settings, defaults: DB.defaults });
+  }
+
+  /* ---------- template ---------- */
+  let m;
+  if (p === '/templates/upload' && method === 'POST') {
+    const id = cleanSlug(u.searchParams.get('id'));
+    if (!validSlug(id)) throw httpErr(400, 'ID template tidak valid (huruf kecil, angka, tanda minus).');
+    if (fs.existsSync(templateDir(id))) throw httpErr(409, 'Template dengan ID itu sudah ada.');
+    const buf = await readBody(req, MAX_UPLOAD);
+    const n = installZip(buf, TEMPLATES_DIR, id);
+    const f = path.join(templateDir(id), 'template.json');
+    if (!isFile(f)) fs.writeFileSync(f, JSON.stringify({ name: cleanText(u.searchParams.get('name') || id, 80), description: cleanText(u.searchParams.get('description') || '', 300) }, null, 2));
+    return json(res, 200, { ok: true, files: n, template: readTemplateMeta(id) });
+  }
+  if ((m = p.match(/^\/templates\/([a-z0-9-]+)$/)) && method === 'DELETE') {
+    const id = m[1];
+    if (!readTemplateMeta(id)) throw httpErr(404, 'Template tidak ditemukan.');
+    // undangan yang sudah dibuat adalah salinan mandiri, jadi aman menghapus template-nya
+    const demoSlug = 'demo-' + id;
+    if (DB.invitations[demoSlug]) removeInvitation(DB.invitations[demoSlug]);
+    rmrf(templateDir(id));
+    return json(res, 200, { ok: true });
+  }
+  if ((m = p.match(/^\/templates\/([a-z0-9-]+)\/data$/)) && method === 'GET') {
+    if (!readTemplateMeta(m[1])) throw httpErr(404, 'Template tidak ditemukan.');
+    return json(res, 200, { ok: true, data: readConfigFile(templateDir(m[1])) });
+  }
+
+  /* ---------- undangan ---------- */
+  if (p === '/invitations' && method === 'POST') {          // dari template
+    const b = await readJson(req);
+    const slug = cleanSlug(b.slug);
+    if (!validSlug(slug) || slug.startsWith('demo-')) throw httpErr(400, 'Alamat (slug) tidak valid. Pakai huruf kecil, angka, dan tanda minus, tanpa awalan "demo-".');
+    if (DB.invitations[slug] || fs.existsSync(inviteDir(slug))) throw httpErr(409, 'Alamat itu sudah dipakai.');
+    const tpl = readTemplateMeta(String(b.template || ''));
+    if (!tpl) throw httpErr(400, 'Template tidak ditemukan.');
+    const tmp = path.join(INVITES_DIR, '.tmp-' + rid(6));
+    try {
+      fs.mkdirSync(INVITES_DIR, { recursive: true });
+      copyTemplate(tpl.id, tmp);
+      if (tpl.hasConfig && b.data && typeof b.data === 'object') fs.writeFileSync(path.join(tmp, 'config.js'), configJs(b.data, cleanText(b.title || slug, 80)));
+      fs.renameSync(tmp, inviteDir(slug));
+    } finally { rmrf(tmp); }
+    const inv = newInvitation(slug, b.title, tpl.id, { showOnLanding: !!b.showOnLanding });
+    return json(res, 200, { ok: true, invitation: invAdmin(inv) });
+  }
+  if (p === '/invitations/upload' && method === 'POST') {     // dari ZIP
+    const slug = cleanSlug(u.searchParams.get('slug'));
+    if (!validSlug(slug) || slug.startsWith('demo-')) throw httpErr(400, 'Alamat (slug) tidak valid. Pakai huruf kecil, angka, dan tanda minus, tanpa awalan "demo-".');
+    if (DB.invitations[slug] || fs.existsSync(inviteDir(slug))) throw httpErr(409, 'Alamat itu sudah dipakai.');
+    const buf = await readBody(req, MAX_UPLOAD);
+    const n = installZip(buf, INVITES_DIR, slug);
+    const inv = newInvitation(slug, u.searchParams.get('title') || slug, null);
+    return json(res, 200, { ok: true, files: n, invitation: invAdmin(inv) });
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)$/))) {
+    const slug = m[1];
+    if (method === 'PUT') {
+      const inv = mustInv(slug), b = await readJson(req);
+      if (b.title != null) inv.title = cleanText(b.title, 80) || inv.title;
+      if (b.showOnLanding != null && !inv.demo) inv.showOnLanding = !!b.showOnLanding;
+      if (b.roomCfg) {
+        const cur = inv.roomCfg;
+        validateRoomInput(b.roomCfg, cur.min, cur.max);
+        inv.roomCfg = normRoomCfg(b.roomCfg, cur);
+        if (b.applyToRooms) {
+          for (const d of DB.rooms[slug] || []) { d.min = inv.roomCfg.min; d.max = inv.roomCfg.max; }
+        }
+        if (!inv.roomCfg.enabled) for (const d of DB.rooms[slug] || []) closeRoomPlayers(slug, d.id, 'disabled', 'Room dinonaktifkan oleh admin.');
+        for (const d of DB.rooms[slug] || []) broadcastState(slug, d.id);
+      }
+      save();
+      return json(res, 200, { ok: true, invitation: invAdmin(inv) });
+    }
+    if (method === 'DELETE') {
+      const inv = mustInv(slug);
+      if (inv.demo) throw httpErr(400, 'Demo template tidak bisa dihapus dari sini. Hapus lewat tab Template.');
+      removeInvitation(inv);
+      rmrf(inviteDir(slug));
+      return json(res, 200, { ok: true });
+    }
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/data$/))) {
+    const inv = mustInv(m[1]);
+    const dir = inv.demo ? templateDir(inv.template) : inviteDir(inv.slug);
+    if (method === 'GET') return json(res, 200, { ok: true, editable: !inv.demo, data: readConfigFile(dir) });
+    if (method === 'PUT') {
+      if (inv.demo) throw httpErr(400, 'Data template demo tidak diubah dari sini.');
+      const b = await readJson(req);
+      if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) throw httpErr(400, 'Data tidak valid.');
+      fs.writeFileSync(path.join(dir, 'config.js'), configJs(b.data, inv.title));
+      return json(res, 200, { ok: true });
+    }
+  }
+
+  /* ---------- room ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms$/))) {
+    const inv = mustInv(m[1]);
+    if (method === 'GET') return json(res, 200, { ok: true, roomCfg: inv.roomCfg, rooms: ensureRooms(inv.slug).map(d => roomAdmin(inv.slug, d)) });
+    if (method === 'POST') {
+      const b = await readJson(req);
+      const list = ensureRooms(inv.slug);
+      if (list.length >= 100) throw httpErr(400, 'Terlalu banyak room.');
+      const { min, max } = validateRoomInput(b, inv.roomCfg.min, inv.roomCfg.max);
+      const d = { id: rid(3), name: cleanText(b.name, 40) || nextRoomName(inv.slug), min, max };
+      list.push(d); save();
+      return json(res, 200, { ok: true, room: roomAdmin(inv.slug, d) });
+    }
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms\/([a-f0-9]{6})$/))) {
+    const inv = mustInv(m[1]), d = mustDef(inv.slug, m[2]);
+    if (method === 'PUT') {
+      const b = await readJson(req);
+      const { min, max } = validateRoomInput(b, d.min, d.max);
+      d.min = min; d.max = max;
+      if (b.name != null) d.name = cleanText(b.name, 40) || d.name;
+      d.auto = false;
+      save(); broadcastState(inv.slug, d.id);
+      return json(res, 200, { ok: true, room: roomAdmin(inv.slug, d) });
+    }
+    if (method === 'DELETE') {
+      closeRoomPlayers(inv.slug, d.id, 'closed', 'Room ditutup oleh admin. Kamu dipindahkan ke room lain.');
+      DB.rooms[inv.slug] = DB.rooms[inv.slug].filter(r => r.id !== d.id);
+      ensureRooms(inv.slug); save();
+      return json(res, 200, { ok: true });
+    }
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms\/([a-f0-9]{6})\/kick$/)) && method === 'POST') {
+    const inv = mustInv(m[1]), d = mustDef(inv.slug, m[2]);
+    const b = await readJson(req);
+    const room = liveRoom(inv.slug, d.id);
+    const pl = room && room.players.get(Number(b.player));
+    if (!pl) throw httpErr(404, 'Tamu tidak ada di room ini.');
+    pl.ws.kick('kicked', 'Kamu dikeluarkan dari room oleh admin.');
+    return json(res, 200, { ok: true });
+  }
+
+  throw httpErr(404, 'Endpoint tidak ditemukan.');
+}
+
+/* ====================================================================
+ *  SERVER HTTP
+ * ==================================================================== */
+const server = http.createServer(async (req, res) => {
+  try {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname.startsWith('/api/admin/') || u.pathname === '/api/admin') return await apiAdmin(req, res, u);
+    if (u.pathname.startsWith('/api/')) return apiPublic(req, res, u);
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
+    return serveStatic(req, res, u);
+  } catch (e) {
+    const code = e.status || 500;
+    if (code >= 500) console.error(e);
+    if (res.headersSent) return res.destroy();
+    json(res, code, { ok: false, error: code >= 500 ? 'Terjadi kesalahan di server.' : e.message });
+  }
+});
+server.on('upgrade', (req, socket) => {
+  let pathname = '';
+  try { pathname = new URL(req.url, 'http://x').pathname; } catch (e) { }
+  if (pathname !== '/ws') { socket.destroy(); return; }
+  acceptWebSocket(req, socket);
+});
+server.on('clientError', (e, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (x) { } });
+server.requestTimeout = 120000;
+
+fs.mkdirSync(INVITES_DIR, { recursive: true });
+adoptFolders();
+server.listen(PORT, HOST, () => {
+  console.log('Server undangan berjalan di http://localhost:' + PORT);
+  console.log('  Landing : http://localhost:' + PORT + '/');
+  console.log('  Admin   : http://localhost:' + PORT + '/admin');
+  console.log('  Demo    : http://localhost:' + PORT + '/templates/pernikahan-kartun-3d/');
+  console.log('  Folder undangan: ' + INVITES_DIR);
+});

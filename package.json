@@ -1,0 +1,13 @@
+{
+  "name": "undangan-pernikahan-3d",
+  "version": "1.0.0",
+  "description": "Landing page penjualan undangan pernikahan kartun, server room obrolan antar tamu, dan halaman admin. Satu file server.js tanpa dependency.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

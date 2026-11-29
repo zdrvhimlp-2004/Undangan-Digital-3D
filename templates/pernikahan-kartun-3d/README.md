@@ -1,0 +1,103 @@
+# Undangan Walimah 3D (2.5D)
+
+Undangan pernikahan berupa **dunia kecil yang bisa dijelajahi**, dibuat dengan gaya yang sama seperti
+[Digital War](https://github.com/zdrvhimlp-2004/Digital-War-): sprite pixel-art 2.5D (karakter **tanpa wajah**,
+8 arah pandang) di atas dunia low-poly Three.js, dengan siklus siang-malam, audio sintetis, joystick di HP,
+tombol aksi `E`, dan dialog sinematik dengan teks mengetik.
+
+Tamu "berjalan" menuju acara walimah: bicara dengan warga, membuka gerbang, mengelus kelinci, mengumpulkan
+melati, mengisi buku tamu, lalu sampai di pelaminan dan bertemu kedua mempelai. Di akhir, kartu undangan resmi
+(tanggal, tempat, hitung mundur, peta, kalender, konfirmasi WhatsApp) terbuka.
+
+Tanpa dependensi dan tanpa langkah build: cukup file statis.
+
+## Mengganti isi undangan
+
+**Edit satu file saja: [`config.js`](config.js).** Nama mempelai, orang tua, tanggal, jam, tempat, alamat,
+tautan peta, nomor WhatsApp, kisah, hidangan, dan susunan acara semuanya dibaca dari sana. Data di dalamnya
+hanyalah contoh.
+
+Nama tamu bisa dipersonalisasi lewat tautan:
+
+```
+https://domainmu/index.html?to=Budi+Santoso
+```
+
+Jam di dalam dunia adalah **simulasi menuju jam acara**: Bab 1 dimulai 3 jam sebelum acara dan Bab 4 tepat pada
+jam acara (jika acara sore atau malam, langitnya ikut senja atau malam dan lampu-lampu menyala).
+Hitung mundur di layar memakai tanggal asli acara.
+
+## Menjalankan
+
+Buka lewat server statis apa pun (tidak bisa dari `file://` karena browser membatasi beberapa fitur).
+
+```bash
+python3 -m http.server 8080      # lalu buka http://localhost:8080
+# atau: npx serve .
+```
+
+Untuk dipublikasikan: **GitHub Pages**, Netlify, Cloudflare Pages, atau hosting statis lain. Seluruh isi folder ini
+diunggah apa adanya (Three.js sudah disertakan di `vendor/`). Font Poppins, Playfair Display, dan Amiri dimuat dari
+Google Fonts; bila gagal, tampilan memakai font cadangan.
+
+## Skenario
+
+| Bab | Scene | Yang terjadi |
+|---|---|---|
+| 1 | **Gerbang Walimah** | Sinematik pembuka (jalan sudut pandang orang pertama) lalu bicara dengan Pak Salim. Kunci gerbang dibawa Dito: elus 2 kelinci, ambil kunci, buka gerbang. |
+| 2 | **Taman Kelinci** | Bu Rina kehilangan 3 tangkai melati. Cari yang berkilau, rangkai buket. Kakek Hasan bercerita tentang mempelai, makna walimah, dan doa. Ada kolam, bebek, ikan koi, kucing, kincir angin, dan ayunan. |
+| 3 | **Halaman Walimah** | Mbak Rani (penerima tamu): informasi acara, **buku tamu**, **konfirmasi kehadiran** lewat WhatsApp. Ada hidangan, kandang kambing, dan photobooth (foto bisa diunduh). |
+| 4 | **Pelaminan** | Sapa mempelai pria, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah)**, orang tua, dan pembawa acara. Serahkan buket melati. Acara "dibuka" tepat pada jam acara dan **kartu undangan** muncul. |
+
+Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan musik, suara, serta kualitas.
+
+## Kontrol
+
+| Aksi | Keyboard | HP |
+|---|---|---|
+| Jalan / lari | WASD atau panah / Shift | joystick (setengah layar kiri) |
+| Kamera | seret mouse, Q / R, roda mouse zoom | geser layar kanan |
+| Lompat | Spasi | tombol Lompat |
+| Bicara / aksi | E atau Enter | tombol Aksi |
+| Lanjut dialog / pilih jawaban | Spasi, Enter, E / angka 1-4 | ketuk kotak dialog |
+| Lewati dialog | Esc | tombol "Lewati" |
+| Sembunyikan tombol | H | ikon kotak-kotak |
+
+## Dibuat agar ringan
+
+- **Setiap scene dibangun saat dimasuki dan dibuang saat ditinggalkan** (geometri, material, dan tekstur dilepas),
+  jadi memori tidak menumpuk. Hanya satu scene yang hidup pada satu waktu.
+- Mesh statis digabung per material saat scene selesai dibangun, pohon dan bunga memakai `InstancedMesh`, semua
+  bayangan makhluk satu `InstancedMesh`, semua cahaya lampu satu `Points`, semua partikel satu `Points`.
+  Ukuran terukur (render software, bukan GPU): sekitar 50-75 draw call per scene.
+- **Mode ringan** (otomatis pada layar sentuh; bisa diubah di layar awal atau menu): tanpa antialias, resolusi 1x,
+  pohon, bunga, dan hewan dikurangi sekitar 45%, kelopak bunga lebih jarang.
+- Musik latar dan efek suara dibuat langsung dengan WebAudio, tanpa berkas audio.
+- Semua gambar adalah pixel-art prosedural yang digambar lewat kode, tanpa berkas gambar.
+
+## Struktur
+
+```
+index.html        markup dan CSS (kartu, HUD, dialog)
+config.js         DATA UNDANGAN, edit di sini
+js/core.js        mesin: renderer, siang-malam, partikel, audio, input, dialog, manajer scene, AI hewan
+js/sprites.js     pixel-art manusia (tanpa wajah) dan hewan
+js/scenes.js      empat scene dunia
+js/story.js       skenario, dialog NPC, quest, kartu undangan, buku tamu, RSVP
+vendor/           Three.js r128 (lisensi MIT)
+```
+
+Menambah NPC: panggil `W.addNPC(S, {name, role, look, x, z, talk})` di scene dan tulis dialognya di `story.js`
+dengan `await say(npc, '...')` dan `await W.choose([...])`. Tampilan baru ditambah di `W.LOOKS` pada `sprites.js`.
+
+## Room tamu (butuh server.js)
+
+`js/multi.js` membuat tamu yang membuka undangan bisa saling bertemu dan ngobrol. Tamu lain muncul sebagai karakter
+(dengan nama dan gelembung ucapan) di scene yang sama, ada tombol obrolan di kanan atas (atau tekan `T`), tombol
+lambaikan tangan, pindah ruang, dan salin tautan ruang (`?room=ID`). Jumlah minimal dan maksimal tamu diatur di admin.
+Di hosting statis (tanpa `server.js`) modul ini otomatis diam dan undangan berjalan seperti biasa.
+
+## Catatan
+
+- Buku tamu tersimpan di perangkat tamu (localStorage) dan bisa dikirim ke panitia lewat WhatsApp.
+- Semua karakter dan hewan sengaja digambar tanpa mata, hidung, dan mulut.
