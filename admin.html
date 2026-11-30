@@ -34,15 +34,18 @@ header.top nav button{background:none;border:0;color:#d8cbb4;padding:15px 12px;f
 header.top nav button.on{color:#fff;border-bottom-color:var(--gold2)}
 header.top .who{font-size:12.5px;color:#c4b6a6}
 header.top .lo{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:9px;padding:7px 12px;font:600 12.5px var(--ui)}
+header.top nav{scrollbar-width:none}header.top nav::-webkit-scrollbar{display:none}
+header.top nav button{white-space:nowrap}
 main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .banner{background:#fff3cd;color:#5c4400;border:1px solid #ecd48a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px}
 @media (prefers-color-scheme:dark){.banner{background:#4a3b0e;color:#ffe9a8;border-color:#7a6320}}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sp{flex:1}
+.row.end{justify-content:flex-end}
 .sub{color:var(--mute);font-size:12.5px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .card h3{font-size:15px;margin-bottom:2px}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .badge{display:inline-block;font:600 11px var(--ui);padding:2px 9px;border-radius:999px;background:rgba(122,154,126,.22);color:var(--sage);margin-right:4px}
 .badge.gold{background:rgba(226,191,98,.28);color:var(--gold)}
 .badge.live{background:rgba(47,125,74,.16);color:var(--ok)}
@@ -83,6 +86,23 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--plum);color:#fff;padding:10px 18px;border-radius:12px;opacity:0;transition:.25s;z-index:99;max-width:90vw;font-weight:600;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{background:var(--danger)}
 .lnk{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;word-break:break-all;font-size:12.5px;margin-top:6px}
+/* HP */
+@media (max-width:640px){
+  header.top{padding:0 12px;row-gap:0;column-gap:8px}
+  header.top .brand{order:1;flex:1;min-width:0;margin:0;padding:11px 0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header.top .who{order:2}
+  header.top .lo{order:3}
+  header.top nav{order:4;flex:0 0 calc(100% + 24px);flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0 -12px;padding:0 6px;border-top:1px solid rgba(255,255,255,.1)}
+  header.top nav button{flex:1 0 auto;padding:12px 14px}
+  main{padding:14px 12px 60px}
+  .card{padding:14px;border-radius:14px}
+  .btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+  .btn.sm{min-height:36px;padding:6px 12px}
+  input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{font-size:16px}
+  textarea{font-size:13px;min-height:200px}
+  .mask{padding:12px 8px}
+  .dlg{padding:16px;border-radius:16px}
+}
 </style>
 </head>
 <body>
@@ -230,7 +250,7 @@ function viewInvitations(v) {
       h('div', { style: 'margin:8px 0' },
         h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
         h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max)),
-      h('div', { class: 'row' },
+      h('div', { class: 'row end' },
         h('button', { class: 'btn sm pri', onclick: () => { detail = i.slug; render(); } }, 'Kelola'),
         h('a', { class: 'btn sm', href: i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
         h('button', { class: 'btn sm', onclick: () => copy(abs(i.url)) }, 'Salin tautan'),
@@ -323,7 +343,7 @@ function dlgNew(tplId) {
     h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
     h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
     holder, err,
-    h('div', { class: 'row', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save)));
+    h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save)));
   const close = m.close; loadTpl();
 }
 
@@ -350,7 +370,7 @@ function dlgZip() {
     h('div', { class: 'sub' }, 'ZIP harus berisi index.html di tingkat paling atas (atau di dalam satu folder). Batas ' + S.limits.uploadMB + ' MB. Hanya unggah berkas yang kamu percayai: skripnya dijalankan di browser tamu.'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
     h('label', { class: 'f' }, 'File ZIP'), file, err,
-    h('div', { class: 'row', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
+    h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
 }
 function modal(content) {
   const mask = h('div', { class: 'mask' }, h('div', { class: 'dlg' }, content));
@@ -388,14 +408,14 @@ function paneLink(b, inv) {
   const land = h('input', { type: 'checkbox', checked: inv.showOnLanding, disabled: inv.demo });
   b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Tautan undangan'), h('div', { class: 'sub' }, 'Tambahkan nama tamu agar sambutan di undangan dipersonalisasi.'),
     h('label', { class: 'f' }, 'Nama tamu'), to, out,
-    h('div', { class: 'row', style: 'margin-top:8px' },
+    h('div', { class: 'row end', style: 'margin-top:8px' },
       h('button', { class: 'btn sm', onclick: () => copy(out.textContent) }, 'Salin tautan'),
       h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent('Assalamu\'alaikum. Kami mengundang Anda: ' + out.textContent) , onclick: e => { e.currentTarget.href = 'https://wa.me/?text=' + encodeURIComponent('Assalamu\'alaikum. Kami mengundang Anda: ' + out.textContent); } }, 'Kirim lewat WhatsApp'))));
   b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Info'),
     h('label', { class: 'f' }, 'Judul'), title,
     inv.demo ? null : h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
     h('div', { class: 'sub' }, 'Folder: ' + (inv.demo ? 'templates/' + inv.template : 'undangan/' + inv.slug) + ' · Template asal: ' + (inv.template || 'unggahan ZIP / manual')),
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug, { title: title.value, showOnLanding: land.checked }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug, { title: title.value, showOnLanding: land.checked }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
 }
 
 function paneData(b, inv) {
@@ -405,7 +425,7 @@ function paneData(b, inv) {
     if (!r.data) { b.appendChild(h('div', { class: 'card sub' }, 'config.js tidak bisa dibaca sebagai data. Edit berkasnya langsung di server.')); return; }
     const data = r.data; let valid = true;
     const save = h('button', { class: 'btn gold', onclick: act(async () => { if (!valid) throw new Error('Perbaiki JSON terlebih dahulu.'); await api('PUT', '/invitations/' + inv.slug + '/data', { data }); toast('Data undangan disimpan. Muat ulang undangan untuk melihatnya.'); }) }, 'Simpan data');
-    b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Data undangan'), h('div', { class: 'sub' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'), dataEditor(data, ok => { valid = ok; }), h('div', { class: 'row', style: 'margin-top:12px' }, save)));
+    b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Data undangan'), h('div', { class: 'sub' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'), dataEditor(data, ok => { valid = ok; }), h('div', { class: 'row end', style: 'margin-top:12px' }, save)));
   }).catch(e => { b.textContent = e.message; });
 }
 
@@ -429,7 +449,7 @@ function paneRoom(b, inv) {
     h('label', { class: 'chk' }, f.chat, 'Izinkan obrolan teks (bila mati, tamu hanya saling melihat)'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Panjang maksimal pesan'), f.chatMax)),
     h('label', { class: 'chk' }, f.apply, 'Terapkan min/maks ini ke semua room yang sudah ada'),
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: act(async () => {
+    h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: act(async () => {
       await api('PUT', '/invitations/' + inv.slug, { applyToRooms: f.apply.checked, roomCfg: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } });
       toast('Pengaturan room disimpan.'); await load(); render();
     }) }, 'Simpan pengaturan'))));
@@ -458,7 +478,7 @@ function roomCard(inv, rm, refresh) {
     h('div', { class: 'bar' }, h('i', { class: rm.active ? '' : 'w', style: 'width:' + pct + '%' })),
     h('div', { class: 'ppl' }, rm.players.length ? rm.players.map(p => h('span', null, p.name, h('button', { title: 'Keluarkan', onclick: act(async () => { if (!confirm('Keluarkan ' + p.name + ' dari room?')) return; await api('POST', '/invitations/' + inv.slug + '/rooms/' + rm.id + '/kick', { player: p.id }); toast(p.name + ' dikeluarkan.'); await refresh(); }) }, '×'))) : h('span', { class: 'sub', style: 'background:none;padding:0' }, 'Belum ada tamu online.')),
     h('div', { class: 'three', style: 'margin-top:10px' }, h('div', null, h('label', { class: 'f' }, 'Nama room'), nm), h('div', null, h('label', { class: 'f' }, 'Minimal'), mn), h('div', null, h('label', { class: 'f' }, 'Maksimal'), mx)),
-    h('div', { class: 'row', style: 'margin-top:10px' },
+    h('div', { class: 'row end', style: 'margin-top:10px' },
       h('button', { class: 'btn sm pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug + '/rooms/' + rm.id, { name: nm.value, min: mn.value, max: mx.value }); toast('Room diperbarui.'); await refresh(); }) }, 'Simpan'),
       h('button', { class: 'btn sm', onclick: () => copy(abs(inv.url) + '?room=' + rm.id) }, 'Salin tautan room'),
       h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Tutup room "' + rm.name + '"? Tamu di dalamnya dipindah ke room lain.')) return; await api('DELETE', '/invitations/' + inv.slug + '/rooms/' + rm.id); toast('Room ditutup.'); await refresh(); }) }, 'Tutup room')));
@@ -474,7 +494,7 @@ function viewTemplates(v) {
     h('div', { class: 'row' }, h('h3', null, t.name), h('span', { class: 'sp' }), h('span', { class: 'badge' }, t.category)),
     h('div', { class: 'sub', style: 'margin:4px 0 8px' }, t.description || 'Tanpa deskripsi.'),
     h('div', { class: 'sub' }, 'ID: ' + t.id + (t.hasConfig ? '' : ' · tanpa config.js')),
-    h('div', { class: 'row', style: 'margin-top:10px' },
+    h('div', { class: 'row end', style: 'margin-top:10px' },
       h('button', { class: 'btn sm gold', onclick: () => dlgNew(t.id) }, 'Gandakan jadi undangan'),
       h('a', { class: 'btn sm', href: t.demo, target: '_blank', rel: 'noopener' }, 'Lihat demo'),
       h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Hapus template "' + t.name + '"? Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).')) return; await api('DELETE', '/templates/' + t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')))));
@@ -496,7 +516,7 @@ function dlgTplUpload() {
     h('div', { class: 'sub' }, 'ZIP berisi index.html (dan sebaiknya config.js yang mendefinisikan window.UNDANGAN agar bisa diisi lewat admin). Hanya unggah berkas yang kamu percayai.'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Nama template'), name), h('div', null, h('label', { class: 'f' }, 'ID (nama folder)'), id)),
     h('label', { class: 'f' }, 'Deskripsi'), desc, h('label', { class: 'f' }, 'File ZIP'), file, err,
-    h('div', { class: 'row', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
+    h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
 }
 
 /* ---------- pengaturan ---------- */
@@ -509,17 +529,17 @@ function viewSettings(v) {
   v.appendChild(h('h2', { style: 'font-family:var(--disp);margin-bottom:12px' }, 'Pengaturan'));
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Kontak penjual (landing page)'), h('div', { class: 'sub' }, 'Nomor WhatsApp untuk tombol "Hubungi penjual".'),
     h('label', { class: 'f' }, 'Nomor WhatsApp'), wa,
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { whatsapp: wa.value }); S.settings = r.settings; wa.value = r.settings.whatsapp; toast('Nomor disimpan: ' + r.settings.whatsapp); }) }, 'Simpan'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { whatsapp: wa.value }); S.settings = r.settings; wa.value = r.settings.whatsapp; toast('Nomor disimpan: ' + r.settings.whatsapp); }) }, 'Simpan'))));
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Bawaan room untuk undangan baru'), h('div', { class: 'sub' }, 'Tidak mengubah undangan yang sudah ada.'),
     h('label', { class: 'chk' }, f.enabled, 'Room aktif'),
     h('div', { class: 'three' }, h('div', null, h('label', { class: 'f' }, 'Minimal tamu'), f.min), h('div', null, h('label', { class: 'f' }, 'Maksimal tamu'), f.max), h('div', null, h('label', { class: 'f' }, 'Maks. jumlah room'), f.maxRooms)),
     h('label', { class: 'chk' }, f.auto, 'Buat room baru otomatis bila penuh'), h('label', { class: 'chk' }, f.chat, 'Izinkan obrolan teks'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Panjang maksimal pesan'), f.chatMax)),
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { defaults: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } }); S.defaults = r.defaults; toast('Bawaan disimpan.'); }) }, 'Simpan'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { defaults: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } }); S.defaults = r.defaults; toast('Bawaan disimpan.'); }) }, 'Simpan'))));
   const op = h('input', { type: 'password', autocomplete: 'current-password' }), np = h('input', { type: 'password', autocomplete: 'new-password' });
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Ganti password admin'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Password lama'), op), h('div', null, h('label', { class: 'f' }, 'Password baru (min. 8 karakter)'), np)),
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: op.value, password: np.value }); op.value = np.value = ''; toast('Password diganti.'); }) }, 'Ganti password'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: op.value, password: np.value }); op.value = np.value = ''; toast('Password diganti.'); }) }, 'Ganti password'))));
 }
 
 boot();
