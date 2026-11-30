@@ -47,8 +47,10 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .card h3{font-size:15px;margin-bottom:2px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
-.lk-bar{display:flex;justify-content:flex-end;margin:10px 0 0}
+.lk-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:10px 0 0}
+.lk-n{margin-right:auto}
 .lk-bar input.sq{width:min(180px,100%);padding:5px 10px;font-size:13px;border-radius:9px}
+.lk-bar select.sf{width:auto;max-width:100%;padding:5px 8px;font-size:13px;border-radius:9px;min-height:32px}
 .pg{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
 .pg.top{margin:10px 0 0}
 .pgb{min-width:36px;height:36px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font:600 13px var(--ui)}
@@ -134,6 +136,10 @@ html.lock{overflow:hidden}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
+  /* filter di HP: kotak cari di atas, pilihan filter dua kolom */
+  .lk-bar input.sq{order:-1;margin-left:auto}
+  .lk-bar select.sf{flex:1 1 calc(50% - 6px);min-width:0}
+  .lk-n{order:-2;flex:1 1 auto}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
   .fullv-t .tabs{overflow:visible;gap:5px;padding:8px 0}
@@ -304,24 +310,53 @@ function pageNums(cur, total) {
   if (cur >= total - 2) return [1, total - 3, total - 2, total - 1, total];
   return [1, cur - 1, cur, cur + 1, total];
 }
-/* Daftar yang bisa dicari dan dipecah per halaman.
-   opt: {key, perPage, text(item), draw(box, items), empty, cls, style}  ->  {bar, box, pg, set(items)} */
+/* Daftar yang bisa dicari, difilter, diurutkan, dan dipecah per halaman.
+   opt: {key, perPage, text(item), draw(box, items), empty, cls, style,
+         filters:[{id, label, opts:[[nilai, teks], ...] (yang pertama = semua), test(item, nilai)}],
+         sorts:[[nilai, teks, banding(a, b)], ...]}   ->  {bar, box, pg, pgTop, set(items)} */
 function pagedList(opt) {
-  const st = listState[opt.key] || (listState[opt.key] = { q: '', page: 1 });
+  const st = listState[opt.key] || (listState[opt.key] = {});
+  if (st.q == null) st.q = '';
+  if (!st.page) st.page = 1;
+  if (!st.f) st.f = {};
+  if (st.sort == null) st.sort = '';
   let items = [];
+  const selects = [];
+  (opt.filters || []).forEach(f => {
+    if (!f.opts.some(o => o[0] === (st.f[f.id] || ''))) st.f[f.id] = '';   // pilihan lama sudah tidak ada
+    const sel = h('select', { class: 'sf', 'aria-label': f.label, title: f.label }, f.opts.map(([v, l]) => h('option', { value: v, selected: v === (st.f[f.id] || '') }, l)));
+    sel.addEventListener('change', () => { st.f[f.id] = sel.value; st.page = 1; paint(); });
+    selects.push({ sel, reset: () => { sel.value = ''; } });
+  });
+  if (opt.sorts && opt.sorts.length) {
+    if (!opt.sorts.some(o => o[0] === st.sort)) st.sort = '';
+    const sel = h('select', { class: 'sf', 'aria-label': 'Urutkan', title: 'Urutkan' }, [h('option', { value: '', selected: st.sort === '' }, 'Urutan bawaan')].concat(opt.sorts.map(([v, l]) => h('option', { value: v, selected: v === st.sort }, l))));
+    sel.addEventListener('change', () => { st.sort = sel.value; st.page = 1; paint(); });
+    selects.push({ sel, reset: () => { sel.value = ''; } });
+  }
   const q = h('input', { type: 'text', class: 'sq', placeholder: 'Cari…', 'aria-label': 'Cari', value: st.q, autocomplete: 'off', spellcheck: 'false' });
-  const bar = h('div', { class: 'lk-bar' }, q);
+  const count = h('span', { class: 'sub lk-n' });
+  const clear = h('button', { type: 'button', class: 'btn sm hide', onclick: () => {
+    st.q = ''; st.f = {}; st.sort = ''; st.page = 1; q.value = ''; selects.forEach(x => x.reset()); paint();
+  } }, 'Atur ulang');
+  const bar = h('div', { class: 'lk-bar' }, count, selects.map(x => x.sel), q, clear);
   const box = h('div', { class: opt.cls || '', style: opt.style || '' });
   const pg = h('div', { class: 'pg hide', role: 'navigation', 'aria-label': 'Halaman' });
   const pgTop = h('div', { class: 'pg top hide', role: 'navigation', 'aria-label': 'Halaman (atas)' });   // sama dengan pg, tampil di atas daftar
   function paint() {
     const needle = st.q.trim().toLowerCase();
-    const rows = needle ? items.filter(x => opt.text(x).toLowerCase().includes(needle)) : items;
+    const fs = (opt.filters || []).filter(f => st.f[f.id]);
+    let rows = items.filter(x => (!needle || opt.text(x).toLowerCase().includes(needle)) && fs.every(f => f.test(x, st.f[f.id])));
+    const sorter = st.sort && (opt.sorts || []).find(o => o[0] === st.sort);
+    if (sorter) rows = rows.slice().sort(sorter[2]);
+    const aktif = !!(needle || fs.length || st.sort);
+    clear.classList.toggle('hide', !aktif);
+    count.textContent = aktif ? rows.length + ' hasil' : '';
     const total = Math.max(1, Math.ceil(rows.length / opt.perPage));
     if (st.page > total) st.page = total;
     if (st.page < 1) st.page = 1;
     box.textContent = '';
-    if (!rows.length) box.appendChild(h('div', { class: 'card sub' }, needle ? 'Tidak ada yang cocok dengan "' + st.q.trim() + '".' : opt.empty));
+    if (!rows.length) box.appendChild(h('div', { class: 'card sub' }, aktif ? 'Tidak ada yang cocok dengan pencarian atau filter ini.' : opt.empty));
     else opt.draw(box, rows.slice((st.page - 1) * opt.perPage, st.page * opt.perPage));
     [pg, pgTop].forEach(el => {
       el.textContent = '';
@@ -342,6 +377,13 @@ function viewInvitations(v) {
     h('button', { class: 'btn', onclick: () => dlgZip() }, 'Unggah ZIP'),
     h('button', { class: 'btn gold', onclick: () => dlgNew() }, '+ Buat dari template')));
   const kit = pagedList({ key: 'inv', perPage: 6, cls: 'grid', style: 'margin-top:10px', empty: 'Belum ada undangan.', text: i => i.title + ' ' + i.slug + ' ' + i.url,
+    filters: [
+      { id: 'jenis', label: 'Jenis undangan', opts: [['', 'Semua jenis'], ['demo', 'Demo template'], ['sendiri', 'Buatan sendiri']], test: (i, v) => v === 'demo' ? !!i.demo : !i.demo },
+      { id: 'room', label: 'Status room', opts: [['', 'Semua room'], ['on', 'Room aktif'], ['off', 'Room mati']], test: (i, v) => v === 'on' ? !!i.roomCfg.enabled : !i.roomCfg.enabled },
+      { id: 'tamu', label: 'Tamu online', opts: [['', 'Semua tamu'], ['ada', 'Ada tamu online'], ['nol', 'Belum ada tamu']], test: (i, v) => v === 'ada' ? i.livePlayers > 0 : !(i.livePlayers > 0) },
+      { id: 'landing', label: 'Landing page', opts: [['', 'Semua tampilan'], ['ya', 'Tampil di landing'], ['tidak', 'Tidak di landing']], test: (i, v) => v === 'ya' ? !!i.showOnLanding : !i.showOnLanding }
+    ],
+    sorts: [['az', 'Judul A–Z', (a, b) => String(a.title).localeCompare(String(b.title), 'id')], ['za', 'Judul Z–A', (a, b) => String(b.title).localeCompare(String(a.title), 'id')], ['tamu', 'Tamu online terbanyak', (a, b) => b.livePlayers - a.livePlayers]],
     draw: (box, rows) => rows.forEach(i => {
       box.appendChild(h('div', { class: 'card' },
         h('div', { class: 'row' }, h('h3', null, i.title)),
@@ -669,7 +711,14 @@ function paneRoom(b, inv) {
     }) }, 'Simpan pengaturan')));
   b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Pengaturan room'), h('span', { class: 'sp' }), toggleBtn(cfgOpen, inv.slug, cfgBody)), cfgBody));
 
-  const kit = pagedList({ key: 'room:' + inv.slug, perPage: 5, empty: 'Belum ada room.', text: rm => rm.name + ' ' + rm.id, draw: (box, rows) => rows.forEach(rm => box.appendChild(roomCard(inv, rm, refreshRooms))) });
+  const kit = pagedList({ key: 'room:' + inv.slug, perPage: 5, empty: 'Belum ada room.', text: rm => rm.name + ' ' + rm.id,
+    filters: [
+      { id: 'status', label: 'Status room', opts: [['', 'Semua status'], ['aktif', 'Aktif'], ['menunggu', 'Menunggu'], ['penuh', 'Penuh']], test: (rm, v) => v === 'aktif' ? !!rm.active : v === 'menunggu' ? !rm.active : !!rm.full },
+      { id: 'jenis', label: 'Jenis room', opts: [['', 'Semua jenis'], ['otomatis', 'Otomatis'], ['manual', 'Manual']], test: (rm, v) => v === 'otomatis' ? !!rm.auto : !rm.auto },
+      { id: 'tamu', label: 'Tamu online', opts: [['', 'Semua tamu'], ['ada', 'Ada tamu'], ['kosong', 'Kosong']], test: (rm, v) => v === 'ada' ? rm.n > 0 : !(rm.n > 0) }
+    ],
+    sorts: [['az', 'Nama A–Z', (a, b) => String(a.name).localeCompare(String(b.name), 'id')], ['tamu', 'Tamu terbanyak', (a, b) => b.n - a.n]],
+    draw: (box, rows) => rows.forEach(rm => box.appendChild(roomCard(inv, rm, refreshRooms))) });
   const list = kit.box; const head = h('div', { class: 'row' }, h('h3', null, 'Room'), h('span', { class: 'sp' }), h('span', { class: 'sub', id: 'liveNote' }, 'diperbarui otomatis'), h('button', { class: 'btn sm', onclick: act(async () => {
     await api('POST', '/invitations/' + inv.slug + '/rooms', {}); await refreshRooms();
   }) }, '+ Tambah room'));
@@ -698,6 +747,11 @@ function viewTemplates(v) {
   v.appendChild(h('div', { class: 'row' }, h('div', null, h('h2', { style: 'font-family:var(--disp)' }, 'Template'), h('div', { class: 'sub' }, 'Folder: templates/<id>/. Template adalah sumber yang digandakan menjadi undangan.')), h('span', { class: 'sp' }),
     h('button', { class: 'btn gold', onclick: () => dlgTplUpload() }, 'Unggah template (ZIP)')));
   const kit = pagedList({ key: 'tpl', perPage: 6, cls: 'grid', style: 'margin-top:10px;align-items:start', empty: 'Belum ada template.', text: t => t.name + ' ' + t.id + ' ' + (t.category || ''),
+    filters: [
+      { id: 'kategori', label: 'Kategori', opts: [['', 'Semua kategori']].concat([...new Set(S.templates.map(t => t.category || ''))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'id')).map(c => [c, c])), test: (t, v) => (t.category || '') === v },
+      { id: 'config', label: 'Bisa diisi lewat admin', opts: [['', 'Semua template'], ['ya', 'Bisa diisi lewat admin'], ['tidak', 'Tanpa config.js']], test: (t, v) => v === 'ya' ? !!t.hasConfig : !t.hasConfig }
+    ],
+    sorts: [['az', 'Nama A–Z', (a, b) => String(a.name).localeCompare(String(b.name), 'id')], ['za', 'Nama Z–A', (a, b) => String(b.name).localeCompare(String(a.name), 'id')]],
     draw: (box, rows) => rows.forEach(t => {
     // Bawaan: tertutup (hanya nama + Hapus). Klik nama untuk membuka/menutup rinciannya.
     const body = h('div', { class: 'acc-body' + (tplOpen.has(t.id) ? '' : ' hide'), id: 'tpl-' + t.id },
