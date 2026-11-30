@@ -94,8 +94,33 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--plum);color:#fff;padding:10px 18px;border-radius:12px;opacity:0;transition:.25s;z-index:99;max-width:90vw;font-weight:600;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{background:var(--danger)}
 .lnk{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;word-break:break-all;font-size:12.5px;margin-top:6px}
+/* kelola: layar penuh */
+html.lock{overflow:hidden}
+.fullv{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.fullv-h{flex:none;display:flex;align-items:center;gap:10px;background:var(--plum);color:#f6ebd0;padding:10px 16px;min-height:54px}
+.fullv-h h2{flex:1;min-width:0;font-family:var(--disp);font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.fullv-h .badge{margin:0;flex:none}
+.fv-back{flex:none;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:9px;padding:8px 12px;font:600 13px var(--ui)}
+.fullv-t{flex:none;border-bottom:1px solid var(--line);background:var(--card);padding:0 16px}
+.fullv-t .tabs{margin:0;padding:10px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.fullv-t .tabs::-webkit-scrollbar{display:none}
+.fullv-t .tabs button{flex:none;white-space:nowrap}
+.fullv-b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 16px 60px}
+.fullv-in{max-width:1060px;margin:0 auto}
+/* dialog formulir: header/footer tetap */
+.mask.formm{overflow:hidden}
+.dlg.form{padding:0;display:flex;flex-direction:column;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow:hidden}
+.dlg-wrap{display:flex;flex-direction:column;min-height:0;flex:1}
+.dlg-h{flex:none;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.dlg-b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}
+.dlg-f{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--card)}
 /* HP */
 @media (max-width:640px){
+  .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
+  .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
+  .mask.formm{padding:0}
+  .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
+  .dlg-h{padding:14px 16px 10px}.dlg-b{padding:2px 16px 14px}.dlg-f{padding:10px 16px}
   header.top{padding:0 12px;row-gap:0;column-gap:8px}
   header.top .brand{order:1;flex:1;min-width:0;margin:0;padding:11px 0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header.top .who{order:2}
@@ -210,7 +235,7 @@ let detail = null;       // slug
 let poll = null;
 
 async function showLogin() {
-  clearInterval(poll); $('#app').classList.add('hide'); $('#login').classList.remove('hide');
+  clearInterval(poll); closeFull(); $('#app').classList.add('hide'); $('#login').classList.remove('hide');
   let setup = false;
   try { setup = !!(await api('GET', '/status')).setup; } catch (e) { }
   $('#setupForm').classList.toggle('hide', !setup); $('#loginForm').classList.toggle('hide', setup);
@@ -241,7 +266,7 @@ async function load() { S = await api('GET', '/overview'); }
 async function reload() { await load(); render(); }
 
 function render() {
-  clearInterval(poll);
+  clearInterval(poll); closeFull();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   const v = $('#view'); v.textContent = '';
   if (tab === 'inv') detail ? viewDetail(v) : viewInvitations(v);
@@ -352,14 +377,14 @@ function dlgNew(tplId) {
   sel.addEventListener('change', loadTpl);
   title.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(title.value); });
   slug.addEventListener('input', () => { slugTouched = true; });
-  const m = modal(h('div', null,
-    h('h2', null, 'Buat undangan dari template'), h('div', { class: 'sub' }, 'Template digandakan ke folder undangan/<alamat>/ dengan data yang kamu isi.'),
-    h('label', { class: 'f' }, 'Template'), sel,
-    h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul (untuk daftar admin)'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
-    h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
-    h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
-    holder, err,
-    h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save)));
+  const m = modalForm('Buat undangan dari template', 'Template digandakan ke folder undangan/<alamat>/ dengan data yang kamu isi.',
+    h('div', null,
+      h('label', { class: 'f' }, 'Template'), sel,
+      h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul (untuk daftar admin)'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
+      h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
+      h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
+      holder, err),
+    [h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save]);
   const close = m.close; loadTpl();
 }
 
@@ -389,13 +414,24 @@ function dlgZip() {
     h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
 }
 function modal(content) {
-  const mask = h('div', { class: 'mask' }, h('div', { class: 'dlg' }, content));
+  const dlg = h('div', { class: 'dlg' }, content);
+  const mask = h('div', { class: 'mask' }, dlg);
   mask.addEventListener('mousedown', e => { if (e.target === mask) close(); });
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   function close() { document.removeEventListener('keydown', onKey); mask.remove(); }
   document.body.appendChild(mask);
-  return { close };
+  return { close, mask, dlg };
+}
+
+/* Dialog formulir: header (judul) dan footer (tombol) tetap, hanya isinya yang bergulir. Di HP memenuhi layar. */
+function modalForm(judul, sub, body, tombol) {
+  const m = modal(h('div', { class: 'dlg-wrap' },
+    h('div', { class: 'dlg-h' }, h('h2', null, judul), sub ? h('div', { class: 'sub' }, sub) : null),
+    h('div', { class: 'dlg-b' }, body),
+    h('div', { class: 'dlg-f' }, tombol)));
+  m.mask.classList.add('formm'); m.dlg.classList.add('form');
+  return m;
 }
 
 /* Konfirmasi hapus: harus mengetik "hapus" dulu. onOk dijalankan setelah cocok. */
@@ -431,19 +467,32 @@ function dlgYa(judul, penjelasan, labelOk, onOk) {
 
 /* ---------- detail undangan ---------- */
 let dtab = 'room';
+/* Kelola: tampil layar penuh (menutupi header & daftar), dengan bilah atas dan tab yang tetap di tempat. */
+let fullKey = '';
+function closeFull() { const o = $('#fullv'); if (o) o.remove(); document.documentElement.classList.remove('lock'); }
 function viewDetail(v) {
   const inv = S.invitations.find(i => i.slug === detail);
   if (!inv) { detail = null; return viewInvitations(v); }
-  v.appendChild(h('button', { class: 'back', onclick: () => { detail = null; render(); } }, '← Semua undangan'));
-  v.appendChild(h('div', { class: 'row' }, h('h2', { style: 'font-family:var(--disp)' }, inv.title), inv.demo ? h('span', { class: 'badge gold' }, 'Demo template') : null, h('span', { class: 'sp' }),
-    h('a', { class: 'btn', href: inv.url, target: '_blank', rel: 'noopener' }, 'Buka undangan')));
+  const key = inv.slug + '|' + dtab;
+  const keepScroll = key === fullKey ? fullScroll : 0; fullKey = key;
   const tabs = h('div', { class: 'tabs' });
   [['room', 'Room & obrolan'], ['link', 'Tautan & info']].concat(inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : []).forEach(([k, t]) =>
     tabs.appendChild(h('button', { class: dtab === k ? 'on' : '', onclick: () => { dtab = k; render(); } }, t)));
-  v.appendChild(tabs);
-  const body = h('div'); v.appendChild(body);
+  const body = h('div');
+  const scroller = h('div', { class: 'fullv-b' }, h('div', { class: 'fullv-in' }, body));
+  scroller.addEventListener('scroll', () => { fullScroll = scroller.scrollTop; }, { passive: true });
+  const ov = h('div', { class: 'fullv', id: 'fullv', role: 'region', 'aria-label': 'Kelola undangan' },
+    h('div', { class: 'fullv-h' },
+      h('button', { class: 'fv-back', onclick: () => { detail = null; fullKey = ''; render(); } }, '← Kembali'),
+      h('h2', null, inv.title), inv.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
+      h('a', { class: 'btn sm', href: inv.url, target: '_blank', rel: 'noopener' }, 'Buka undangan')),
+    h('div', { class: 'fullv-t' }, h('div', { class: 'fullv-in' }, tabs)),
+    scroller);
+  document.body.appendChild(ov); document.documentElement.classList.add('lock');
   if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
+  scroller.scrollTop = keepScroll;
 }
+let fullScroll = 0;
 
 function paneLink(b, inv) {
   const to = h('input', { type: 'text', placeholder: 'Nama tamu, mis. Budi Santoso', maxlength: '24' });
