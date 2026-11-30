@@ -15,9 +15,9 @@ node server.js            # atau: npm start
 PORT=8080 node server.js
 ```
 
-Saat pertama kali dijalankan, server membuat akun admin dan **menampilkan password acak sekali di terminal**
-(pengguna `admin`). Ganti di `/admin` › Pengaturan. Untuk menentukan sendiri: `ADMIN_PASSWORD=... node server.js`
-(hanya dipakai saat akun dibuat pertama kali).
+Akun admin bawaan: pengguna **`admin`**, password **`admin`**. **Segera ganti** di `/admin` › Pengaturan setelah
+login pertama. Untuk menentukan sendiri: `ADMIN_PASSWORD=... node server.js` (hanya dipakai saat akun dibuat
+pertama kali; jika `data/data.json` sudah ada, hapus dulu agar akun dibuat ulang).
 
 | URL | Isi |
 |---|---|
@@ -33,7 +33,7 @@ Saat pertama kali dijalankan, server membuat akun admin dan **menampilkan passwo
 | `INVITES_DIR` | folder undangan | `undangan/` |
 | `TEMPLATES_DIR` | folder template | `templates/` |
 | `MAX_UPLOAD_MB` | batas ukuran ZIP | `60` |
-| `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, acak |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, `admin` |
 | `TRUST_PROXY=1` | pakai `X-Forwarded-For` di belakang reverse proxy | mati |
 
 Di belakang reverse proxy (Nginx, Caddy) pastikan **WebSocket** diteruskan untuk path `/ws`.

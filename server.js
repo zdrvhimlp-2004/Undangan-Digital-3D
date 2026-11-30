@@ -110,7 +110,7 @@ function normRoomCfg(c, base) {
 
 function freshDB() {
   const first = !process.env.ADMIN_PASSWORD;
-  const pw = process.env.ADMIN_PASSWORD || rid(5);
+  const pw = process.env.ADMIN_PASSWORD || 'admin';
   const salt = rid(16);
   const user = process.env.ADMIN_USER || 'admin';
   console.log('\n  Akun admin dibuat.\n  Pengguna : ' + user + '\n  Password : ' + pw + (first ? '\n  (hanya ditampilkan sekali; ganti di halaman admin > Pengaturan)' : '') + '\n');
