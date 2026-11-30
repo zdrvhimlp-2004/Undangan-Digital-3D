@@ -69,7 +69,7 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 .err{color:var(--danger);font-size:12.5px;margin-top:6px}
 /* modal */
 .mask{position:fixed;inset:0;background:rgba(20,12,28,.6);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
-.dlg{background:var(--card);border-radius:18px;width:min(720px,100%);padding:20px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.dlg{background:var(--card);border-radius:18px;width:min(720px,100%);margin:auto;padding:20px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .dlg h2{font-family:var(--disp);font-size:21px;margin-bottom:2px}
 /* detail */
 .back{background:none;border:0;color:var(--sage);font:600 13px var(--ui);padding:0;margin-bottom:10px}
@@ -192,7 +192,15 @@ const slugify = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
 const abs = p => location.origin + p;
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Tautan disalin.'); }
-  catch (e) { prompt('Salin tautan ini:', text); }
+  catch (e) { dlgSalin(text); }
+}
+/* Cadangan bila clipboard tidak tersedia (mis. situs lewat http): tampilkan tautan agar bisa disalin manual. */
+function dlgSalin(text) {
+  const inp = h('input', { type: 'text', readonly: true, value: text });
+  const m = modal(h('div', null, h('h2', null, 'Salin tautan'),
+    h('div', { class: 'sub', style: 'margin-top:4px' }, 'Tekan lama atau pilih teks di bawah, lalu salin.'), inp,
+    h('div', { class: 'row end', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: () => m.close() }, 'Tutup'))));
+  inp.focus(); inp.select();
 }
 
 /* ---------- state ---------- */
@@ -409,6 +417,18 @@ function dlgHapus(judul, penjelasan, onOk) {
   inp.focus();
 }
 
+/* Konfirmasi biasa (Ya/Batal) di tengah layar. */
+function dlgYa(judul, penjelasan, labelOk, onOk) {
+  const err = h('div', { class: 'err' });
+  const ok = h('button', { class: 'btn dngfill', onclick: async () => {
+    ok.disabled = true; err.textContent = '';
+    try { await onOk(); m.close(); } catch (e) { err.textContent = e.message; ok.disabled = false; }
+  } }, labelOk);
+  const m = modal(h('div', null, h('h2', null, judul), h('div', { class: 'sub', style: 'margin-top:4px' }, penjelasan), err,
+    h('div', { class: 'row end', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), ok)));
+  ok.focus();
+}
+
 /* ---------- detail undangan ---------- */
 let dtab = 'room';
 function viewDetail(v) {
@@ -503,12 +523,12 @@ function roomCard(inv, rm, refresh) {
       h('span', { class: 'badge ' + (rm.active ? 'live' : '') }, rm.active ? 'aktif' : 'menunggu'), h('span', { class: 'sp' }),
       h('span', { class: 'sub' }, rm.n + ' / ' + rm.max + ' tamu · minimal ' + rm.min + ' · ID ' + rm.id)),
     h('div', { class: 'bar' }, h('i', { class: rm.active ? '' : 'w', style: 'width:' + pct + '%' })),
-    h('div', { class: 'ppl' }, rm.players.length ? rm.players.map(p => h('span', null, p.name, h('button', { title: 'Keluarkan', onclick: act(async () => { if (!confirm('Keluarkan ' + p.name + ' dari room?')) return; await api('POST', '/invitations/' + inv.slug + '/rooms/' + rm.id + '/kick', { player: p.id }); toast(p.name + ' dikeluarkan.'); await refresh(); }) }, '×'))) : h('span', { class: 'sub', style: 'background:none;padding:0' }, 'Belum ada tamu online.')),
+    h('div', { class: 'ppl' }, rm.players.length ? rm.players.map(p => h('span', null, p.name, h('button', { title: 'Keluarkan', onclick: () => dlgYa('Keluarkan tamu?', p.name + ' akan dikeluarkan dari room ini.', 'Keluarkan', async () => { await api('POST', '/invitations/' + inv.slug + '/rooms/' + rm.id + '/kick', { player: p.id }); toast(p.name + ' dikeluarkan.'); await refresh(); }) }, '×'))) : h('span', { class: 'sub', style: 'background:none;padding:0' }, 'Belum ada tamu online.')),
     h('div', { class: 'three', style: 'margin-top:10px' }, h('div', null, h('label', { class: 'f' }, 'Nama room'), nm), h('div', null, h('label', { class: 'f' }, 'Minimal'), mn), h('div', null, h('label', { class: 'f' }, 'Maksimal'), mx)),
     h('div', { class: 'row end', style: 'margin-top:10px' },
       h('button', { class: 'btn sm pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug + '/rooms/' + rm.id, { name: nm.value, min: mn.value, max: mx.value }); toast('Room diperbarui.'); await refresh(); }) }, 'Simpan'),
       h('button', { class: 'btn sm', onclick: () => copy(abs(inv.url) + '?room=' + rm.id) }, 'Salin tautan room'),
-      h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Tutup room "' + rm.name + '"? Tamu di dalamnya dipindah ke room lain.')) return; await api('DELETE', '/invitations/' + inv.slug + '/rooms/' + rm.id); toast('Room ditutup.'); await refresh(); }) }, 'Tutup room')));
+      h('button', { class: 'btn sm dng', onclick: () => dlgYa('Tutup room?', 'Room "' + rm.name + '" akan ditutup. Tamu di dalamnya dipindah ke room lain.', 'Tutup room', async () => { await api('DELETE', '/invitations/' + inv.slug + '/rooms/' + rm.id); toast('Room ditutup.'); await refresh(); }) }, 'Tutup room')));
 }
 
 /* ---------- template ---------- */
