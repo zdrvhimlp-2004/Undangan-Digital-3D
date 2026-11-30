@@ -79,6 +79,12 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 .ppl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ppl span{display:inline-flex;align-items:center;gap:6px;background:rgba(122,154,126,.2);border-radius:999px;padding:2px 4px 2px 10px;font-size:12px;font-weight:600}
 .ppl span button{border:0;background:rgba(180,65,47,.15);color:var(--danger);border-radius:999px;width:20px;height:20px;line-height:18px;padding:0;font-weight:700}
+.acc-head{display:flex;align-items:center;gap:8px}
+.tgl{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;padding:6px 0;color:var(--ink);font:700 15px var(--ui);text-align:left}
+.tgl .chev{display:inline-block;width:14px;color:var(--mute);transition:transform .18s}
+.tgl[aria-expanded=true] .chev{transform:rotate(90deg)}
+.tgl .tn{min-width:0;overflow-wrap:anywhere}
+.acc-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 2px}
 .bar i{display:block;height:100%;background:var(--sage2)}
 .bar i.w{background:var(--gold2)}
@@ -485,19 +491,29 @@ function roomCard(inv, rm, refresh) {
 }
 
 /* ---------- template ---------- */
+const tplOpen = new Set();   // id template yang sedang dibuka (bawaan: semua tertutup)
 function viewTemplates(v) {
   v.appendChild(h('div', { class: 'row' }, h('div', null, h('h2', { style: 'font-family:var(--disp)' }, 'Template'), h('div', { class: 'sub' }, 'Folder: templates/<id>/. Template adalah sumber yang digandakan menjadi undangan.')), h('span', { class: 'sp' }),
     h('button', { class: 'btn', onclick: () => dlgTplUpload() }, 'Unggah template (ZIP)')));
-  const g = h('div', { class: 'grid', style: 'margin-top:14px' });
-  S.templates.forEach(t => g.appendChild(h('div', { class: 'card' },
-    t.preview ? h('img', { class: 'thumb', src: t.preview, alt: '', loading: 'lazy' }) : null,
-    h('div', { class: 'row' }, h('h3', null, t.name), h('span', { class: 'sp' }), h('span', { class: 'badge' }, t.category)),
-    h('div', { class: 'sub', style: 'margin:4px 0 8px' }, t.description || 'Tanpa deskripsi.'),
-    h('div', { class: 'sub' }, 'ID: ' + t.id + (t.hasConfig ? '' : ' · tanpa config.js')),
-    h('div', { class: 'row end', style: 'margin-top:10px' },
-      h('button', { class: 'btn sm gold', onclick: () => dlgNew(t.id) }, 'Gandakan jadi undangan'),
-      h('a', { class: 'btn sm', href: t.demo, target: '_blank', rel: 'noopener' }, 'Lihat demo'),
-      h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Hapus template "' + t.name + '"? Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).')) return; await api('DELETE', '/templates/' + t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')))));
+  const g = h('div', { class: 'grid', style: 'margin-top:14px;align-items:start' });
+  S.templates.forEach(t => {
+    // Bawaan: tertutup (hanya nama + Hapus). Klik nama untuk membuka/menutup rinciannya.
+    const body = h('div', { class: 'acc-body' + (tplOpen.has(t.id) ? '' : ' hide'), id: 'tpl-' + t.id },
+      t.preview ? h('img', { class: 'thumb', src: t.preview, alt: '', loading: 'lazy' }) : null,
+      h('div', null, h('span', { class: 'badge' }, t.category)),
+      h('div', { class: 'sub', style: 'margin:6px 0 8px' }, t.description || 'Tanpa deskripsi.'),
+      h('div', { class: 'sub' }, 'ID: ' + t.id + (t.hasConfig ? '' : ' · tanpa config.js')),
+      h('div', { class: 'row end', style: 'margin-top:10px' },
+        h('button', { class: 'btn sm gold', onclick: () => dlgNew(t.id) }, 'Gandakan jadi undangan'),
+        h('a', { class: 'btn sm', href: t.demo, target: '_blank', rel: 'noopener' }, 'Lihat demo')));
+    const tgl = h('button', { class: 'tgl', type: 'button', 'aria-expanded': tplOpen.has(t.id) ? 'true' : 'false', 'aria-controls': 'tpl-' + t.id,
+      onclick: () => { const open = !tplOpen.has(t.id); if (open) tplOpen.add(t.id); else tplOpen.delete(t.id); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); } },
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'tn' }, t.name));
+    g.appendChild(h('div', { class: 'card' },
+      h('div', { class: 'acc-head' }, tgl,
+        h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Hapus template "' + t.name + '"? Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).')) return; await api('DELETE', '/templates/' + t.id); tplOpen.delete(t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')),
+      body));
+  });
   if (!S.templates.length) g.appendChild(h('div', { class: 'card sub' }, 'Belum ada template.'));
   v.appendChild(g);
 }
