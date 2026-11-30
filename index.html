@@ -57,7 +57,7 @@ p{margin:0}
 /* hero */
 .hero{position:relative;overflow:hidden;padding:56px 0 72px;background:radial-gradient(900px 480px at 85% 0%,rgba(217,138,154,.22),transparent 60%),radial-gradient(800px 480px at 0% 30%,rgba(122,154,126,.24),transparent 62%),var(--ivory)}
 .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font:600 12px var(--ui);letter-spacing:2.2px;text-transform:uppercase;color:var(--gold-d);background:rgba(201,162,75,.15);border-radius:999px;padding:6px 14px;margin-bottom:18px}
+.q{margin:0 0 8px;font:600 17px/1.4 var(--ui);color:var(--gold-d)}
 .hero h1{font-size:clamp(36px,6vw,64px);letter-spacing:-.5px}
 .hero h1 em{font-style:italic;color:var(--sage-d);white-space:nowrap}
 .hero .lead{font-size:clamp(16px,2.2vw,19px);color:var(--mute);margin:20px 0 28px;max-width:34em}
@@ -83,9 +83,9 @@ p{margin:0}
 /* seksi */
 section{padding:84px 0}
 .sec-h{text-align:center;max-width:40em;margin:0 auto 44px}
-.sec-h .eyebrow{margin-bottom:14px}
 .sec-h h2{font-size:clamp(28px,4.4vw,42px)}
 .sec-h p{color:var(--mute);margin-top:14px;font-size:17px}
+.sec-h .q{color:var(--gold-d);margin:0 0 8px}
 .alt{background:var(--cream)}
 
 /* contoh unggulan */
@@ -137,7 +137,7 @@ section{padding:84px 0}
 .room{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:center}
 .room h2{font-size:clamp(28px,4vw,40px);margin:14px 0}
 .room p{color:var(--mute);margin-bottom:12px}
-.room .eyebrow{background:rgba(122,154,126,.22);color:var(--sage-d)}
+.room .q{color:var(--sage-d)}
 .room img{border-radius:20px;box-shadow:0 22px 56px rgba(36,26,46,.25);border:6px solid #1b1426}
 @media (max-width:900px){.room{grid-template-columns:1fr}.room .txt{order:2}}
 
@@ -227,7 +227,7 @@ footer a{color:#e8cd82}
 <section id="contoh" class="alt">
   <div class="wrap">
     <div class="sec-h">
-      <span class="eyebrow">Contoh undangan</span>
+      <p class="q">Seperti apa hasilnya?</p>
       <h2>Lihat sendiri, lalu coba langsung</h2>
       <p>Semua gambar di bawah adalah tangkapan layar asli dari undangan contoh kami. Data mempelai di dalamnya hanya contoh dan diganti sesuai pesananmu.</p>
     </div>
@@ -268,7 +268,7 @@ footer a{color:#e8cd82}
 <section id="fitur">
   <div class="wrap">
     <div class="sec-h">
-      <span class="eyebrow">Kenapa undangan ini beda</span>
+      <p class="q">Kenapa undangan ini beda?</p>
       <h2>Lebih dari sekadar kartu digital</h2>
       <p>Undangan yang diingat tamu karena mereka ikut "bermain" di dalamnya.</p>
     </div>
@@ -287,7 +287,7 @@ footer a{color:#e8cd82}
 <section id="ruang" class="alt">
   <div class="wrap room">
     <div class="txt">
-      <span class="eyebrow">Fitur andalan</span>
+      <p class="q">Apa fitur andalannya?</p>
       <h2>Tamu bisa bertemu dan saling ngobrol</h2>
       <p>Setiap undangan punya ruang tamu. Saat beberapa tamu membuka undangan, mereka muncul sebagai karakter di dunia yang sama, lengkap dengan nama, gelembung ucapan, dan lambaian tangan.</p>
       <p><b>Bisa diatur penjual:</b> minimal tamu agar ruang aktif, maksimal tamu per ruang, jumlah ruang, bahkan obrolan bisa dimatikan. Kalau satu ruang penuh, tamu berikutnya otomatis dipindah ke ruang lain.</p>
@@ -301,7 +301,7 @@ footer a{color:#e8cd82}
 <section id="cara">
   <div class="wrap">
     <div class="sec-h">
-      <span class="eyebrow">Cara pesan</span>
+      <p class="q">Bagaimana cara memesannya?</p>
       <h2>Tiga langkah, tinggal chat</h2>
     </div>
     <div class="steps">
@@ -315,7 +315,7 @@ footer a{color:#e8cd82}
 <!-- ============ FAQ ============ -->
 <section id="faq" class="alt">
   <div class="wrap">
-    <div class="sec-h"><span class="eyebrow">Tanya jawab</span><h2>Pertanyaan yang sering muncul</h2></div>
+    <div class="sec-h"><p class="q">Ada yang ingin ditanyakan?</p><h2>Pertanyaan yang sering muncul</h2></div>
     <div class="faq">
       <details><summary>Apakah tamu perlu memasang aplikasi?</summary><p>Tidak. Undangan dibuka lewat browser di HP atau komputer, cukup dengan tautan.</p></details>
       <details><summary>Bagaimana tamu bertemu tamu lain?</summary><p>Setiap undangan punya ruang tamu. Tamu yang membuka undangan otomatis masuk ke ruang yang belum penuh, saling terlihat di dunia undangan, dan bisa berkirim pesan. Penjual mengatur minimal dan maksimal tamu per ruang. Jika undangan dibuka sendirian, undangan tetap berjalan seperti biasa.</p></details>
