@@ -38,8 +38,6 @@ p{margin:0}
 .btn svg{width:20px;height:20px;flex:none}
 .btn-wa{background:var(--wa);color:#fff;box-shadow:0 6px 0 var(--wa-d),0 14px 26px rgba(18,140,74,.28)}
 .btn-wa:hover{transform:translateY(-1px)}.btn-wa:active{transform:translateY(4px);box-shadow:0 2px 0 var(--wa-d)}
-.btn-ghost{background:#fff;color:var(--plum);border:2px solid rgba(138,103,24,.45)}
-.btn-ghost:hover{border-color:var(--gold-d);background:#fffdf7}
 .btn-sm{padding:9px 18px;min-height:42px;font-size:14px}
 .btn-gold{background:linear-gradient(90deg,#b88a2c,#e2bf62);color:#2d2008;box-shadow:0 5px 0 #8a6718}
 
@@ -166,7 +164,6 @@ details p{padding:0 22px 20px;color:var(--mute);font-size:15.5px}
 .band p{max-width:34em;margin:16px auto 28px;color:#e6d9bd;font-size:17px}
 .band .cta{justify-content:center}
 .band .num{margin-top:20px;font-size:15px;color:#d9c9a5}.band .num b{color:#fff;letter-spacing:.5px}
-.band .btn-ghost{background:transparent;color:#fff;border-color:rgba(232,205,130,.6)}.band .btn-ghost:hover{background:rgba(255,255,255,.08)}
 
 footer{background:#1b1426;color:#bfae98;padding:34px 0;font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center}
@@ -178,14 +175,6 @@ footer a{color:#e8cd82}
 @media (max-width:520px){.fab span{display:none}.fab{padding:15px}}
 
 /* demo */
-dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;overflow:visible}
-dialog::backdrop{background:rgba(20,12,28,.78)}
-.dlg{position:fixed;inset:0;display:grid;place-items:center;padding:14px}
-.dlg .box{width:min(410px,100%);height:min(100%,860px);background:#1b1426;border-radius:26px;padding:8px;position:relative;box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column}
-.dlg .bar{display:flex;gap:8px;padding:2px 4px 8px;align-items:center;color:#e8cd82;font-size:13px;font-weight:600}
-.dlg .bar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dlg .bar a,.dlg .bar button{color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:999px;padding:6px 13px;font:600 12.5px var(--ui);text-decoration:none;cursor:pointer}
-.dlg iframe{flex:1;width:100%;border:0;border-radius:18px;background:#1b1426}
 </style>
 </head>
 <body>
@@ -219,7 +208,7 @@ dialog::backdrop{background:rgba(20,12,28,.78)}
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#i-wa"/></svg>
           Pesan lewat WhatsApp
         </a>
-        <button class="btn btn-ghost" type="button" data-demo="templates/pernikahan-kartun-3d/" data-title="Demo: Pernikahan Kartun 3D">▶ Coba demo langsung</button>
+        <a class="btn btn-gold" href="templates/pernikahan-kartun-3d/" target="_blank" rel="noopener">▶ Coba demo</a>
       </div>
       <div class="note">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Dibuka di browser HP, tanpa aplikasi</span>
@@ -256,9 +245,8 @@ dialog::backdrop{background:rgba(20,12,28,.78)}
           <li>Kartu undangan dengan hitung mundur, peta, dan konfirmasi WhatsApp</li>
         </ul>
         <div class="cta">
-          <button class="btn btn-gold btn-sm" type="button" data-demo="templates/pernikahan-kartun-3d/" data-title="Demo: Pernikahan Kartun 3D">▶ Coba demo</button>
+          <a class="btn btn-gold btn-sm" href="templates/pernikahan-kartun-3d/" target="_blank" rel="noopener">▶ Coba demo</a>
           <a class="btn btn-wa btn-sm" data-wa data-msg="Halo, saya tertarik dengan model undangan &quot;Pernikahan Kartun 3D · Walimah&quot;. Boleh minta info harga dan cara pesannya?" href="https://wa.me/6282132503180" target="_blank" rel="noopener">Pesan model ini</a>
-          <a class="btn btn-ghost btn-sm" href="templates/pernikahan-kartun-3d/" target="_blank" rel="noopener">Buka layar penuh</a>
         </div>
       </div>
     </article>
@@ -349,7 +337,7 @@ dialog::backdrop{background:rgba(20,12,28,.78)}
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#i-wa"/></svg>
         Hubungi penjual di WhatsApp
       </a>
-      <button class="btn btn-ghost" type="button" data-demo="templates/pernikahan-kartun-3d/" data-title="Demo: Pernikahan Kartun 3D">▶ Coba demo dulu</button>
+      <a class="btn btn-gold" href="templates/pernikahan-kartun-3d/" target="_blank" rel="noopener">▶ Coba demo</a>
     </div>
     <p class="num">Nomor penjual: <b data-wa-num>0821-3250-3180</b></p>
   </div>
@@ -367,16 +355,6 @@ dialog::backdrop{background:rgba(20,12,28,.78)}
 <a class="fab" data-wa data-msg="Halo, saya tertarik dengan undangan pernikahan kartun. Boleh minta info paket dan harganya?" href="https://wa.me/6282132503180" target="_blank" rel="noopener" aria-label="Chat penjual lewat WhatsApp">
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#i-wa"/></svg><span>Chat Penjual</span>
 </a>
-
-<!-- demo di dalam halaman -->
-<dialog id="demo" aria-label="Demo undangan">
-  <div class="dlg">
-    <div class="box">
-      <div class="bar"><span id="demoTitle">Demo</span><a id="demoOpen" href="#" target="_blank" rel="noopener">Layar penuh ↗</a><button type="button" id="demoClose">Tutup ✕</button></div>
-      <iframe id="demoFrame" title="Demo undangan" allow="fullscreen; autoplay" loading="lazy"></iframe>
-    </div>
-  </div>
-</dialog>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-wa" viewBox="0 0 24 24"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.38A9.9 9.9 0 1 0 12.04 2zm0 1.8a8.1 8.1 0 1 1-4.3 15l-.3-.18-3.12.82.83-3.04-.2-.31A8.1 8.1 0 0 1 12.04 3.8zm-3.1 3.9c-.17 0-.45.06-.69.32s-.9.88-.9 2.15.92 2.5 1.05 2.67c.13.17 1.8 2.86 4.45 3.9 2.2.87 2.65.7 3.13.65.48-.04 1.55-.63 1.77-1.24.22-.61.22-1.14.15-1.25-.06-.1-.24-.17-.5-.3s-1.55-.77-1.8-.85c-.24-.09-.42-.13-.6.13-.17.26-.68.85-.83 1.03-.15.17-.3.2-.57.07-.26-.13-1.1-.4-2.1-1.3-.77-.69-1.3-1.55-1.45-1.8-.15-.26-.02-.4.11-.53.12-.12.26-.3.4-.46.13-.15.17-.26.26-.44.09-.17.04-.33-.02-.46-.07-.13-.6-1.45-.82-1.98-.2-.5-.42-.43-.58-.44z"/></symbol></svg>
 
@@ -396,23 +374,6 @@ dialog::backdrop{background:rgba(20,12,28,.78)}
   applyWa();
   document.getElementById('yr').textContent = new Date().getFullYear();
 
-  /* ---------- demo dalam bingkai HP (dimuat hanya saat diminta) ---------- */
-  var dlg = document.getElementById('demo'), fr = document.getElementById('demoFrame');
-  function openDemo(url, title) {
-    document.getElementById('demoTitle').textContent = title || 'Demo';
-    document.getElementById('demoOpen').href = url;
-    fr.src = url;
-    if (dlg.showModal) dlg.showModal(); else window.open(url, '_blank', 'noopener');
-  }
-  function closeDemo() { if (dlg.open) dlg.close(); }
-  dlg.addEventListener('close', function () { fr.removeAttribute('src'); });   // lepas memori dunia 3D
-  dlg.addEventListener('click', function (e) { if (e.target.classList.contains('dlg')) closeDemo(); });
-  document.getElementById('demoClose').addEventListener('click', closeDemo);
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-demo]'); if (!b) return;
-    openDemo(b.getAttribute('data-demo'), b.getAttribute('data-title'));
-  });
-
   /* ---------- tambahan dari server (opsional; tanpa server halaman tetap utuh) ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   if (location.protocol === 'file:') return;
@@ -426,7 +387,7 @@ dialog::backdrop{background:rgba(20,12,28,.78)}
       if (t.preview) { var im = el('img'); im.src = t.preview.replace(/^\//, ''); im.alt = 'Pratinjau ' + t.name; im.loading = 'lazy'; c.appendChild(im); }
       c.appendChild(el('h3', null, t.name)); c.appendChild(el('p', null, t.description || ''));
       var row = el('div', 'row');
-      var demo = el('button', 'btn btn-gold btn-sm', '▶ Coba demo'); demo.type = 'button'; demo.setAttribute('data-demo', t.demo.replace(/^\//, '')); demo.setAttribute('data-title', 'Demo: ' + t.name);
+      var demo = el('a', 'btn btn-gold btn-sm', '▶ Coba demo'); demo.href = t.demo.replace(/^\//, ''); demo.target = '_blank'; demo.rel = 'noopener';
       var wa = el('a', 'btn btn-wa btn-sm', 'Pesan model ini'); wa.setAttribute('data-wa', ''); wa.setAttribute('data-msg', 'Halo, saya tertarik dengan model undangan "' + t.name + '". Boleh minta info harga dan cara pesannya?'); wa.target = '_blank'; wa.rel = 'noopener';
       row.appendChild(demo); row.appendChild(wa); c.appendChild(row); box.appendChild(c); n++;
     });
