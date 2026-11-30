@@ -95,7 +95,14 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
     <label class="f" for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" autofocus>
     <div class="err" id="lerr"></div>
     <button class="btn gold" style="width:100%;margin-top:14px;padding:11px" type="submit">Masuk</button>
-    <p class="sub" style="margin:14px 0 0">Password awal ditampilkan di terminal saat server pertama kali dijalankan.</p>
+  </form>
+  <form id="setupForm" class="hide">
+    <h1>Selamat datang</h1>
+    <p>Pertama kali membuka admin. Buat password baru untuk akun <b>admin</b>.</p>
+    <label class="f" for="sp">Password baru (min. 8 karakter)</label><input id="sp" type="password" autocomplete="new-password">
+    <label class="f" for="sc">Ulangi password</label><input id="sc" type="password" autocomplete="new-password">
+    <div class="err" id="serr"></div>
+    <button class="btn gold" style="width:100%;margin-top:14px;padding:11px" type="submit">Simpan &amp; masuk</button>
   </form>
 </div>
 
@@ -111,7 +118,6 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
     <button class="lo" id="logout">Keluar</button>
   </header>
   <main>
-    <div id="initBanner" class="banner hide"><b>Ganti password sekarang.</b> Kamu masih memakai password awal. Buka tab Pengaturan &rsaquo; Ganti password.</div>
     <div id="view"></div>
   </main>
 </div>
@@ -167,7 +173,18 @@ let tab = 'inv';
 let detail = null;       // slug
 let poll = null;
 
-function showLogin() { clearInterval(poll); $('#app').classList.add('hide'); $('#login').classList.remove('hide'); $('#lp').focus(); }
+async function showLogin() {
+  clearInterval(poll); $('#app').classList.add('hide'); $('#login').classList.remove('hide');
+  let setup = false;
+  try { setup = !!(await api('GET', '/status')).setup; } catch (e) { }
+  $('#setupForm').classList.toggle('hide', !setup); $('#loginForm').classList.toggle('hide', setup);
+  $(setup ? '#sp' : '#lp').focus();
+}
+$('#setupForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#serr').textContent = '';
+  try { await api('POST', '/setup', { password: $('#sp').value, confirm: $('#sc').value }); $('#sp').value = $('#sc').value = ''; boot(); }
+  catch (er) { $('#serr').textContent = er.message; }
+});
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('#lerr').textContent = '';
   try { await api('POST', '/login', { user: $('#lu').value, password: $('#lp').value }); $('#lp').value = ''; boot(); }
@@ -180,7 +197,6 @@ async function boot() {
   try {
     const me = await api('GET', '/me');
     $('#who').textContent = me.user;
-    $('#initBanner').classList.toggle('hide', !me.initial);
     $('#login').classList.add('hide'); $('#app').classList.remove('hide');
     await load(); render();
   } catch (e) { showLogin(); }
@@ -503,7 +519,7 @@ function viewSettings(v) {
   const op = h('input', { type: 'password', autocomplete: 'current-password' }), np = h('input', { type: 'password', autocomplete: 'new-password' });
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Ganti password admin'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Password lama'), op), h('div', null, h('label', { class: 'f' }, 'Password baru (min. 8 karakter)'), np)),
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: op.value, password: np.value }); op.value = np.value = ''; $('#initBanner').classList.add('hide'); toast('Password diganti.'); }) }, 'Ganti password'))));
+    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: op.value, password: np.value }); op.value = np.value = ''; toast('Password diganti.'); }) }, 'Ganti password'))));
 }
 
 boot();

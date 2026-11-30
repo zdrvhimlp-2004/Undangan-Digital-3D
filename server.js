@@ -110,10 +110,10 @@ function normRoomCfg(c, base) {
 
 function freshDB() {
   const first = !process.env.ADMIN_PASSWORD;
-  const pw = process.env.ADMIN_PASSWORD || 'admin';
+  const pw = process.env.ADMIN_PASSWORD || rid(24); // tanpa ADMIN_PASSWORD: password dibuat pemilik di halaman admin (/setup)
   const salt = rid(16);
   const user = process.env.ADMIN_USER || 'admin';
-  console.log('\n  Akun admin dibuat.\n  Pengguna : ' + user + '\n  Password : ' + pw + (first ? '\n  (hanya ditampilkan sekali; ganti di halaman admin > Pengaturan)' : '') + '\n');
+  console.log('\n  Akun admin dibuat (pengguna: ' + user + ').' + (first ? '\n  Buka /admin: kamu akan diminta membuat password baru saat pertama kali masuk.' : '') + '\n');
   return {
     v: 1,
     admin: { user, salt, hash: hashPw(pw, salt), initial: first },
@@ -803,7 +803,28 @@ async function apiAdmin(req, res, u) {
   const method = req.method;
   const ip = clientIp(req);
 
+  const cookieFor = tok => 'sid=' + tok + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + (SESSION_MS / 1000) + (req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+  // Status awal: apakah admin masih harus membuat password baru (pertama kali dibuka).
+  if (p === '/status' && method === 'GET') return json(res, 200, { ok: true, setup: !!DB.admin.initial });
+
+  // Pertama kali: pemilik membuat password baru, lalu langsung masuk. Hanya berlaku selama password belum pernah dibuat.
+  if (p === '/setup' && method === 'POST') {
+    if (!DB.admin.initial) throw httpErr(403, 'Password sudah dibuat. Silakan masuk.');
+    if (req.headers['x-admin'] !== '1') throw httpErr(403, 'Permintaan ditolak.');
+    const b = await readJson(req);
+    const np = String(b.password || '');
+    if (np.length < 8) throw httpErr(400, 'Password minimal 8 karakter.');
+    if (np !== String(b.confirm || '')) throw httpErr(400, 'Konfirmasi password tidak sama.');
+    DB.admin.salt = rid(16); DB.admin.hash = hashPw(np, DB.admin.salt); DB.admin.initial = false;
+    sessions.clear();
+    const tok = rid(24); sessions.set(tok, now() + SESSION_MS);
+    save();
+    return json(res, 200, { ok: true }, { 'Set-Cookie': cookieFor(tok) });
+  }
+
   if (p === '/login' && method === 'POST') {
+    if (DB.admin.initial) throw httpErr(403, 'Password belum dibuat. Muat ulang halaman untuk membuatnya.');
     const f = loginFails.get(ip);
     if (f && f.n >= 5 && f.until > now()) throw httpErr(429, 'Terlalu banyak percobaan. Coba lagi sebentar lagi.');
     const b = await readJson(req);
@@ -816,8 +837,7 @@ async function apiAdmin(req, res, u) {
     }
     loginFails.delete(ip);
     const tok = rid(24); sessions.set(tok, now() + SESSION_MS);
-    const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-    return json(res, 200, { ok: true, initial: !!DB.admin.initial }, { 'Set-Cookie': 'sid=' + tok + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + (SESSION_MS / 1000) + secure });
+    return json(res, 200, { ok: true, initial: false }, { 'Set-Cookie': cookieFor(tok) });
   }
 
   const tok = authOf(req);

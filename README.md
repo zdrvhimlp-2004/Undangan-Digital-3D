@@ -15,9 +15,13 @@ node server.js            # atau: npm start
 PORT=8080 node server.js
 ```
 
-Akun admin bawaan: pengguna **`admin`**, password **`admin`**. **Segera ganti** di `/admin` › Pengaturan setelah
-login pertama. Untuk menentukan sendiri: `ADMIN_PASSWORD=... node server.js` (hanya dipakai saat akun dibuat
-pertama kali; jika `data/data.json` sudah ada, hapus dulu agar akun dibuat ulang).
+Pertama kali membuka `/admin`, kamu langsung diminta **membuat password baru** (pengguna: `admin`), lalu otomatis
+masuk. Tidak ada password bawaan. Buka `/admin` segera setelah deploy, sebelum orang lain, karena siapa pun yang
+membukanya pertama bisa membuat password. Ganti kapan saja di `/admin` › Pengaturan.
+
+Untuk menentukan password sendiri dan melewati layar pembuatan: `ADMIN_PASSWORD=... node server.js` (hanya dipakai
+saat akun dibuat pertama kali). Lupa password: hapus `data/data.json` (undangan dan room ikut hilang), jalankan
+ulang, lalu buat password baru.
 
 | URL | Isi |
 |---|---|
@@ -33,7 +37,7 @@ pertama kali; jika `data/data.json` sudah ada, hapus dulu agar akun dibuat ulang
 | `INVITES_DIR` | folder undangan | `undangan/` |
 | `TEMPLATES_DIR` | folder template | `templates/` |
 | `MAX_UPLOAD_MB` | batas ukuran ZIP | `60` |
-| `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, `admin` |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, dibuat di halaman admin |
 | `TRUST_PROXY=1` | pakai `X-Forwarded-For` di belakang reverse proxy | mati |
 
 Di belakang reverse proxy (Nginx, Caddy) pastikan **WebSocket** diteruskan untuk path `/ws`.
@@ -123,7 +127,8 @@ IP dibatasi, wajib `join` dalam 10 detik, teks dibersihkan dari karakter kontrol
 
 ### Admin (`/api/admin/...`, cookie sesi + header `X-Admin: 1`)
 
-`login`, `logout`, `me`, `password`, `overview`, `settings`; `templates/upload`, `templates/<id>` (DELETE),
+`status` (GET, publik), `setup` (POST, hanya sebelum password pertama dibuat), `login`, `logout`, `me`, `password`,
+`overview`, `settings`; `templates/upload`, `templates/<id>` (DELETE),
 `templates/<id>/data`; `invitations` (POST dari template), `invitations/upload` (POST ZIP),
 `invitations/<slug>` (PUT/DELETE), `invitations/<slug>/data` (GET/PUT);
 `invitations/<slug>/rooms`, `.../rooms/<id>` (PUT/DELETE), `.../rooms/<id>/kick`.
