@@ -465,6 +465,7 @@ function paneLink(b, inv) {
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug, { title: title.value, showOnLanding: land.checked }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
 }
 
+const dataOpen = new Set();   // slug undangan yang kartu "Data undangan"-nya sedang dibuka (bawaan: tertutup)
 function paneData(b, inv) {
   b.textContent = 'Memuat…';
   api('GET', '/invitations/' + inv.slug + '/data').then(r => {
@@ -472,7 +473,15 @@ function paneData(b, inv) {
     if (!r.data) { b.appendChild(h('div', { class: 'card sub' }, 'config.js tidak bisa dibaca sebagai data. Edit berkasnya langsung di server.')); return; }
     const data = r.data; let valid = true;
     const save = h('button', { class: 'btn gold', onclick: act(async () => { if (!valid) throw new Error('Perbaiki JSON terlebih dahulu.'); await api('PUT', '/invitations/' + inv.slug + '/data', { data }); toast('Data undangan disimpan. Muat ulang undangan untuk melihatnya.'); }) }, 'Simpan data');
-    b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Data undangan'), h('div', { class: 'sub' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'), dataEditor(data, ok => { valid = ok; }), h('div', { class: 'row end', style: 'margin-top:12px' }, save)));
+    // Bawaan tertutup: hanya judul + tombol Buka. Isi (kolom cepat, JSON, Simpan) muncul setelah dibuka.
+    const body = h('div', { class: dataOpen.has(inv.slug) ? '' : 'hide', id: 'data-body' },
+      h('div', { class: 'sub', style: 'margin-top:2px' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'),
+      dataEditor(data, ok => { valid = ok; }),
+      h('div', { class: 'row end', style: 'margin-top:12px' }, save));
+    const tgl = h('button', { class: 'btn sm', type: 'button', 'aria-expanded': dataOpen.has(inv.slug) ? 'true' : 'false', 'aria-controls': 'data-body',
+      onclick: () => { const open = !dataOpen.has(inv.slug); if (open) dataOpen.add(inv.slug); else dataOpen.delete(inv.slug); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); tgl.textContent = open ? 'Tutup' : 'Buka'; } },
+      dataOpen.has(inv.slug) ? 'Tutup' : 'Buka');
+    b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Data undangan'), h('span', { class: 'sp' }), tgl), body));
   }).catch(e => { b.textContent = e.message; });
 }
 
