@@ -118,6 +118,9 @@ html.lock{overflow:hidden}
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
+  /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
+  .fullv-t .tabs{overflow:visible;gap:5px;padding:8px 0}
+  .fullv-t .tabs button{flex:1 1 auto;min-width:0;padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
   .mask.formm{padding:0}
   .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
   .dlg-h{padding:14px 16px 10px}.dlg-b{padding:2px 16px 14px}.dlg-f{padding:10px 16px}
@@ -534,6 +537,16 @@ function paneData(b, inv) {
   }).catch(e => { b.textContent = e.message; });
 }
 
+const cfgOpen = new Set();    // slug undangan yang kartu "Pengaturan room"-nya dibuka (bawaan: tertutup)
+const roomOpen = new Set();   // "slug:idRoom" yang sedang dibuka (bawaan: semua tertutup)
+/* Tombol Buka/Tutup untuk bagian yang bisa dilipat. Keadaan disimpan di `set` agar bertahan saat tampilan dibangun ulang. */
+function toggleBtn(set, key, body) {
+  const on = set.has(key);
+  const btn = h('button', { class: 'btn sm', type: 'button', 'aria-expanded': on ? 'true' : 'false',
+    onclick: () => { const o = !set.has(key); if (o) set.add(key); else set.delete(key); body.classList.toggle('hide', !o); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); btn.textContent = o ? 'Tutup' : 'Buka'; } },
+    on ? 'Tutup' : 'Buka');
+  return btn;
+}
 function paneRoom(b, inv) {
   const c = inv.roomCfg;
   const f = {
@@ -542,8 +555,9 @@ function paneRoom(b, inv) {
     chatMax: h('input', { type: 'number', min: 20, max: 400, value: c.chatMax }), maxRooms: h('input', { type: 'number', min: 1, max: 100, value: c.maxRooms }),
     apply: h('input', { type: 'checkbox', checked: true })
   };
-  b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Pengaturan room'),
-    h('div', { class: 'sub' }, 'Tamu yang membuka undangan otomatis masuk ke room pertama yang belum penuh, lalu bisa saling melihat dan ngobrol. Nilai ini jadi bawaan untuk room baru.'),
+  // Bawaan tertutup: hanya judul + tombol Buka.
+  const cfgBody = h('div', { class: cfgOpen.has(inv.slug) ? '' : 'hide' },
+    h('div', { class: 'sub', style: 'margin-top:2px' }, 'Tamu yang membuka undangan otomatis masuk ke room pertama yang belum penuh, lalu bisa saling melihat dan ngobrol. Nilai ini jadi bawaan untuk room baru.'),
     h('label', { class: 'chk' }, f.enabled, 'Aktifkan room untuk undangan ini'),
     h('div', { class: 'three' },
       h('div', null, h('label', { class: 'f' }, 'Minimal tamu (room aktif)'), f.min),
@@ -557,7 +571,8 @@ function paneRoom(b, inv) {
     h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: act(async () => {
       await api('PUT', '/invitations/' + inv.slug, { applyToRooms: f.apply.checked, roomCfg: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } });
       toast('Pengaturan room disimpan.'); await load(); render();
-    }) }, 'Simpan pengaturan'))));
+    }) }, 'Simpan pengaturan')));
+  b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Pengaturan room'), h('span', { class: 'sp' }), toggleBtn(cfgOpen, inv.slug, cfgBody)), cfgBody));
 
   const list = h('div'); const head = h('div', { class: 'row' }, h('h3', null, 'Room'), h('span', { class: 'sp' }), h('span', { class: 'sub', id: 'liveNote' }, 'diperbarui otomatis'), h('button', { class: 'btn sm', onclick: act(async () => {
     await api('POST', '/invitations/' + inv.slug + '/rooms', {}); await refreshRooms();
@@ -576,17 +591,23 @@ function roomCard(inv, rm, refresh) {
   const mn = h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: rm.min });
   const mx = h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: rm.max });
   const pct = Math.min(100, Math.round(rm.n / rm.max * 100));
-  return h('div', { class: 'room' },
-    h('div', { class: 'row' }, h('span', { class: 'nm' }, rm.name), rm.auto ? h('span', { class: 'badge gold' }, 'otomatis') : null,
-      h('span', { class: 'badge ' + (rm.active ? 'live' : '') }, rm.active ? 'aktif' : 'menunggu'), h('span', { class: 'sp' }),
-      h('span', { class: 'sub' }, rm.n + ' / ' + rm.max + ' tamu · minimal ' + rm.min + ' · ID ' + rm.id)),
-    h('div', { class: 'bar' }, h('i', { class: rm.active ? '' : 'w', style: 'width:' + pct + '%' })),
+  const key = inv.slug + ':' + rm.id;
+  // Bawaan tertutup: nama, status, jumlah tamu, dan bilah isi saja. Sisanya muncul setelah dibuka.
+  const body = h('div', { class: roomOpen.has(key) ? '' : 'hide' },
+    h('div', { class: 'sub', style: 'margin-top:6px' }, 'Minimal ' + rm.min + ' · ID ' + rm.id),
     h('div', { class: 'ppl' }, rm.players.length ? rm.players.map(p => h('span', null, p.name, h('button', { title: 'Keluarkan', onclick: () => dlgYa('Keluarkan tamu?', p.name + ' akan dikeluarkan dari room ini.', 'Keluarkan', async () => { await api('POST', '/invitations/' + inv.slug + '/rooms/' + rm.id + '/kick', { player: p.id }); toast(p.name + ' dikeluarkan.'); await refresh(); }) }, '×'))) : h('span', { class: 'sub', style: 'background:none;padding:0' }, 'Belum ada tamu online.')),
     h('div', { class: 'three', style: 'margin-top:10px' }, h('div', null, h('label', { class: 'f' }, 'Nama room'), nm), h('div', null, h('label', { class: 'f' }, 'Minimal'), mn), h('div', null, h('label', { class: 'f' }, 'Maksimal'), mx)),
     h('div', { class: 'row end', style: 'margin-top:10px' },
       h('button', { class: 'btn sm pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug + '/rooms/' + rm.id, { name: nm.value, min: mn.value, max: mx.value }); toast('Room diperbarui.'); await refresh(); }) }, 'Simpan'),
       h('button', { class: 'btn sm', onclick: () => copy(abs(inv.url) + '?room=' + rm.id) }, 'Salin tautan room'),
-      h('button', { class: 'btn sm dng', onclick: () => dlgYa('Tutup room?', 'Room "' + rm.name + '" akan ditutup. Tamu di dalamnya dipindah ke room lain.', 'Tutup room', async () => { await api('DELETE', '/invitations/' + inv.slug + '/rooms/' + rm.id); toast('Room ditutup.'); await refresh(); }) }, 'Tutup room')));
+      h('button', { class: 'btn sm dng', onclick: () => dlgYa('Tutup room?', 'Room "' + rm.name + '" akan ditutup. Tamu di dalamnya dipindah ke room lain.', 'Tutup room', async () => { await api('DELETE', '/invitations/' + inv.slug + '/rooms/' + rm.id); roomOpen.delete(key); toast('Room ditutup.'); await refresh(); }) }, 'Tutup room')));
+  return h('div', { class: 'room' },
+    h('div', { class: 'row' }, h('span', { class: 'nm' }, rm.name), rm.auto ? h('span', { class: 'badge gold' }, 'otomatis') : null,
+      h('span', { class: 'badge ' + (rm.active ? 'live' : '') }, rm.active ? 'aktif' : 'menunggu'), h('span', { class: 'sp' }),
+      toggleBtn(roomOpen, key, body)),
+    h('div', { class: 'sub', style: 'margin-top:6px' }, rm.n + ' / ' + rm.max + ' tamu online'),
+    h('div', { class: 'bar' }, h('i', { class: rm.active ? '' : 'w', style: 'width:' + pct + '%' })),
+    body);
 }
 
 /* ---------- template ---------- */
