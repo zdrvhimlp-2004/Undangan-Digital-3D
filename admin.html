@@ -48,8 +48,9 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .card h3{font-size:15px;margin-bottom:2px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .lk-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:10px 0 0}
-.lk-n{margin-right:auto}
-.lk-bar input.sq{width:min(180px,100%);padding:5px 10px;font-size:13px;border-radius:9px}
+.lk-n{margin-right:auto;order:-2}
+.lk-n:empty{display:none}
+.lk-bar input.sq{order:-3;flex:1 1 100%;width:100%;padding:7px 12px;font-size:13px;border-radius:9px}   /* kotak cari: satu baris penuh */
 .lk-bar select.sf{width:auto;max-width:100%;padding:5px 8px;font-size:13px;border-radius:9px;min-height:32px}
 .pg{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
 .pg.top{margin:10px 0 0}
@@ -136,10 +137,8 @@ html.lock{overflow:hidden}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
-  /* filter di HP: kotak cari di atas, pilihan filter dua kolom */
-  .lk-bar input.sq{order:-1;margin-left:auto}
+  /* filter di HP: pilihan filter dua kolom */
   .lk-bar select.sf{flex:1 1 calc(50% - 6px);min-width:0}
-  .lk-n{order:-2;flex:1 1 auto}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
   .fullv-t .tabs{overflow:visible;gap:5px;padding:8px 0}
