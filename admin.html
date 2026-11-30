@@ -111,9 +111,11 @@ html.lock{overflow:hidden}
 .mask.formm{overflow:hidden}
 .dlg.form{padding:0;display:flex;flex-direction:column;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow:hidden}
 .dlg-wrap{display:flex;flex-direction:column;min-height:0;flex:1}
-.dlg-h{flex:none;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.dlg-h{flex:none;position:relative;padding:18px 52px 12px 20px;border-bottom:1px solid var(--line)}
+.dlg-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--mute);font:400 26px/1 var(--ui);padding:0}
+.dlg-x:hover{background:var(--bg);color:var(--ink)}
 .dlg-b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}
-.dlg-f{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--card)}
+.dlg-f{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--card)}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
@@ -123,7 +125,9 @@ html.lock{overflow:hidden}
   .fullv-t .tabs button{flex:1 1 auto;min-width:0;padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
   .mask.formm{padding:0}
   .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
-  .dlg-h{padding:14px 16px 10px}.dlg-b{padding:2px 16px 14px}.dlg-f{padding:10px 16px}
+  .mask.formm.compact{padding:12px 8px}
+  .dlg.form.compact{height:auto;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);border-radius:16px;border:1px solid var(--line)}
+  .dlg-h{padding:14px 48px 10px 16px}.dlg-x{top:8px;right:8px}.dlg-b{padding:2px 16px 14px}.dlg-f{padding:10px 16px}
   header.top{padding:0 12px;row-gap:0;column-gap:8px}
   header.top .brand{order:1;flex:1;min-width:0;margin:0;padding:11px 0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header.top .who{order:2}
@@ -416,25 +420,64 @@ function dlgZip() {
     h('label', { class: 'f' }, 'File ZIP'), file, err,
     h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
 }
-function modal(content) {
+function modal(content, onClose) {
   const dlg = h('div', { class: 'dlg' }, content);
   const mask = h('div', { class: 'mask' }, dlg);
+  let closed = false;
   mask.addEventListener('mousedown', e => { if (e.target === mask) close(); });
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  // Esc hanya menutup popup paling atas (mis. konfirmasi di atas popup room), bukan semuanya.
+  const onKey = e => { if (e.key === 'Escape' && [...document.querySelectorAll('.mask')].pop() === mask) close(); };
   document.addEventListener('keydown', onKey);
-  function close() { document.removeEventListener('keydown', onKey); mask.remove(); }
+  function close() { if (closed) return; closed = true; document.removeEventListener('keydown', onKey); mask.remove(); if (onClose) onClose(); }
   document.body.appendChild(mask);
   return { close, mask, dlg };
 }
 
 /* Dialog formulir: header (judul) dan footer (tombol) tetap, hanya isinya yang bergulir. Di HP memenuhi layar. */
-function modalForm(judul, sub, body, tombol) {
-  const m = modal(h('div', { class: 'dlg-wrap' },
-    h('div', { class: 'dlg-h' }, h('h2', null, judul), sub ? h('div', { class: 'sub' }, sub) : null),
+function modalForm(judul, sub, body, tombol, onClose) {
+  let m;
+  m = modal(h('div', { class: 'dlg-wrap' },
+    h('div', { class: 'dlg-h' }, h('h2', null, judul), sub ? h('div', { class: 'sub' }, sub) : null,
+      h('button', { class: 'dlg-x', type: 'button', 'aria-label': 'Tutup', onclick: () => m.close() }, '×')),
     h('div', { class: 'dlg-b' }, body),
-    h('div', { class: 'dlg-f' }, tombol)));
+    h('div', { class: 'dlg-f' }, tombol)), onClose);
   m.mask.classList.add('formm'); m.dlg.classList.add('form');
   return m;
+}
+
+/* Popup room: rincian, daftar tamu online (diperbarui otomatis), ubah nama/min/maks, salin tautan, tutup room. */
+function dlgRoom(inv, rm0, refresh) {
+  let rm = rm0;
+  const nm = h('input', { type: 'text', value: rm.name, maxlength: '40' });
+  const mn = h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: rm.min });
+  const mx = h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: rm.max });
+  const info = h('div', { class: 'sub' }), fill = h('i'), bar = h('div', { class: 'bar' }, fill), ppl = h('div', { class: 'ppl' });
+  const base = '/invitations/' + inv.slug + '/rooms/';
+  function paint() {
+    info.textContent = rm.n + ' / ' + rm.max + ' tamu online · Minimal ' + rm.min + ' · ID ' + rm.id;
+    fill.className = rm.active ? '' : 'w'; fill.style.width = Math.min(100, Math.round(rm.n / rm.max * 100)) + '%';
+    ppl.textContent = '';
+    if (!rm.players.length) ppl.appendChild(h('span', { class: 'sub', style: 'background:none;padding:0' }, 'Belum ada tamu online.'));
+    rm.players.forEach(p => ppl.appendChild(h('span', null, p.name, h('button', { title: 'Keluarkan', type: 'button',
+      onclick: () => dlgYa('Keluarkan tamu?', p.name + ' akan dikeluarkan dari room ini.', 'Keluarkan', async () => { await api('POST', base + rm.id + '/kick', { player: p.id }); toast(p.name + ' dikeluarkan.'); await sync(); }) }, '×'))));
+  }
+  async function sync() {
+    const r = await api('GET', '/invitations/' + inv.slug + '/rooms');
+    const x = r.rooms.find(z => z.id === rm.id);
+    if (!x) { m.close(); return; }
+    rm = x; paint();
+  }
+  const timer = setInterval(() => { sync().catch(() => { }); }, 4000);
+  const status = h('span', null, rm.auto ? h('span', { class: 'badge gold' }, 'otomatis') : null, h('span', { class: 'badge ' + (rm.active ? 'live' : '') }, rm.active ? 'aktif' : 'menunggu'));
+  const m = modalForm(rm0.name, status,
+    h('div', null, info, bar, ppl,
+      h('div', { class: 'three', style: 'margin-top:10px' }, h('div', null, h('label', { class: 'f' }, 'Nama room'), nm), h('div', null, h('label', { class: 'f' }, 'Minimal'), mn), h('div', null, h('label', { class: 'f' }, 'Maksimal'), mx))),
+    [h('button', { class: 'btn dng', onclick: () => dlgYa('Tutup room?', 'Room "' + rm.name + '" akan ditutup. Tamu di dalamnya dipindah ke room lain.', 'Tutup room', async () => { await api('DELETE', base + rm.id); toast('Room ditutup.'); m.close(); }) }, 'Tutup room'),
+      h('button', { class: 'btn', onclick: () => copy(abs(inv.url) + '?room=' + rm.id) }, 'Salin tautan'),
+      h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', base + rm.id, { name: nm.value, min: mn.value, max: mx.value }); toast('Room diperbarui.'); m.close(); }) }, 'Simpan')],
+    () => { clearInterval(timer); refresh().catch(() => { }); });
+  m.mask.classList.add('compact'); m.dlg.classList.add('compact');   // isi sedikit: di HP cukup kartu di tengah, tidak layar penuh
+  paint();
 }
 
 /* Konfirmasi hapus: harus mengetik "hapus" dulu. onOk dijalankan setelah cocok. */
@@ -538,7 +581,6 @@ function paneData(b, inv) {
 }
 
 const cfgOpen = new Set();    // slug undangan yang kartu "Pengaturan room"-nya dibuka (bawaan: tertutup)
-const roomOpen = new Set();   // "slug:idRoom" yang sedang dibuka (bawaan: semua tertutup)
 /* Tombol Buka/Tutup untuk bagian yang bisa dilipat. Keadaan disimpan di `set` agar bertahan saat tampilan dibangun ulang. */
 function toggleBtn(set, key, body) {
   const on = set.has(key);
@@ -587,27 +629,14 @@ function paneRoom(b, inv) {
   poll = setInterval(() => { if (!document.querySelector('.mask') && !list.contains(document.activeElement)) refreshRooms().catch(() => { }); }, 4000);
 }
 function roomCard(inv, rm, refresh) {
-  const nm = h('input', { type: 'text', value: rm.name, maxlength: '40' });
-  const mn = h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: rm.min });
-  const mx = h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: rm.max });
   const pct = Math.min(100, Math.round(rm.n / rm.max * 100));
-  const key = inv.slug + ':' + rm.id;
-  // Bawaan tertutup: nama, status, jumlah tamu, dan bilah isi saja. Sisanya muncul setelah dibuka.
-  const body = h('div', { class: roomOpen.has(key) ? '' : 'hide' },
-    h('div', { class: 'sub', style: 'margin-top:6px' }, 'Minimal ' + rm.min + ' · ID ' + rm.id),
-    h('div', { class: 'ppl' }, rm.players.length ? rm.players.map(p => h('span', null, p.name, h('button', { title: 'Keluarkan', onclick: () => dlgYa('Keluarkan tamu?', p.name + ' akan dikeluarkan dari room ini.', 'Keluarkan', async () => { await api('POST', '/invitations/' + inv.slug + '/rooms/' + rm.id + '/kick', { player: p.id }); toast(p.name + ' dikeluarkan.'); await refresh(); }) }, '×'))) : h('span', { class: 'sub', style: 'background:none;padding:0' }, 'Belum ada tamu online.')),
-    h('div', { class: 'three', style: 'margin-top:10px' }, h('div', null, h('label', { class: 'f' }, 'Nama room'), nm), h('div', null, h('label', { class: 'f' }, 'Minimal'), mn), h('div', null, h('label', { class: 'f' }, 'Maksimal'), mx)),
-    h('div', { class: 'row end', style: 'margin-top:10px' },
-      h('button', { class: 'btn sm pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug + '/rooms/' + rm.id, { name: nm.value, min: mn.value, max: mx.value }); toast('Room diperbarui.'); await refresh(); }) }, 'Simpan'),
-      h('button', { class: 'btn sm', onclick: () => copy(abs(inv.url) + '?room=' + rm.id) }, 'Salin tautan room'),
-      h('button', { class: 'btn sm dng', onclick: () => dlgYa('Tutup room?', 'Room "' + rm.name + '" akan ditutup. Tamu di dalamnya dipindah ke room lain.', 'Tutup room', async () => { await api('DELETE', '/invitations/' + inv.slug + '/rooms/' + rm.id); roomOpen.delete(key); toast('Room ditutup.'); await refresh(); }) }, 'Tutup room')));
+  // Daftar hanya ringkasan; tombol Buka membuka popup berisi rincian dan aksinya.
   return h('div', { class: 'room' },
     h('div', { class: 'row' }, h('span', { class: 'nm' }, rm.name), rm.auto ? h('span', { class: 'badge gold' }, 'otomatis') : null,
       h('span', { class: 'badge ' + (rm.active ? 'live' : '') }, rm.active ? 'aktif' : 'menunggu'), h('span', { class: 'sp' }),
-      toggleBtn(roomOpen, key, body)),
+      h('button', { class: 'btn sm', type: 'button', onclick: () => dlgRoom(inv, rm, refresh) }, 'Buka')),
     h('div', { class: 'sub', style: 'margin-top:6px' }, rm.n + ' / ' + rm.max + ' tamu online'),
-    h('div', { class: 'bar' }, h('i', { class: rm.active ? '' : 'w', style: 'width:' + pct + '%' })),
-    body);
+    h('div', { class: 'bar' }, h('i', { class: rm.active ? '' : 'w', style: 'width:' + pct + '%' })));
 }
 
 /* ---------- template ---------- */
