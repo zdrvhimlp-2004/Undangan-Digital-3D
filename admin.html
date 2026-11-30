@@ -55,6 +55,8 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .btn.pri{background:linear-gradient(90deg,var(--sage),var(--sage2));color:#fff;border:0}
 .btn.gold{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#2d2008;border:0}
 .btn.dng{color:var(--danger)}
+.btn.dngfill{background:var(--danger);color:#fff;border:0}
+@media (prefers-color-scheme:dark){.btn.dngfill{color:#2b0f0a}}
 .btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 label.f{display:block;font:600 12px var(--ui);color:var(--mute);margin:10px 0 3px}
@@ -260,7 +262,7 @@ function viewInvitations(v) {
         h('button', { class: 'btn sm pri', onclick: () => { detail = i.slug; render(); } }, 'Kelola'),
         h('a', { class: 'btn sm', href: i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
         h('button', { class: 'btn sm', onclick: () => copy(abs(i.url)) }, 'Salin tautan'),
-        i.demo ? null : h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Hapus undangan "' + i.title + '" beserta semua filenya? Ini tidak bisa dibatalkan.')) return; await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus'))));
+        i.demo ? null : h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus undangan?', 'Undangan "' + i.title + '" beserta semua filenya akan dihapus. Ini tidak bisa dibatalkan.', async () => { await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus'))));
   });
   if (!S.invitations.length) g.appendChild(h('div', { class: 'card sub' }, 'Belum ada undangan.'));
   v.appendChild(g);
@@ -388,6 +390,25 @@ function modal(content) {
   return { close };
 }
 
+/* Konfirmasi hapus: harus mengetik "hapus" dulu. onOk dijalankan setelah cocok. */
+function dlgHapus(judul, penjelasan, onOk) {
+  const kata = 'hapus';
+  const inp = h('input', { type: 'text', placeholder: kata, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const err = h('div', { class: 'err' });
+  const ok = h('button', { class: 'btn dngfill', disabled: true, onclick: async () => {
+    ok.disabled = true; err.textContent = '';
+    try { await onOk(); m.close(); } catch (e) { err.textContent = e.message; ok.disabled = inp.value.trim().toLowerCase() !== kata; }
+  } }, 'Hapus');
+  const cocok = () => inp.value.trim().toLowerCase() === kata;
+  inp.addEventListener('input', () => { ok.disabled = !cocok(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && cocok()) ok.click(); });
+  const m = modal(h('div', null,
+    h('h2', null, judul), h('div', { class: 'sub', style: 'margin-top:4px' }, penjelasan),
+    h('label', { class: 'f' }, 'Ketik "' + kata + '" untuk mengonfirmasi'), inp, err,
+    h('div', { class: 'row end', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), ok)));
+  inp.focus();
+}
+
 /* ---------- detail undangan ---------- */
 let dtab = 'room';
 function viewDetail(v) {
@@ -511,7 +532,7 @@ function viewTemplates(v) {
       h('span', { class: 'chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'tn' }, t.name));
     g.appendChild(h('div', { class: 'card' },
       h('div', { class: 'acc-head' }, tgl,
-        h('button', { class: 'btn sm dng', onclick: act(async () => { if (!confirm('Hapus template "' + t.name + '"? Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).')) return; await api('DELETE', '/templates/' + t.id); tplOpen.delete(t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')),
+        h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus template?', 'Template "' + t.name + '" akan dihapus. Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).', async () => { await api('DELETE', '/templates/' + t.id); tplOpen.delete(t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')),
       body));
   });
   if (!S.templates.length) g.appendChild(h('div', { class: 'card sub' }, 'Belum ada template.'));
