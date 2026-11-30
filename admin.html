@@ -47,10 +47,10 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .card h3{font-size:15px;margin-bottom:2px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
-.lk-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:10px 0 0}
-.lk-br{flex:0 0 100%;height:0;margin-top:-6px}
-.lk-bar input.sq{flex:1 1 0;min-width:0;width:auto;padding:7px 12px;font-size:13px;border-radius:9px}   /* kotak cari mengisi sisa baris, sebaris dengan filter pertama */
-.lk-bar select.sf{width:auto;max-width:100%;padding:5px 8px;font-size:13px;border-radius:9px;min-height:32px}
+.lk-bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.lk-bar input.sq{flex:2 1 160px;min-width:0;width:auto;height:36px;padding:0 12px;font-size:13px;border-radius:9px}
+.lk-bar select.sf{flex:1 1 140px;min-width:0;width:auto;height:36px;padding:0 8px;font-size:13px;border-radius:9px}
+.lk-bar .btn{flex:1 1 100px;height:36px;min-height:0}
 .pg{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
 .pg.top{margin:10px 0 0}
 .pgb{min-width:36px;height:36px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font:600 13px var(--ui)}
@@ -136,9 +136,9 @@ html.lock{overflow:hidden}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
-  /* filter di HP: pilihan filter dua kolom */
-  .lk-bar select.sf{flex:1 1 calc(50% - 6px);min-width:0}
-  .lk-bar select.sf:first-child{flex:0 1 44%}
+  /* filter di HP: kotak cari satu baris, pilihan filter dua kolom */
+  .lk-bar input.sq{flex:1 1 100%}
+  .lk-bar select.sf,.lk-bar .btn{flex:1 1 calc(50% - 6px)}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
   .fullv-t .tabs{overflow:visible;gap:5px;padding:8px 0}
@@ -329,7 +329,7 @@ function pagedList(opt) {
   });
   if (opt.sorts && opt.sorts.length) {
     if (!opt.sorts.some(o => o[0] === st.sort)) st.sort = '';
-    const sel = h('select', { class: 'sf', 'aria-label': 'Urutkan', title: 'Urutkan' }, [h('option', { value: '', selected: st.sort === '' }, 'Urutan bawaan')].concat(opt.sorts.map(([v, l]) => h('option', { value: v, selected: v === st.sort }, l))));
+    const sel = h('select', { class: 'sf', 'aria-label': 'Urutkan', title: 'Urutkan' }, [h('option', { value: '', selected: st.sort === '' }, 'Urutan')].concat(opt.sorts.map(([v, l]) => h('option', { value: v, selected: v === st.sort }, l))));
     sel.addEventListener('change', () => { st.sort = sel.value; st.page = 1; paint(); });
     selects.push({ sel, reset: () => { sel.value = ''; } });
   }
@@ -337,8 +337,7 @@ function pagedList(opt) {
   const clear = h('button', { type: 'button', class: 'btn sm hide', onclick: () => {
     st.q = ''; st.f = {}; st.sort = ''; st.page = 1; q.value = ''; selects.forEach(x => x.reset()); paint();
   } }, 'Atur ulang');
-  // baris pertama: filter pertama (mis. Jenis) + kotak cari; filter lainnya di bawahnya
-  const bar = h('div', { class: 'lk-bar' }, selects.slice(0, 1).map(x => x.sel), q, h('span', { class: 'lk-br', 'aria-hidden': 'true' }), selects.slice(1).map(x => x.sel), clear);
+  const bar = h('div', { class: 'lk-bar' }, q, selects.map(x => x.sel), clear);   // semua kontrol memanjang mengisi lebar toolbar
   const box = h('div', { class: opt.cls || '', style: opt.style || '' });
   const pg = h('div', { class: 'pg hide', role: 'navigation', 'aria-label': 'Halaman' });
   const pgTop = h('div', { class: 'pg top hide', role: 'navigation', 'aria-label': 'Halaman (atas)' });   // sama dengan pg, tampil di atas daftar
@@ -379,7 +378,7 @@ function viewInvitations(v) {
       { id: 'jenis', label: 'Jenis undangan', opts: [['', 'Semua jenis'], ['demo', 'Demo template'], ['sendiri', 'Buatan sendiri']], test: (i, v) => v === 'demo' ? !!i.demo : !i.demo },
       { id: 'room', label: 'Status room', opts: [['', 'Semua room'], ['on', 'Room aktif'], ['off', 'Room mati']], test: (i, v) => v === 'on' ? !!i.roomCfg.enabled : !i.roomCfg.enabled },
       { id: 'tamu', label: 'Tamu online', opts: [['', 'Semua tamu'], ['ada', 'Ada tamu online'], ['nol', 'Belum ada tamu']], test: (i, v) => v === 'ada' ? i.livePlayers > 0 : !(i.livePlayers > 0) },
-      { id: 'landing', label: 'Landing page', opts: [['', 'Semua tampilan'], ['ya', 'Tampil di landing'], ['tidak', 'Tidak di landing']], test: (i, v) => v === 'ya' ? !!i.showOnLanding : !i.showOnLanding }
+      { id: 'landing', label: 'Landing page', opts: [['', 'Semua landing'], ['ya', 'Tampil di landing'], ['tidak', 'Tidak di landing']], test: (i, v) => v === 'ya' ? !!i.showOnLanding : !i.showOnLanding }
     ],
     sorts: [['az', 'Judul A–Z', (a, b) => String(a.title).localeCompare(String(b.title), 'id')], ['za', 'Judul Z–A', (a, b) => String(b.title).localeCompare(String(a.title), 'id')], ['tamu', 'Tamu online terbanyak', (a, b) => b.livePlayers - a.livePlayers]],
     draw: (box, rows) => rows.forEach(i => {
