@@ -47,6 +47,12 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .card h3{font-size:15px;margin-bottom:2px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.lk-bar{display:flex;justify-content:flex-end;margin:10px 0 0}
+.lk-bar input.sq{width:min(180px,100%);padding:5px 10px;font-size:13px;border-radius:9px}
+.pg{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
+.pgb{min-width:36px;height:36px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font:600 13px var(--ui)}
+.pgb:hover{border-color:var(--gold);background:var(--btn2)}
+.pgb.on{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#2d2008;border-color:transparent}
 .meta1{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-top:2px;min-width:0}
 .meta1 .badge{flex:none;margin:0}
 .meta1 .url{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -289,6 +295,41 @@ function render() {
   else viewSettings(v);
 }
 
+/* ---------- cari + halaman (angka saja, maksimal 5 tombol) ---------- */
+const listState = {};   // kunci -> {q, page}; bertahan saat tampilan dibangun ulang
+function pageNums(cur, total) {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  if (cur <= 3) return [1, 2, 3, 4, total];
+  if (cur >= total - 2) return [1, total - 3, total - 2, total - 1, total];
+  return [1, cur - 1, cur, cur + 1, total];
+}
+/* Daftar yang bisa dicari dan dipecah per halaman.
+   opt: {key, perPage, text(item), draw(box, items), empty, cls, style}  ->  {bar, box, pg, set(items)} */
+function pagedList(opt) {
+  const st = listState[opt.key] || (listState[opt.key] = { q: '', page: 1 });
+  let items = [];
+  const q = h('input', { type: 'text', class: 'sq', placeholder: 'Cari…', 'aria-label': 'Cari', value: st.q, autocomplete: 'off', spellcheck: 'false' });
+  const bar = h('div', { class: 'lk-bar' }, q);
+  const box = h('div', { class: opt.cls || '', style: opt.style || '' });
+  const pg = h('div', { class: 'pg hide', role: 'navigation', 'aria-label': 'Halaman' });
+  function paint() {
+    const needle = st.q.trim().toLowerCase();
+    const rows = needle ? items.filter(x => opt.text(x).toLowerCase().includes(needle)) : items;
+    const total = Math.max(1, Math.ceil(rows.length / opt.perPage));
+    if (st.page > total) st.page = total;
+    if (st.page < 1) st.page = 1;
+    box.textContent = '';
+    if (!rows.length) box.appendChild(h('div', { class: 'card sub' }, needle ? 'Tidak ada yang cocok dengan "' + st.q.trim() + '".' : opt.empty));
+    else opt.draw(box, rows.slice((st.page - 1) * opt.perPage, st.page * opt.perPage));
+    pg.textContent = '';
+    if (total > 1) pageNums(st.page, total).forEach(n => pg.appendChild(h('button', { type: 'button', class: 'pgb' + (n === st.page ? ' on' : ''), 'aria-label': 'Halaman ' + n, 'aria-current': n === st.page ? 'page' : null,
+      onclick: () => { st.page = n; paint(); } }, String(n))));
+    pg.classList.toggle('hide', total <= 1);
+  }
+  q.addEventListener('input', () => { st.q = q.value; st.page = 1; paint(); });
+  return { bar, box, pg, set(x) { items = x; paint(); } };
+}
+
 /* ---------- daftar undangan ---------- */
 function viewInvitations(v) {
   v.appendChild(h('div', { class: 'row' },
@@ -296,25 +337,24 @@ function viewInvitations(v) {
     h('span', { class: 'sp' }),
     h('button', { class: 'btn', onclick: () => dlgZip() }, 'Unggah ZIP'),
     h('button', { class: 'btn gold', onclick: () => dlgNew() }, '+ Buat dari template')));
-  const g = h('div', { class: 'grid', style: 'margin-top:14px' });
-  S.invitations.forEach(i => {
-    g.appendChild(h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('h3', null, i.title)),
-      h('div', { class: 'meta1' },
-        i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
-        i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
-        h('span', { class: 'sub url' }, i.url)),
-      h('div', { style: 'margin:8px 0' },
-        h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
-        h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max)),
-      h('div', { class: 'row end' },
-        h('button', { class: 'btn sm pri', onclick: () => { detail = i.slug; render(); } }, 'Kelola'),
-        h('a', { class: 'btn sm', href: i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
-        h('button', { class: 'btn sm', onclick: () => copy(abs(i.url)) }, 'Salin tautan'),
-        i.demo ? null : h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus undangan?', 'Undangan "' + i.title + '" beserta semua filenya akan dihapus. Ini tidak bisa dibatalkan.', async () => { await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus'))));
-  });
-  if (!S.invitations.length) g.appendChild(h('div', { class: 'card sub' }, 'Belum ada undangan.'));
-  v.appendChild(g);
+  const kit = pagedList({ key: 'inv', perPage: 6, cls: 'grid', style: 'margin-top:10px', empty: 'Belum ada undangan.', text: i => i.title + ' ' + i.slug + ' ' + i.url,
+    draw: (box, rows) => rows.forEach(i => {
+      box.appendChild(h('div', { class: 'card' },
+        h('div', { class: 'row' }, h('h3', null, i.title)),
+        h('div', { class: 'meta1' },
+          i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
+          i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
+          h('span', { class: 'sub url' }, i.url)),
+        h('div', { style: 'margin:8px 0' },
+          h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
+          h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max)),
+        h('div', { class: 'row end' },
+          h('button', { class: 'btn sm pri', onclick: () => { detail = i.slug; render(); } }, 'Kelola'),
+          h('a', { class: 'btn sm', href: i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
+          h('button', { class: 'btn sm', onclick: () => copy(abs(i.url)) }, 'Salin tautan'),
+          i.demo ? null : h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus undangan?', 'Undangan "' + i.title + '" beserta semua filenya akan dihapus. Ini tidak bisa dibatalkan.', async () => { await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus'))));
+    }) });
+  v.appendChild(kit.bar); v.appendChild(kit.box); v.appendChild(kit.pg); kit.set(S.invitations);
 }
 
 /* ---------- editor data: kolom cepat + JSON ---------- */
@@ -625,14 +665,14 @@ function paneRoom(b, inv) {
     }) }, 'Simpan pengaturan')));
   b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Pengaturan room'), h('span', { class: 'sp' }), toggleBtn(cfgOpen, inv.slug, cfgBody)), cfgBody));
 
-  const list = h('div'); const head = h('div', { class: 'row' }, h('h3', null, 'Room'), h('span', { class: 'sp' }), h('span', { class: 'sub', id: 'liveNote' }, 'diperbarui otomatis'), h('button', { class: 'btn sm', onclick: act(async () => {
+  const kit = pagedList({ key: 'room:' + inv.slug, perPage: 5, empty: 'Belum ada room.', text: rm => rm.name + ' ' + rm.id, draw: (box, rows) => rows.forEach(rm => box.appendChild(roomCard(inv, rm, refreshRooms))) });
+  const list = kit.box; const head = h('div', { class: 'row' }, h('h3', null, 'Room'), h('span', { class: 'sp' }), h('span', { class: 'sub', id: 'liveNote' }, 'diperbarui otomatis'), h('button', { class: 'btn sm', onclick: act(async () => {
     await api('POST', '/invitations/' + inv.slug + '/rooms', {}); await refreshRooms();
   }) }, '+ Tambah room'));
-  b.appendChild(h('div', { class: 'card' }, head, list));
+  b.appendChild(h('div', { class: 'card' }, head, kit.bar, list, kit.pg));
   async function refreshRooms() {
     const r = await api('GET', '/invitations/' + inv.slug + '/rooms');
-    list.textContent = '';
-    r.rooms.forEach(rm => list.appendChild(roomCard(inv, rm, refreshRooms)));
+    kit.set(r.rooms);
   }
   refreshRooms().catch(e => toast(e.message, true));
   poll = setInterval(() => { if (!document.querySelector('.mask') && !list.contains(document.activeElement)) refreshRooms().catch(() => { }); }, 4000);
@@ -653,8 +693,8 @@ const tplOpen = new Set();   // id template yang sedang dibuka (bawaan: semua te
 function viewTemplates(v) {
   v.appendChild(h('div', { class: 'row' }, h('div', null, h('h2', { style: 'font-family:var(--disp)' }, 'Template'), h('div', { class: 'sub' }, 'Folder: templates/<id>/. Template adalah sumber yang digandakan menjadi undangan.')), h('span', { class: 'sp' }),
     h('button', { class: 'btn gold', onclick: () => dlgTplUpload() }, 'Unggah template (ZIP)')));
-  const g = h('div', { class: 'grid', style: 'margin-top:14px;align-items:start' });
-  S.templates.forEach(t => {
+  const kit = pagedList({ key: 'tpl', perPage: 6, cls: 'grid', style: 'margin-top:10px;align-items:start', empty: 'Belum ada template.', text: t => t.name + ' ' + t.id + ' ' + (t.category || ''),
+    draw: (box, rows) => rows.forEach(t => {
     // Bawaan: tertutup (hanya nama + Hapus). Klik nama untuk membuka/menutup rinciannya.
     const body = h('div', { class: 'acc-body' + (tplOpen.has(t.id) ? '' : ' hide'), id: 'tpl-' + t.id },
       t.preview ? h('img', { class: 'thumb', src: t.preview, alt: '', loading: 'lazy' }) : null,
@@ -667,13 +707,12 @@ function viewTemplates(v) {
     const tgl = h('button', { class: 'tgl', type: 'button', 'aria-expanded': tplOpen.has(t.id) ? 'true' : 'false', 'aria-controls': 'tpl-' + t.id,
       onclick: () => { const open = !tplOpen.has(t.id); if (open) tplOpen.add(t.id); else tplOpen.delete(t.id); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); } },
       h('span', { class: 'chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'tn' }, t.name));
-    g.appendChild(h('div', { class: 'card' },
+    box.appendChild(h('div', { class: 'card' },
       h('div', { class: 'acc-head' }, tgl,
         h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus template?', 'Template "' + t.name + '" akan dihapus. Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).', async () => { await api('DELETE', '/templates/' + t.id); tplOpen.delete(t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')),
       body));
-  });
-  if (!S.templates.length) g.appendChild(h('div', { class: 'card sub' }, 'Belum ada template.'));
-  v.appendChild(g);
+    }) });
+  v.appendChild(kit.bar); v.appendChild(kit.box); v.appendChild(kit.pg); kit.set(S.templates);
 }
 function dlgTplUpload() {
   const name = h('input', { type: 'text', placeholder: 'mis. Pernikahan Taman Bunga' }), id = h('input', { type: 'text', placeholder: 'taman-bunga' });
