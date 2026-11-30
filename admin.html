@@ -47,20 +47,25 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .card h3{font-size:15px;margin-bottom:2px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.meta1{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-top:2px;min-width:0}
+.meta1 .badge{flex:none;margin:0}
+.meta1 .url{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge{display:inline-block;font:600 11px var(--ui);padding:2px 9px;border-radius:999px;background:rgba(122,154,126,.22);color:var(--sage);margin-right:4px}
 .badge.gold{background:rgba(226,191,98,.28);color:var(--gold)}
 .badge.live{background:rgba(47,125,74,.16);color:var(--ok)}
 /* tombol & isian */
-.btn{border:0;border-radius:10px;padding:9px 15px;font:600 13px var(--ui);background:var(--btn);color:var(--ink);border:1px solid var(--line);text-decoration:none;display:inline-block}
+.btn{border-radius:10px;padding:9px 15px;font:600 13px/1.25 var(--ui);background:var(--btn);color:var(--ink);border:1px solid var(--line);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:38px;white-space:nowrap}
 .btn:hover{border-color:var(--gold);background:var(--btn2)}
 .btn.pri:hover,.btn.gold:hover,.btn.dngfill:hover{filter:brightness(1.06)}
-.btn.pri{background:linear-gradient(90deg,var(--sage),var(--sage2));color:#fff;border:0}
-.btn.gold{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#2d2008;border:0}
+.btn.pri{background:linear-gradient(90deg,var(--sage),var(--sage2));color:#fff;border-color:transparent}
+.btn.gold{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#2d2008;border-color:transparent}
 .btn.dng{color:var(--danger);background:var(--dngbg);border-color:var(--dngbd)}
 .btn.dng:hover{background:var(--dngbg);border-color:var(--danger);filter:brightness(.96)}
-.btn.dngfill{background:var(--danger);color:#fff;border:0}
+.btn.dngfill{background:var(--danger);color:#fff;border-color:transparent}
 @media (prefers-color-scheme:dark){.btn.dngfill{color:#2b0f0a}}
-.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px;min-height:32px}
+.btn.tg{background:var(--card)}
+.btn.tg:hover{background:var(--card);border-color:var(--gold)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 label.f{display:block;font:600 12px var(--ui);color:var(--mute);margin:10px 0 3px}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 14px var(--ui);padding:9px 11px;outline:none}
@@ -85,7 +90,7 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 .ppl span{display:inline-flex;align-items:center;gap:6px;background:rgba(122,154,126,.2);border-radius:999px;padding:2px 4px 2px 10px;font-size:12px;font-weight:600}
 .ppl span button{border:0;background:rgba(180,65,47,.15);color:var(--danger);border-radius:999px;width:20px;height:20px;line-height:18px;padding:0;font-weight:700}
 .acc-head{display:flex;align-items:center;gap:8px}
-.tgl{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);font:700 15px var(--ui);text-align:left}
+.tgl{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;padding:6px 0;color:var(--ink);font:700 15px var(--ui);text-align:left}
 .tgl .chev{display:inline-block;width:14px;color:var(--mute);transition:transform .18s}
 .tgl[aria-expanded=true] .chev{transform:rotate(90deg)}
 .tgl .tn{min-width:0;overflow-wrap:anywhere}
@@ -294,10 +299,11 @@ function viewInvitations(v) {
   const g = h('div', { class: 'grid', style: 'margin-top:14px' });
   S.invitations.forEach(i => {
     g.appendChild(h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('h3', null, i.title), h('span', { class: 'sp' }),
+      h('div', { class: 'row' }, h('h3', null, i.title)),
+      h('div', { class: 'meta1' },
         i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
-        i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null),
-      h('div', { class: 'sub' }, i.url),
+        i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
+        h('span', { class: 'sub url' }, i.url)),
       h('div', { style: 'margin:8px 0' },
         h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
         h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max)),
@@ -576,7 +582,7 @@ function paneData(b, inv) {
       h('div', { class: 'sub', style: 'margin-top:2px' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'),
       dataEditor(data, ok => { valid = ok; }),
       h('div', { class: 'row end', style: 'margin-top:12px' }, save));
-    const tgl = h('button', { class: 'btn sm', type: 'button', 'aria-expanded': dataOpen.has(inv.slug) ? 'true' : 'false', 'aria-controls': 'data-body',
+    const tgl = h('button', { class: 'btn sm tg', type: 'button', 'aria-expanded': dataOpen.has(inv.slug) ? 'true' : 'false', 'aria-controls': 'data-body',
       onclick: () => { const open = !dataOpen.has(inv.slug); if (open) dataOpen.add(inv.slug); else dataOpen.delete(inv.slug); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); tgl.textContent = open ? 'Tutup' : 'Buka'; } },
       dataOpen.has(inv.slug) ? 'Tutup' : 'Buka');
     b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Data undangan'), h('span', { class: 'sp' }), tgl), body));
@@ -587,7 +593,7 @@ const cfgOpen = new Set();    // slug undangan yang kartu "Pengaturan room"-nya 
 /* Tombol Buka/Tutup untuk bagian yang bisa dilipat. Keadaan disimpan di `set` agar bertahan saat tampilan dibangun ulang. */
 function toggleBtn(set, key, body) {
   const on = set.has(key);
-  const btn = h('button', { class: 'btn sm', type: 'button', 'aria-expanded': on ? 'true' : 'false',
+  const btn = h('button', { class: 'btn sm tg', type: 'button', 'aria-expanded': on ? 'true' : 'false',
     onclick: () => { const o = !set.has(key); if (o) set.add(key); else set.delete(key); body.classList.toggle('hide', !o); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); btn.textContent = o ? 'Tutup' : 'Buka'; } },
     on ? 'Tutup' : 'Buka');
   return btn;
