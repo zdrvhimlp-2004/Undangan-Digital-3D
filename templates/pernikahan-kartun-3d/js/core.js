@@ -381,16 +381,38 @@ function updDialog(dt){
     if(((before/2)|0)!==((D.chars/2)|0)&&D.full[D.chars-1]!==' ')sfx.blip(D.pitch+((D.chars*37)%90));
     if(D.chars>=D.full.length)D.state='wait';}
 }
+/* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
+function faceNpc(npc){
+  const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
+  cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));
+}
+/* terlalu dekat dengan NPC? mundur beberapa langkah (sambil tetap menghadap NPC) ke jarak ngobrol yang nyaman */
+const TALK_DIST=2.4;
+function stepBackFrom(npc){
+  const ax=W.pos.x-npc.x,az=W.pos.z-npc.z,d=Math.hypot(ax,az);
+  if(d>=TALK_DIST-0.1)return Promise.resolve();
+  const ux=d>0.05?ax/d:Math.sin(cam.yaw),uz=d>0.05?az/d:Math.cos(cam.yaw);   /* menjauh dari NPC */
+  const tx=npc.x+ux*TALK_DIST,tz=npc.z+uz*TALK_DIST;
+  if(groundAt(tx,tz)-W.pos.y>0.5)return Promise.resolve();   /* di belakang ada tanjakan/dinding: jangan dipaksa */
+  return new Promise(res=>{
+    let done=false;
+    const fin=()=>{if(done)return;done=true;if(W.cineMove===cm)W.cineMove=null;res();};
+    const cm={x:tx,z:tz,stop:0.12,speed:3.4,res:fin};
+    W.cineMove=cm;
+    setTimeout(fin,1200);   /* terhalang rintangan: lanjut saja, jangan macet */
+  });
+}
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
   const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch;
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
-    /* kamera orang pertama menatap lawan bicara */
-    const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
-    cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));W.fps=true;}
+    faceNpc(npc);W.fps=true;}
   document.body.classList.add('talking');
-  try{await fn();}catch(e){if(e!==ABORT)console.error(e);}
+  try{
+    if(npc){await stepBackFrom(npc);faceNpc(npc);}
+    await fn();
+  }catch(e){if(e!==ABORT)console.error(e);}
   finally{
     abortDialog();W.scripting=false;W.fps=prevFps;if(npc){npc.talking=false;if(!prevFps)cam.yawT=prevYaw;else if(!W.cine)W.fpsPitch=prevPitch;}
     document.body.classList.remove('talking');
