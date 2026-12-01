@@ -9,11 +9,30 @@ const {clamp,rnd,pick,sleep}=W;
 
 const state={metSalim:false,metDito:false,petSet:new Set(),pets:0,hasKey:false,gateOpen:false,
   metRina:false,hasanVisits:0,
-  metRani:false,groom:false,bride:false,mc:false,finale:false,chapter:1};
+  metRani:false,groom:false,bride:false,mc:false,finale:false,chapter:1,hallIntro:false};
 const story=W.story={state,talk:{},act:{}};
 const T=story.talk;
 const say=(n,t)=>W.say(n.name,t,n.role);
 const order=['gate','garden','yard','hall'];
+/* ---------------------------------------------------- checkpoint (localStorage) */
+const SAVE_KEY='uw_save_v1';
+const saveSig=()=>[location.pathname.replace(/index\.html$/,''),CFG.pria.nama,CFG.wanita.nama,(CFG.acara.find(a=>a.utama)||CFG.acara[0]).tanggal].join('|');
+function saveGame(){
+  if(!W.started||!W.S||!W.S.id)return;
+  const s={};Object.keys(state).forEach(k=>{if(k!=='petSet')s[k]=state[k];});
+  LS.set(SAVE_KEY,JSON.stringify({v:1,sig:saveSig(),scene:W.S.id,state:s,t:Date.now()}));
+}
+function readSave(){
+  try{const d=JSON.parse(LS.get(SAVE_KEY)||'null');
+    if(!d||d.v!==1||d.sig!==saveSig()||!['gate','garden','yard','hall'].includes(d.scene)||!d.state||typeof d.state!=='object')return null;return d;}catch(e){return null;}
+}
+function applySave(d){
+  Object.keys(state).forEach(k=>{if(k!=='petSet'&&k in d.state&&typeof d.state[k]===typeof state[k])state[k]=d.state[k];});
+  state.petSet=new Set(Array.from({length:Math.max(0,state.pets|0)},()=>({})));
+}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+story.reset=()=>{clearSave();location.reload();};
+window.addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame();});
 const chNames=['Gerbang Walimah','Taman Kelinci','Halaman Walimah','Pelaminan'];
 let pending=null;
 W.onScriptEnd=()=>{const p=pending;pending=null;if(p)setTimeout(p,60);};
@@ -46,6 +65,7 @@ function refreshObjective(){
     else{text='Perjalananmu selesai. Jelajahi pelaminan atau buka kartu undangan';tgt=null;}
   }
   W.setObjective(text,sub,tgt);
+  saveGame();
 }
 story.refresh=refreshObjective;
 
@@ -249,7 +269,7 @@ async function finale(){
 const S0=()=>null;
 /* skenario masuk tenda: jalan orang pertama menyusuri karpet, lalu Pak Anton menyambut (hanya sekali per perjalanan) */
 async function hallIntro(){
-  if(state.hallIntro)return;state.hallIntro=true;
+  if(state.hallIntro)return;state.hallIntro=true;saveGame();
   const S=W.S,mc=S.mc,gx=0,gz=0.5;let skipped=false,bobT=null;
   const skipWalk=()=>{if(skipped)return;skipped=true;W.pos.set(gx,S.H(gx,gz),gz);const cm=W.cineMove;W.cineMove=null;cm&&cm.res&&cm.res();};
   W.cine={skip:skipWalk,onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
@@ -375,7 +395,7 @@ W.openMenu=function(){
     b.addEventListener('click',()=>{if(locked){W.toast('Selesaikan bab sebelumnya dulu',1.8);return;}if(W.S&&W.S.id===id){W.closeModals();return;}story.jump(i+1);});list.appendChild(b);
   });
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
-  const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>location.reload());list.appendChild(r);
+  const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>story.reset());list.appendChild(r);
   $('optNature').value=W.audioOn().nature?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
   W.openModal('mMenu');
 };
@@ -387,7 +407,7 @@ $('optQ').addEventListener('change',e=>{W.applyQuality(e.target.value);W.toast('
 W.onSceneReady=function(S,opts){
   setProgress(order.indexOf(S.id)+1);
   if(S.id==='gate'&&state.gateOpen){S.gate.target=1;S.gate.leaves.forEach(l=>{l.ang=l.sd*-1*1.45;l.vel=0;l.piv.rotation.y=l.ang;});}
-  if(S.id==='hall'){W.env.run=!state.finale;}
+  if(S.id==='hall'){W.env.run=!state.finale;if(state.finale)W.setHour(W.eventHour,true);}
   /* di tenda (pelaminan) kamera selalu orang pertama */
   W.fps=S.id==='hall';W.cam.fpK=W.fps?1:0;W.fpsBob=0;if(W.fps)W.fpsPitch=-0.03;
   refreshObjective();
@@ -417,11 +437,20 @@ async function boot(){
   $('guestName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('goBtn').click();});
   $('guestName').addEventListener('keyup',e=>e.stopPropagation());
   $('goBtn').addEventListener('click',begin);
+  /* ada checkpoint tersimpan -> tawarkan lanjut */
+  {const sv=readSave();
+    if(sv&&(sv.scene!=='gate'||sv.state.metSalim)){
+      resume=sv;const ci=order.indexOf(sv.scene);
+      $('goBtn').textContent='Lanjutkan · Bab '+(ci+1)+' '+chNames[ci];
+      const nb=$('newBtn');nb.style.display='block';
+      nb.addEventListener('click',()=>{clearSave();resume=null;$('goBtn').textContent='Masuk ke Dunia Undangan';nb.style.display='none';});
+    }}
   try{if(document.fonts&&document.fonts.load)await Promise.race([Promise.all([document.fonts.load('700 40px "Playfair Display"'),document.fonts.load('600 14px Poppins')]),W.sleep(1600)]);}catch(e){}
   W.startLoop();
   await W.loadScene('gate',null,{first:true,noCard:true});
   window.__ready=true;
 }
+let resume=null;
 async function begin(){
   const nm=$('guestName').value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,24);
   if(!nm){$('guestName').focus();$('guestName').style.borderColor='#c0584a';return;}
@@ -430,6 +459,17 @@ async function begin(){
   sc.classList.add('hide');document.body.classList.add('playing');
   W.started=true;
   W.env.run=true;
+  /* lanjutkan dari checkpoint: lewati sinematik pembuka */
+  if(resume){
+    applySave(resume);const id=resume.scene;
+    if(id!=='gate'||state.metSalim){
+      const sp={gate:{x:0,z:24,yaw:0},garden:{x:0,z:54,yaw:0},yard:{x:0,z:36,yaw:0},hall:{x:0,z:10,yaw:0}}[id];
+      await W.loadScene(id,sp,{noCard:true});
+      W.toast('Melanjutkan dari Bab '+(order.indexOf(id)+1)+' · '+chNames[order.indexOf(id)],3);
+      if(id==='hall')hallIntro();
+      $('goBtn').disabled=false;return;
+    }
+  }
   await W.loadScene('gate',{x:0,z:24,yaw:0},{noCard:true});
   await intro();
   $('goBtn').disabled=false;

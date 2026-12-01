@@ -53,6 +53,8 @@ Tombol di kanan atas tersembunyi secara bawaan (hanya jam yang selalu tampil): t
 
 Di dalam tenda (Bab 4) kamera selalu **orang pertama** (geser layar kanan untuk melihat sekeliling). Saat masuk pertama kali ada skenario pembuka: jalan menyusuri karpet lalu disambut Pak Anton, bisa dilewati dengan tombol **Lewati**.
 
+Kemajuan (bab, misi, dan pencapaian) tersimpan otomatis di `localStorage` peramban. Saat undangan dibuka lagi, tombol masuk berubah menjadi **Lanjutkan · Bab N** dan sinematik pembuka dilewati; tombol **Mulai dari awal** menghapus simpanan. Simpanan dipisah per undangan (berdasarkan alamat halaman, nama mempelai, dan tanggal acara).
+
 Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
 
 ## Kontrol
