@@ -55,6 +55,8 @@ Di dalam tenda (Bab 4) kamera selalu **orang pertama** (geser layar kanan untuk 
 
 Kemajuan (bab, misi, dan pencapaian) tersimpan otomatis di `localStorage` peramban. Saat undangan dibuka lagi, tombol masuk berubah menjadi **Lanjutkan · Bab N** dan sinematik pembuka dilewati; tombol **Mulai dari awal** menghapus simpanan. Simpanan dipisah per undangan (berdasarkan alamat halaman, nama mempelai, dan tanggal acara).
 
+Kursi di meja tamu (halaman dan tenda) bisa **diduduki**: dekati kursi lalu tekan **Aksi/E** ("Duduk"). Saat duduk, karakter menghadap meja; geser joystick, tekan WASD/Spasi, atau tekan Aksi lagi ("Berdiri") untuk bangun. Di room tamu (server.js), satu kursi hanya bisa diduduki satu tamu: kursi yang terisi menampilkan "Kursi sedang dipakai", dan bila dua tamu menekan bersamaan, server memilih yang pertama.
+
 Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
 
 ## Kontrol

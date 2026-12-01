@@ -125,6 +125,13 @@ function houseBox(S,x,z,w,d,hgt,rot,wall,roof){
   const c=Math.cos(rot),s=Math.sin(rot);W.addOBB(S,x,z,w/2,d/2,rot,true);
   return g;
 }
+/* kursi yang bisa diduduki. id harus tetap (dipakai server agar satu kursi tak diduduki dua orang). fx,fz = arah hadap saat duduk. */
+function addSeat(S,key,x,z,fx,fz){
+  const seat={id:S.id+':'+key,x,z,y:S.H(x,z),fx,fz};
+  (S.seats||(S.seats=[])).push(seat);
+  S.interacts.push({x,z,r:1.25,seat,label:()=>W.seatOcc.has(seat.id)?'Kursi sedang dipakai':'Duduk',enabled:()=>!W.seat,act:()=>W.sit(seat)});
+  return seat;
+}
 function umbrellaTable(S,x,z,col){
   const g=cloth(S,x,z,2.2,1.2,1.0,col||'#fbf6ec','#c9a24b');W.addOBB(S,x,z,1.15,0.65,0,true);return g;
 }
@@ -453,7 +460,8 @@ W.scenes.yard={
       const lg=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,1.0,6),mat('#8a6a4a'));lg.position.y=0.5;g.add(lg);
       const cl=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.5,0.5,12,1,true),mat('#fbf6ec',{side:THREE.DoubleSide}));cl.position.y=0.8;g.add(cl);
       const fl=new THREE.Mesh(new THREE.IcosahedronGeometry(0.22,0),mat('#f08aa6'));fl.position.y=1.3;g.add(fl);
-      for(let i=0;i<5;i++){const a=i*1.256+0.3;const ch=new THREE.Group();ch.position.set(Math.cos(a)*2.0,0,Math.sin(a)*2.0);ch.rotation.y=-a+Math.PI/2;g.add(ch);box(ch,0.6,0.1,0.6,mat('#e9dfc8'),0,0.55,0);box(ch,0.6,0.7,0.08,mat('#e9dfc8'),0,0.95,-0.28);box(ch,0.08,0.55,0.08,mat('#8a6a4a'),0,0.27,0);}
+      for(let i=0;i<5;i++){const a=i*1.256+0.3;const ch=new THREE.Group();ch.position.set(Math.cos(a)*2.0,0,Math.sin(a)*2.0);ch.rotation.y=-a-Math.PI/2;g.add(ch);box(ch,0.6,0.1,0.6,mat('#e9dfc8'),0,0.55,0);box(ch,0.6,0.7,0.08,mat('#e9dfc8'),0,0.95,-0.28);box(ch,0.08,0.55,0.08,mat('#8a6a4a'),0,0.27,0);
+        addSeat(S,Math.round(p[0])+'_'+Math.round(p[1])+'_'+i,p[0]+Math.cos(a)*2.0,p[1]+Math.sin(a)*2.0,-Math.cos(a),-Math.sin(a));}
       W.addCircle(S,p[0],p[1],1.5);
     });
     /* ---------- kandang kambing ---------- */
@@ -562,7 +570,8 @@ W.scenes.hall={
       const cl=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.5,0.5,12,1,true),mat('#fbf6ec',{side:THREE.DoubleSide}));cl.position.y=0.8;g.add(cl);
       const vs=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.18,0.5,6),mat('#d9b95a'));vs.position.y=1.3;g.add(vs);
       for(let i=0;i<5;i++){const f=new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),mat(['#f7b8c9','#fbf6ec','#f08aa6'][i%3]));f.position.set(Math.cos(i*1.26)*0.2,1.65,Math.sin(i*1.26)*0.2);g.add(f);}
-      for(let i=0;i<5;i++){const a=i*1.256+0.3;const ch=new THREE.Group();ch.position.set(Math.cos(a)*2.0,0,Math.sin(a)*2.0);ch.rotation.y=-a+Math.PI/2;g.add(ch);box(ch,0.6,0.1,0.6,mat('#e9dfc8'),0,0.55,0);box(ch,0.6,0.7,0.08,mat('#e9dfc8'),0,0.95,-0.28);box(ch,0.08,0.55,0.08,mat('#8a6a4a'),0,0.27,0);}
+      for(let i=0;i<5;i++){const a=i*1.256+0.3;const ch=new THREE.Group();ch.position.set(Math.cos(a)*2.0,0,Math.sin(a)*2.0);ch.rotation.y=-a-Math.PI/2;g.add(ch);box(ch,0.6,0.1,0.6,mat('#e9dfc8'),0,0.55,0);box(ch,0.6,0.7,0.08,mat('#e9dfc8'),0,0.95,-0.28);box(ch,0.08,0.55,0.08,mat('#8a6a4a'),0,0.27,0);
+        addSeat(S,Math.round(p[0])+'_'+Math.round(p[1])+'_'+i,p[0]+Math.cos(a)*2.0,p[1]+Math.sin(a)*2.0,-Math.cos(a),-Math.sin(a));}
       W.glow(S,p[0],1.7,p[1],0xffc98a,2.4,{base:0.9,flick:6});
       W.addCircle(S,p[0],p[1],1.5);
     });

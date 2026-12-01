@@ -442,6 +442,7 @@ W.loadScene=async function(id,spawn,opts){
   opts=opts||{};
   W.busy=true;$('fade').classList.add('on');$('ldTxt').textContent=opts.loadText||'Memuat…';
   await sleep(opts.first?0:600);
+  if(W.seat){W.seat=null;st.sitK=0;if(W.onSeat)W.onSeat(null);}
   if(W.S)disposeScene(W.S);
   const def=W.scenes[id];if(!def)throw new Error('scene '+id);
   const S=newScene(id);S.def=def;S.ents=[];W.S=S;
@@ -806,6 +807,7 @@ addEventListener('resize',resize);
 let curAct=null;
 function pickAction(){
   const S=W.S;if(!S||inputLocked())return null;
+  if(W.seat)return{x:pos.x,z:pos.z,r:99,label:'Berdiri',act:()=>W.stand()};
   let best=null,bd=1e9;
   const test=(it)=>{
     if(it.enabled&&!it.enabled())return;
@@ -814,6 +816,23 @@ function pickAction(){
   S.interacts.forEach(test);S.npcs.forEach(n=>test(n.interact));S.mobs.forEach(m=>{if(m.interact&&m.petT<=0)test(m.interact);});
   return best;
 }
+/* ----------------------------------------------------------- duduk di kursi */
+W.seat=null;
+W.seatOcc=new Map();   /* kursi -> {id,name} tamu lain yang sedang duduk (dikelola multi.js) */
+W.sit=function(s){
+  if(W.seat||inputLocked())return;
+  const o=W.seatOcc.get(s.id);if(o){W.toast('Kursi ini sedang dipakai '+(o.name||'tamu lain'),2.2);return;}
+  W.seat=s;pos.set(s.x,s.y,s.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.faceX=s.fx;st.faceZ=s.fz;
+  cam.yawT=Math.atan2(-s.fx,-s.fz);if(W.fps)W.fpsPitch=0.04;
+  sfx.click();W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
+  if(W.onSeat)W.onSeat(s);
+};
+W.stand=function(msg){
+  const s=W.seat;if(!s)return;W.seat=null;
+  const x=s.x-s.fx*0.75,z=s.z-s.fz*0.75;pos.set(x,W.S?W.S.H(x,z):s.y,z);vel.set(0,0,0);   /* berdiri di belakang kursi */
+  if(W.onSeat)W.onSeat(null);
+  if(msg)W.toast(msg,2.6);
+};
 function interact(){
   if(W.scripting){advance();return;}
   const a=pickAction();if(!a)return;
@@ -874,7 +893,12 @@ function update(dt){
   /* goyang kepala saat berjalan (orang pertama bebas, di luar sinematik) */
   if(W.fps&&!W.cine){const mv=clamp(Math.hypot(vel.x,vel.z)/SPEED_RUN,0,1)*(st.grounded?1:0);bobP+=dt*mv*13;W.fpsBob=(W.fpsBob||0)+(Math.sin(bobP)*0.05*mv-(W.fpsBob||0))*damp(14,dt);}
   /* ----- input -> gerak ----- */
-  const live=!inputLocked();
+  /* berdiri bila ada gerakan atau lompat saat duduk */
+  if(W.seat&&!inputLocked()){
+    const jm=joy.id!==null&&Math.hypot(joy.x,joy.y)>0.4;
+    if(jm||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k))||st.jumpBuf>0){st.jumpBuf=0;jumpHeld=false;W.stand();}
+  }
+  const live=!inputLocked()&&!W.seat;
   let ix=0,iy=0,run=false;
   if(live){
     if(keys.has('KeyA')||keys.has('ArrowLeft'))ix-=1;if(keys.has('KeyD')||keys.has('ArrowRight'))ix+=1;
@@ -927,8 +951,9 @@ function update(dt){
   }else{st.idleT+=dt;frame=Math.floor(st.idleT/0.55)%2;st.lastStep=-1;}
   if(playerBB){
     setFrame(playerBB.tex,playerSheet,frame,row);
-    st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(syy,0.6);
-    playerBB.mesh.position.copy(pos);playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
+    st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;st.sitK=(st.sitK||0)+((W.seat?1:0)-(st.sitK||0))*damp(10,dt);const sk=st.sitK;
+    const syy=clamp(st.sq.y,0.6,1.4)*(1-0.27*sk),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
+    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.14*sk;playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
     playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
   }
 
@@ -982,7 +1007,7 @@ function update(dt){
     /* orang ketiga <-> orang pertama dicampur mulus (sinematik jalan: langsung; dialog: sekitar setengah detik) */
     cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
     const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0,lz=cam.tz;
-    if(fk>0){const ey=pos.y+1.6+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
+    if(fk>0){const ey=pos.y+1.6-0.35*(st.sitK||0)+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
       cx+=(pos.x-cx)*fk;cy+=(ey-cy)*fk;cz+=(pos.z-cz)*fk;
       lx+=(pos.x-Math.sin(cam.yaw)*cp-lx)*fk;ly+=(ey+Math.sin(W.fpsPitch)-ly)*fk;lz+=(pos.z-Math.cos(cam.yaw)*cp-lz)*fk;}
     camera.position.set(cx,cy,cz);camera.lookAt(lx,ly,lz);
