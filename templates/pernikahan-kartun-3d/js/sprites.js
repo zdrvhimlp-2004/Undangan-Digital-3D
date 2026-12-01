@@ -32,6 +32,19 @@ function buildHuman(spec){
   const niqab=s.head==='niqab';
 
   /* ---------- kepala ---------- */
+  /* jenggot: di sepanjang rahang dan di bawah dagu (bukan di mulut); gaya 'tipis' | 'sedang' | 'lebat' */
+  function beardFront(by,dx){
+    const c=s.beard,st=s.beardStyle||'sedang';
+    if(st==='tipis'){R(6+dx,10+by,6-dx,1,c);R(8+dx,11+by,2,1,c);}
+    else if(st==='lebat'){R(5+dx,8+by,1,3,c);R(12,8+by,1,3,c);R(6+dx,10+by,6-dx,1,c);R(6+dx,11+by,6-dx,1,c);R(7+dx,12+by,4-dx,2,c);}
+    else{R(5+dx,9+by,1,2,c);R(12,9+by,1,2,c);R(6+dx,10+by,6-dx,1,c);R(7+dx,11+by,4-dx,1,c);R(8+dx,12+by,2,1,c);}
+  }
+  function beardSide(by){
+    const c=s.beard,st=s.beardStyle||'sedang';
+    if(st==='tipis'){R(9,10+by,3,1,c);R(10,11+by,2,1,c);}
+    else if(st==='lebat'){R(8,8+by,2,3,c);R(9,10+by,4,1,c);R(9,11+by,4,2,c);}
+    else{R(8,9+by,1,2,c);R(9,10+by,4,1,c);R(10,11+by,2,1,c);}
+  }
   function headFront(by,back,q){
     const dx=q?1:0;
     if(covered){
@@ -50,13 +63,13 @@ function buildHuman(spec){
       if(s.head==='peci'){R(5,2+by,8,3,s.headC);R(5,4+by,8,1,s.headD);R(6,2+by,6,1,s.headD);}
       else if(s.head==='topi'){R(6,2+by,6,1,s.headC);R(5,3+by,8,2,s.headC);R(5,5+by,8,1,s.headD);}
       else{R(4,2+by,10,4,s.headC);R(4,4+by,10,1,s.headD);R(12,6+by,2,4,s.headC);R(11,3+by,1,3,s.headD);}
-      if(s.beard&&!back){R(6+dx,9+by,6-dx,2,s.beard);R(7+dx,11+by,4-dx,1,s.beard);}
+      if(s.beard&&!back)beardFront(by,dx);
       return;
     }
     R(5+dx,5+by,8-dx,6,s.skin);
     R(5,3+by,8,3,s.hair);R(7,3+by,3,1,s.hairL);
     if(back)R(5,4+by,8,7,s.hair);else{R(5,5+by,1,3,s.hair);R(12,5+by,1,3,s.hair);}
-    if(s.beard&&!back){R(6+dx,9+by,6-dx,2,s.beard);R(7+dx,11+by,4-dx,1,s.beard);}
+    if(s.beard&&!back)beardFront(by,dx);
   }
   function headSide(by){
     if(covered){
@@ -71,7 +84,7 @@ function buildHuman(spec){
       else if(s.head==='topi'){R(6,2+by,6,1,s.headC);R(5,3+by,8,2,s.headC);}
       else{R(4,2+by,9,4,s.headC);R(4,4+by,9,1,s.headD);R(3,5+by,2,5,s.headC);}
     }else{R(5,3+by,8,3,s.hair);R(5,5+by,3,5,s.hair);R(7,3+by,3,1,s.hairL);}
-    if(s.beard)R(9,9+by,4,3,s.beard);
+    if(s.beard)beardSide(by);
   }
 
   /* ---------- badan bawah ---------- */
@@ -323,12 +336,12 @@ const P={
 const SK='#1f1c24',SKD='#0f0d12',DK='#23232b',DKD='#15151b',WH='#f6f3ea',WHD='#d9d3c1',BL='#3f5f8f',BLD='#2d4770';
 Object.assign(P,{
   /* jubah (pria): kopiah putih / songkok hitam / sorban */
-  jubahPutih:{name:'Jubah Putih',beard:'#1b1a1f',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e0b184',boot:'#8a6a3a'},
-  jubahSongkok:{name:'Jubah Songkok',beard:'#1b1a1f',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#8a6a3a'},
-  jubahHitam:{name:'Jubah Hitam',beard:'#1b1a1f',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d9a97c',boot:'#0f0d12',outline:'#4a4757'},
-  jubahSorban:{name:'Jubah Sorban',beard:'#1b1a1f',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'sorban',headC:'#f3f1ea',headD:'#cbc6b4',hair:'#2b2018',skin:'#cf9d70',boot:'#0f0d12',outline:'#4a4757'},
-  jubahBiru:{name:'Jubah Biru',beard:'#1b1a1f',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e3b68a',boot:'#3a2a1a'},
-  jubahBiruSongkok:{name:'Jubah Biru 2',beard:'#1b1a1f',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#3a2a1a'},
+  jubahPutih:{name:'Jubah Putih',beardStyle:'sedang',beard:'#1b1a1f',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e0b184',boot:'#8a6a3a'},
+  jubahSongkok:{name:'Jubah Songkok',beardStyle:'tipis',beard:'#1b1a1f',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#8a6a3a'},
+  jubahHitam:{name:'Jubah Hitam',beardStyle:'lebat',beard:'#1b1a1f',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d9a97c',boot:'#0f0d12',outline:'#4a4757'},
+  jubahSorban:{name:'Jubah Sorban',beardStyle:'lebat',beard:'#1b1a1f',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'sorban',headC:'#f3f1ea',headD:'#cbc6b4',hair:'#2b2018',skin:'#cf9d70',boot:'#0f0d12',outline:'#4a4757'},
+  jubahBiru:{name:'Jubah Biru',beardStyle:'tipis',beard:'#1b1a1f',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e3b68a',boot:'#3a2a1a'},
+  jubahBiruSongkok:{name:'Jubah Biru 2',beardStyle:'sedang',beard:'#1b1a1f',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#3a2a1a'},
   /* batik & jas */
   batikCoklat:{name:'Batik Cokelat',top:'#7a4a28',topD:'#5a3519',pat:'batik',patC:'#e2b968',bottom:DK,bottomD:DKD,long:0,head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d9a97c'},
   batikBiru:{name:'Batik Biru',top:'#2f4a7a',topD:'#1f3358',pat:'batik',patC:'#9fc0e8',bottom:'#2a2e38',bottomD:'#1c1f26',long:0,head:'hair',hair:'#2b2018',hairL:'#4a382a',skin:'#e0b184'},
@@ -343,12 +356,12 @@ Object.assign(P,{
   hijabPutih:{name:'Hijab Putih',top:'#f3f0e8',topD:'#d6d0be',head:'hijab',headC:'#f8f6f0',headD:'#d9d3c3',long:2,trim:'#c9a24b',skin:'#f0cba4',fold:'#e3dfd2'},
   hijabHitam:{name:'Hijab Hitam',top:DK,topD:DKD,head:'hijab',headC:'#2a2a33',headD:'#16161c',long:2,trim:'#8a7a5a',skin:'#efc59a',fold:'#3a3a45',outline:'#4a4757'},
   /* kakek & nenek: rambut uban, jenggot putih, bertongkat */
-  kakekKoko:{name:'Kakek Koko',top:'#efe9da',topD:'#cbc3ae',bottom:'#3a4256',bottomD:'#2a3144',head:'peci',headC:SK,headD:SKD,hair:'#d9d9d9',beard:'#e8e8e8',long:0,belt:'#6a5a3a',skin:'#d3a174',prop:'stick'},
-  kakekJubah:{name:'Kakek Jubah',top:WH,topD:WHD,long:2,trim:'#cdbb86',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#dcdcdc',beard:'#ececec',skin:'#cf9d70',boot:'#6a5a3a',prop:'stick'},
-  kakekSarung:{name:'Kakek Sarung',top:'#d8cba8',topD:'#b8aa84',bottom:'#6a4a3a',bottomD:'#4f362a',long:1,trim:'#c9a24b',head:'peci',headC:SK,headD:SKD,hair:'#cfcfcf',beard:'#e4e4e4',skin:'#c9966a',prop:'stick'},
+  kakekKoko:{name:'Kakek Koko',beardStyle:'sedang',top:'#efe9da',topD:'#cbc3ae',bottom:'#3a4256',bottomD:'#2a3144',head:'peci',headC:SK,headD:SKD,hair:'#d9d9d9',beard:'#e8e8e8',long:0,belt:'#6a5a3a',skin:'#d3a174',prop:'stick'},
+  kakekJubah:{name:'Kakek Jubah',beardStyle:'lebat',top:WH,topD:WHD,long:2,trim:'#cdbb86',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#dcdcdc',beard:'#ececec',skin:'#cf9d70',boot:'#6a5a3a',prop:'stick'},
+  kakekSarung:{name:'Kakek Sarung',beardStyle:'tipis',top:'#d8cba8',topD:'#b8aa84',bottom:'#6a4a3a',bottomD:'#4f362a',long:1,trim:'#c9a24b',head:'peci',headC:SK,headD:SKD,hair:'#cfcfcf',beard:'#e4e4e4',skin:'#c9966a',prop:'stick'},
   kakekBatik:{name:'Kakek Batik',top:'#6a4a2a',topD:'#4f351c',pat:'batik',patC:'#d9b66a',bottom:'#2a2e38',bottomD:'#1c1f26',long:0,head:'peci',headC:SK,headD:SKD,hair:'#d0d0d0',skin:'#d3a174',prop:'stick'},
-  kakekSorban:{name:'Kakek Sorban',top:'#8a8f98',topD:'#6a6f78',long:2,trim:'#8a7a5a',head:'sorban',headC:'#f3f1ea',headD:'#cbc6b4',hair:'#cfcfcf',beard:'#f0f0f0',skin:'#cf9d70',boot:'#2a2018',prop:'stick'},
-  kakekUban:{name:'Kakek Uban',top:'#6f7f52',topD:'#55633c',bottom:'#4a4f5a',bottomD:'#363a44',long:0,head:'hair',hair:'#e6e6e6',hairL:'#ffffff',beard:'#f0f0f0',skin:'#d9a97c',prop:'stick'},
+  kakekSorban:{name:'Kakek Sorban',beardStyle:'lebat',top:'#8a8f98',topD:'#6a6f78',long:2,trim:'#8a7a5a',head:'sorban',headC:'#f3f1ea',headD:'#cbc6b4',hair:'#cfcfcf',beard:'#f0f0f0',skin:'#cf9d70',boot:'#2a2018',prop:'stick'},
+  kakekUban:{name:'Kakek Uban',beardStyle:'sedang',top:'#6f7f52',topD:'#55633c',bottom:'#4a4f5a',bottomD:'#363a44',long:0,head:'hair',hair:'#e6e6e6',hairL:'#ffffff',beard:'#f0f0f0',skin:'#d9a97c',prop:'stick'},
   nenekPutih:{name:'Nenek Putih',top:'#f0ede6',topD:'#d6d0be',head:'hijab',headC:'#f7f5ef',headD:'#d9d3c3',long:2,trim:'#c9a24b',skin:'#e0b184',fold:'#e3dfd2',prop:'stick'},
   nenekUngu:{name:'Nenek Ungu',top:'#8a6aa0',topD:'#6a4f80',head:'hijab',headC:'#e0d3ec',headD:'#bfb0d0',long:2,trim:'#d9c28a',skin:'#e0b184',fold:'#cfc0df',prop:'stick'},
   nenekAbu:{name:'Nenek Abu',top:'#7e8794',topD:'#5f6874',head:'hijab',headC:'#d9dde3',headD:'#b6bcc6',long:2,trim:'#c9a24b',skin:'#d9a97c',fold:'#c4cad2',prop:'stick'},
