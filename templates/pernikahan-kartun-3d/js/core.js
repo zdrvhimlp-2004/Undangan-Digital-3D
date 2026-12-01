@@ -484,7 +484,7 @@ const glowMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blendi
   vertexShader:'attribute float size;attribute float alpha;attribute vec3 col;varying float vA;varying vec3 vC;uniform float scale;void main(){vA=alpha;vC=col;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=min(size*scale/max(0.1,-mv.z),160.0);gl_Position=projectionMatrix*mv;}',
   fragmentShader:'uniform sampler2D tex;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(tex,gl_PointCoord);gl_FragColor=vec4(vC*t.a*vA,t.a*vA);}'});
 function isDyn(o){for(let p=o;p;p=p.parent){if(p.userData&&p.userData.dyn)return true;}return false;}
-function matKey(m){return [m.type,m.color?m.color.getHex():0,m.emissive?m.emissive.getHex():0,m.side,m.map?m.map.uuid:'',m.fog,m.opacity,m.shininess,m.flatShading].join('|');}
+function matKey(m){return [m.type,m.color?m.color.getHex():0,m.emissive?m.emissive.getHex():0,m.side,m.map?m.map.uuid:'',m.fog,m.opacity,m.shininess,m.flatShading,m.polygonOffset?m.polygonOffsetFactor:0].join('|');}
 W.finishScene=function(S){
   S.g.updateMatrixWorld(true);
   const buckets=new Map(),kill=[];
@@ -953,7 +953,10 @@ function update(dt){
 }
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(!document.hidden){update(dt);renderer.render(scene,camera);}
+  if(!document.hidden){update(dt);
+    /* near plane lebih jauh = presisi depth buffer jauh lebih baik (anti z-fighting, terutama GPU HP 16-bit); dekat hanya saat sinematik jalan orang pertama */
+    {const nn=W.fps?0.12:0.35;if(camera.near!==nn){camera.near=nn;camera.updateProjectionMatrix();}}
+    renderer.render(scene,camera);}
   requestAnimationFrame(frame);
 }
 W.startLoop=function(){resize();requestAnimationFrame(frame);};

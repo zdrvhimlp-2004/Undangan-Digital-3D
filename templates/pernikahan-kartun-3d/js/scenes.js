@@ -20,6 +20,16 @@ function grassCol(c,x,z,h){
   c.lerp(cHill,sstep(6,16,h));c.lerp(cMist,sstep(18,30,h));return c;
 }
 function flatMask(flats,x,z){let m=1;for(const f of flats){const d=Math.hypot(x-f.x,z-f.z);if(d<f.r+f.b){const t=d<=f.r?0:(d-f.r)/f.b,s=t*t*(3-2*t);if(s<m)m=s;}}return m;}
+/* lapisan datar (karpet, hiasan lantai): materialnya diberi polygonOffset supaya selalu menang atas permukaan di bawahnya
+   tanpa berkelip (z-fighting); lvl lebih besar = lebih di depan. strip() juga mengikuti tinggi tanah. */
+function decalMat(col,lvl){return new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-lvl,polygonOffsetUnits:-lvl*4});}
+function strip(S,cx,w,z0,z1,off,col,lvl){
+  const n=Math.max(1,Math.ceil(Math.abs(z1-z0)/1.5)),pos=[],idx=[];
+  for(let i=0;i<=n;i++){const z=z0+(z1-z0)*i/n;[-1,1].forEach(s=>{const x=cx+s*w/2;pos.push(x,S.H(x,z)+off,z);});}
+  for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);
+  const m=new THREE.Mesh(g,decalMat(col,lvl));m.frustumCulled=false;S.g.add(m);return m;
+}
 function edgeRise(x,z,cx,cz,r0,r1,amp){const e=clamp((Math.hypot(x-cx,z-cz)-r0)/r1,0,1);return e*e*(3-2*e)*amp;}
 
 /* tulisan di kanvas */
@@ -101,9 +111,9 @@ function fence(S,x1,z1,x2,z2,o){
 function stoneBase(parent,w,d,m,x,y,z){return box(parent,w,0.3,d,m,x,y,z);}
 function cloth(S,x,z,w,d,h,col,col2){
   const g=new THREE.Group();g.position.set(x,S.H(x,z),z);S.g.add(g);
-  box(g,w,0.08,d,mat('#8a6a4a'),0,h,0);
+  box(g,w,0.1,d,mat('#8a6a4a'),0,h+0.03,0);
   const c=new THREE.Mesh(new THREE.BoxGeometry(w+0.1,h*0.96,d+0.1),mat(col));c.position.y=h*0.48;g.add(c);
-  box(g,w+0.14,0.12,d+0.14,mat(col2||'#e8cd82'),0,h*0.95,0);
+  box(g,w+0.2,0.12,d+0.2,mat(col2||'#e8cd82'),0,h*0.95,0);
   return g;
 }
 function houseBox(S,x,z,w,d,hgt,rot,wall,roof){
@@ -188,7 +198,7 @@ W.scenes.gate={
       for(let i=0;i<6;i++)box(gg,1.62,0.08,1.62,stoneD,px,1.2+i*0.8,0);
       W.addCircle(S,px,GZ,1.05);
     });
-    box(gg,9.4,0.9,1.3,stone,0,6.2,0);box(gg,9.7,0.25,1.5,gold,0,6.75,0);box(gg,9.7,0.25,1.5,gold,0,5.7,0);
+    box(gg,9.4,0.9,1.3,stone,0,6.2,0);box(gg,9.7,0.25,1.66,gold,0,6.75,0);box(gg,9.7,0.25,1.66,gold,0,5.75,0);
     const arch=new THREE.Mesh(new THREE.TorusGeometry(3.4,0.2,6,20,Math.PI),gold);arch.position.set(0,5.7,0.0);gg.add(arch);
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(6.2,1.7),new THREE.MeshBasicMaterial({map:signTex(620,170,"Walimatul 'Urs",CFG.pria.panggilan+'  &  '+CFG.wanita.panggilan),side:THREE.DoubleSide}));
     sign.position.set(0,8.0,0.05);gg.add(sign);box(gg,0.14,1.5,0.14,woodM,-2.6,7.0,0);box(gg,0.14,1.5,0.14,woodM,2.6,7.0,0);
@@ -202,8 +212,8 @@ W.scenes.gate={
     [-1,1].forEach(sd=>{
       const piv=new THREE.Group();piv.userData.dyn=true;piv.position.set(sd*3.0,0,0);gg.add(piv);
       const lf=new THREE.Group();lf.position.set(-sd*1.5,0,0);piv.add(lf);
-      box(lf,3.0,4.2,0.14,woodM,0,2.3,0);box(lf,2.7,0.12,0.2,gold,0,1.0,0);box(lf,2.7,0.12,0.2,gold,0,3.5,0);
-      for(let i=0;i<5;i++)box(lf,0.1,4.0,0.2,mat('#6e4528'),-1.2+i*0.6,2.3,0);
+      box(lf,3.0,4.2,0.14,woodM,0,2.3,0);box(lf,2.7,0.12,0.24,gold,0,1.0,0);box(lf,2.7,0.12,0.24,gold,0,3.5,0);
+      for(let i=0;i<5;i++)box(lf,0.1,4.0,0.3,mat('#6e4528'),-1.2+i*0.6,2.3,0);
       box(lf,0.3,0.3,0.3,gold,-sd*1.2,2.2,0.15);
       leaves.push({piv,sd,ang:0,vel:0});
     });
@@ -310,13 +320,13 @@ W.scenes.garden={
 
     /* ---------- saung (gazebo) ---------- */
     {const g=new THREE.Group();g.position.set(SAUNG.x,0,SAUNG.z);S.g.add(g);const wd=mat('#9a6a44'),wd2=mat('#6e4528');
-      box(g,9.4,0.45,9.4,wd,0,stairH-0.22,0);for(let i=-4;i<=4;i++)box(g,0.06,0.02,9.4,wd2,i*1.0,stairH+0.02,0);
+      box(g,9.4,0.45,9.4,wd,0,stairH-0.155,0);for(let i=-4;i<=4;i++)box(g,0.06,0.05,9.4,wd2,i*1.0,stairH+0.095,0);
       [[-4,-4],[4,-4],[-4,4],[4,4]].forEach(p=>{box(g,0.4,4.4,0.4,wd2,p[0],2.5,p[1]);W.addCircle(S,SAUNG.x+p[0],SAUNG.z+p[1],0.4);});
       const rf=new THREE.Mesh(new THREE.ConeGeometry(7.4,3.2,4),mat('#cfae6a'));rf.rotation.y=Math.PI/4;rf.position.y=6.3;g.add(rf);
       box(g,8.6,0.12,0.2,wd2,0,2.0,-4);box(g,0.2,0.12,8.6,wd2,-4,2.0,0);box(g,0.2,0.12,8.6,wd2,4,2.0,0);box(g,8.6,0.7,0.12,wd,0,0.9,-4);
       box(g,0.12,0.7,8.6,wd,-4,0.9,0);box(g,0.12,0.7,8.6,wd,4,0.9,0);
       for(let i=0;i<9;i++){W.glow(S,SAUNG.x-4+i*1,S.H(SAUNG.x,SAUNG.z)+4.3,SAUNG.z+4.1,0xffd98a,1.8,{base:0.7,flick:5});}
-      const cu=box(g,3.4,0.25,1.6,mat('#d98aa0'),-1.5,0.55,-2.6);box(g,3.4,0.6,0.2,mat('#c97a90'),-1.5,0.95,-3.3);W.addOBB(S,SAUNG.x-1.5,SAUNG.z-2.6,1.7,0.8,0,true);}
+      const cu=box(g,3.4,0.25,1.6,mat('#d98aa0'),-1.5,0.55,-2.6);box(g,3.3,0.6,0.2,mat('#c97a90'),-1.5,0.95,-3.32);W.addOBB(S,SAUNG.x-1.5,SAUNG.z-2.6,1.7,0.8,0,true);}
     /* ---------- kios bunga ---------- */
     {const g=new THREE.Group();g.position.set(16,S.H(16,21),21);g.rotation.y=Math.PI*0.05;S.g.add(g);const wd=mat('#9a6a44');
       box(g,4.6,1.0,1.4,wd,0,0.5,0.4);box(g,4.8,0.12,1.7,mat('#7a5233'),0,1.05,0.4);
@@ -347,8 +357,8 @@ W.scenes.garden={
     /* ---------- terowongan mawar di jalan utara ---------- */
     [[8,-34],[7.4,-38.5],[6.4,-43],[4.5,-47.5],[2,-52]].forEach((p,i)=>flowerArch(S,p[0],p[1],0.15*i-0.1,5.6,3.6));
     /* ---------- tikar piknik ---------- */
-    {const pm=new THREE.Mesh(new THREE.PlaneGeometry(4.2,3.4).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf2c9cf}));const px=-14,pz=-26;pm.position.set(px,S.H(px,pz)+0.04,pz);S.g.add(pm);
-      for(let i=0;i<4;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(4.2,0.5).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xfbf6ec}));st.position.set(px,S.H(px,pz)+0.05,pz-1.35+i*0.9);S.g.add(st);}
+    {const pm=new THREE.Mesh(new THREE.PlaneGeometry(4.2,3.4).rotateX(-Math.PI/2),decalMat(0xf2c9cf,1));const px=-14,pz=-26;pm.position.set(px,S.H(px,pz)+0.05,pz);S.g.add(pm);
+      for(let i=0;i<4;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(4.2,0.5).rotateX(-Math.PI/2),decalMat(0xfbf6ec,2));st.position.set(px,S.H(px,pz)+0.07,pz-1.35+i*0.9);S.g.add(st);}
       const bk=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.5,0.6),mat('#b5683f'));bk.position.set(px+0.9,S.H(px,pz)+0.3,pz);S.g.add(bk);}
     /* ---------- lampu & bunting ---------- */
     [[-7,44],[6,26],[0,4],[-7,-14],[-2,-30]].forEach((p,i)=>lamp(S,p[0]+(i%2?3.4:-3.4),p[1]));
@@ -407,8 +417,7 @@ W.scenes.yard={
       if(Math.hypot(x,z+27)<14)c.lerp(cPlaza,0.9);
     }});
     /* karpet */
-    {const cp=new THREE.Mesh(new THREE.PlaneGeometry(3.4,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xb04a58}));cp.position.set(0,S.H(0,10)+0.05,8);S.g.add(cp);
-      [-1.45,1.45].forEach(x=>{const e=new THREE.Mesh(new THREE.PlaneGeometry(0.25,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe8cd82}));e.position.set(x,S.H(0,10)+0.06,8);S.g.add(e);});}
+    strip(S,0,3.4,-24,40,0.07,0xb04a58,1);[-1.45,1.45].forEach(x=>strip(S,x,0.25,-24,40,0.09,0xe8cd82,2));
     S.treeCx=0;S.treeCz=0;S.treeR=48;S.treeR0=18;
     addTrees(S,makeTrees(S,rng,Math.round(54*K()),(x,z)=>Math.abs(x)>11||z<-30||z>40,0.3));
     S.flowCx=0;S.flowCz=5;S.flowW=80;S.flowD=76;
@@ -417,7 +426,7 @@ W.scenes.yard={
     /* ---------- tenda utama ---------- */
     {const g=new THREE.Group();g.position.set(0,S.H(0,-27),-27);S.g.add(g);
       const cl=mat('#fbf6ec'),sage=mat('#8fb894'),gold=mat('#d9b95a');
-      box(g,26,0.3,18,mat('#e9dfc8'),0,0.05,0);
+      box(g,25.8,0.3,17.8,mat('#e9dfc8'),0,0.05,0);
       [[-12,-8],[12,-8],[-12,8],[12,8],[-12,0],[12,0]].forEach(p=>{box(g,0.5,6,0.5,gold,p[0],3,p[1]);W.addCircle(S,p[0],-27+p[1],0.45);});
       const rf=new THREE.Mesh(new THREE.ConeGeometry(18.5,6.2,4),cl);rf.rotation.y=Math.PI/4;rf.position.y=9.1;rf.scale.set(1,1,0.72);g.add(rf);
       for(let i=0;i<13;i++){box(g,1.9,0.8,0.15,i%2?sage:mat('#f7b8c9'),-12+i*2,5.6,9.05);}
@@ -509,13 +518,13 @@ W.scenes.hall={
     S.petals=['#fbd5df','#ffffff','#f7b8c9'];
     /* lantai & karpet */
     const fl=new THREE.Mesh(new THREE.PlaneGeometry(32,34).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0xe2d4b2,flatShading:true,shininess:0}));fl.position.set(0,0,2);S.g.add(fl);
-    const cp=new THREE.Mesh(new THREE.PlaneGeometry(3.6,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xb04a58}));cp.position.set(0,0.03,3);S.g.add(cp);
-    [-1.6,1.6].forEach(x=>{const e=new THREE.Mesh(new THREE.PlaneGeometry(0.26,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe8cd82}));e.position.set(x,0.04,3);S.g.add(e);});
+    const cp=new THREE.Mesh(new THREE.PlaneGeometry(3.6,24).rotateX(-Math.PI/2),decalMat(0xb04a58,1));cp.position.set(0,0.04,3);S.g.add(cp);
+    [-1.6,1.6].forEach(x=>{const e=new THREE.Mesh(new THREE.PlaneGeometry(0.26,24).rotateX(-Math.PI/2),decalMat(0xe8cd82,2));e.position.set(x,0.06,3);S.g.add(e);});
     /* panggung */
     {const g=new THREE.Group();S.g.add(g);
       box(g,17.2,SH*0.5,8.8,mat('#e9dfc8'),0,SH*0.25,-9.6);box(g,16,SH*0.5,7.6,mat('#fbf6ec'),0,SH*0.75,-9.6);
       const sc=new THREE.Mesh(new THREE.PlaneGeometry(14,0.01).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xb04a58}));
-      const mid=new THREE.Mesh(new THREE.PlaneGeometry(6,6.8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xefd9dd}));mid.position.set(0,SH+0.02,-9.6);g.add(mid);
+      const mid=new THREE.Mesh(new THREE.PlaneGeometry(6,6.8).rotateX(-Math.PI/2),decalMat(0xefd9dd,1));mid.position.set(0,SH+0.04,-9.6);g.add(mid);
       /* latar pelaminan */
       const bd=new THREE.Mesh(new THREE.PlaneGeometry(16.4,8.4),new THREE.MeshBasicMaterial({map:canvasTex(820,420,(x,w,h)=>{
         const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#fbf6ec');gr.addColorStop(1,'#f1e0d2');x.fillStyle=gr;x.fillRect(0,0,w,h);
