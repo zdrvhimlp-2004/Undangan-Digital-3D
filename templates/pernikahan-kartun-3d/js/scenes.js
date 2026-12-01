@@ -247,8 +247,11 @@ W.scenes.gate={
     for(let z=52;z>=-6;z-=14){lamp(S,roadX(z)-3.6,z);lamp(S,roadX(z)+3.6,z+3);}
     [30,6].forEach(z=>{const rx=roadX(z),y1=post(S,rx-6.2,z,4.6,'#f4efe4'),y2=post(S,rx+6.2,z,4.6,'#f4efe4');bunting(S,{x:rx-6.2,y:y1,z},{x:rx+6.2,y:y2,z},14,0.9);});
     {const bx=roadX(36)+5.5,g=new THREE.Group();g.position.set(bx,S.H(bx,36),36);g.rotation.y=-0.35;S.g.add(g);
-      box(g,0.18,2.2,0.18,woodM,-1.1,1.1,0);box(g,0.18,2.2,0.18,woodM,1.1,1.1,0);
-      const b=new THREE.Mesh(new THREE.PlaneGeometry(2.8,1.3),new THREE.MeshBasicMaterial({map:signTex(280,130,'Selamat Datang','Menuju Walimah  ➜',{}),side:THREE.DoubleSide}));b.position.set(0,2.0,0);g.add(b);W.addCircle(S,bx,36,0.7);}
+      /* papan = balok kayu tipis yang digantung DI ANTARA dua tiang (tiang tidak lagi menembus papan); teks di kedua sisi */
+      box(g,0.18,3.1,0.18,woodM,-1.62,1.45,0);box(g,0.18,3.1,0.18,woodM,1.62,1.45,0);
+      box(g,3.1,1.4,0.1,woodM,0,2.0,0);
+      {const tex=signTex(280,130,'Selamat Datang','Menuju Walimah  ➜',{}),mk=(zz,ry)=>{const f=new THREE.Mesh(new THREE.PlaneGeometry(2.8,1.3),new THREE.MeshBasicMaterial({map:tex}));f.position.set(0,2.0,zz);f.rotation.y=ry;g.add(f);};mk(0.062,0);mk(-0.062,Math.PI);}
+      W.addCircle(S,bx,36,0.9);}
     /* tumpukan jerami dan kereta untuk suasana desa */
     {const hs=[[-30,6],[-33,9],[-27,10]];hs.forEach(([x,z])=>{const h=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.15,1.1,8),mat('#e2c26a'));h.position.set(x,S.H(x,z)+0.55,z);S.g.add(h);W.addCircle(S,x,z,1.1);});}
 
