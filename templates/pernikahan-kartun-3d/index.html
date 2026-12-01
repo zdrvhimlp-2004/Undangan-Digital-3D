@@ -150,7 +150,7 @@ body.choosing #cineTxt{min-height:0}
 #guestName{width:100%;border:1.5px solid rgba(201,162,75,.6);border-radius:10px;background:#fff;color:var(--ink);font:600 16px var(--ui);padding:9px 11px;outline:none;-webkit-user-select:text;user-select:text}
 #guestName:focus{border-color:var(--sage2)}
 #sc .avlbl{font-size:11px;font-weight:600;color:#8a6b22;letter-spacing:.5px;text-align:left;margin:2px 2px 5px}
-#avs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px;max-height:150px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:2px 3px 4px 2px;scrollbar-width:thin}
+#avs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px;max-height:150px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:2px 3px 4px 2px;scrollbar-width:none}
 .av{border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.7);padding:5px 0 2px;color:var(--ink)}
 .av canvas{width:34px;height:49px;image-rendering:pixelated;display:block;margin:0 auto}
 .av span{display:block;font-size:9px;font-weight:600;opacity:.75;line-height:1.15;padding:0 1px}
@@ -165,6 +165,10 @@ body.choosing #cineTxt{min-height:0}
 @media (max-height:640px){#sc{padding:16px 16px 14px}#sc h1{font-size:28px}#avs{margin-bottom:8px}.av canvas{width:26px;height:38px}#sc .tiny{margin-top:8px}}
 
 /* ---------- modal umum ---------- */
+/* scrollbar bawaan disembunyikan (besar & mengganggu di laptop); diganti penanda tipis yang muncul saat scroll lalu hilang sendiri (#sbar, lihat core.js) */
+.mcard,#start,#gbList,#avs,#menuList{scrollbar-width:none;-ms-overflow-style:none}
+.mcard::-webkit-scrollbar,#start::-webkit-scrollbar,#gbList::-webkit-scrollbar,#avs::-webkit-scrollbar,#menuList::-webkit-scrollbar{display:none}
+#sbar{position:fixed;z-index:200;width:4px;border-radius:4px;background:rgba(201,162,75,.78);box-shadow:0 0 0 1px rgba(255,255,255,.35);pointer-events:none;opacity:0;transition:opacity .35s}
 .modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(14,8,22,.7);touch-action:pan-y}
 .modal.show{display:flex}
 .mcard{width:min(94vw,470px);max-height:92vh;overflow:auto;background:linear-gradient(180deg,var(--ivory),var(--cream));color:var(--ink);border-radius:24px;padding:22px 20px 18px;position:relative;box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 0 6px rgba(232,205,130,.18);-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}

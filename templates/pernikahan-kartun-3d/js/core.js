@@ -472,7 +472,20 @@ W.advance=advance;W.abortDialog=abortDialog;
 
 /* --- modal --- */
 W.modalOpen=null;
-W.openModal=function(id){closeModals(true);sfx[id==='mCard'?'paper':'uiOpen']();$(id).classList.add('show');W.modalOpen=id;keys.clear();};
+/* penanda scroll tipis: muncul saat menggulir, hilang sendiri ~1 detik setelah berhenti */
+const sbar=document.createElement('div');sbar.id='sbar';document.body.appendChild(sbar);
+let sbarT=0;
+const SB_SEL='.mcard,#start,#gbList,#avs,#menuList';
+function sbarShow(el,keep){
+  const sh=el.scrollHeight,ch=el.clientHeight;
+  if(sh<=ch+2){sbar.style.opacity='0';return;}
+  const r=el.getBoundingClientRect(),pad=16,trk=Math.max(10,r.height-pad*2),th=Math.max(26,trk*ch/sh),top=r.top+pad+(trk-th)*(el.scrollTop/(sh-ch));
+  sbar.style.left=(r.right-8)+'px';sbar.style.top=top+'px';sbar.style.height=th+'px';sbar.style.opacity='1';
+  clearTimeout(sbarT);sbarT=setTimeout(()=>{sbar.style.opacity='0';},keep||900);
+}
+document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.matches&&el.matches(SB_SEL))sbarShow(el);},true);
+W.openModal=function(id){closeModals(true);sfx[id==='mCard'?'paper':'uiOpen']();$(id).classList.add('show');W.modalOpen=id;keys.clear();
+  const card=$(id).querySelector('.mcard');if(card)setTimeout(()=>{if(W.modalOpen===id)sbarShow(card,1400);},120);};   /* kilas sekali: tanda bahwa isi bisa digulir */
 function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show'));const was=W.modalOpen;W.modalOpen=null;if(!silent&&was&&W.onModalClose)W.onModalClose(was);}
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
