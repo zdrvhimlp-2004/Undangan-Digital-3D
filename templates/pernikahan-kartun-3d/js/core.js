@@ -526,15 +526,15 @@ function exitArrows(S){
   const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
   const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
   const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
-  const items=[];
+  const AS=W.arrowStyle||{col:0xffd24a,out:0x5a3d08},items=[];
   S.exits.forEach(e=>{
     if(e.arrow===false)return;
-    const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=0xffd24a;
+    const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=AS.col;
     const g=new THREE.Group();g.userData.dyn=true;g.position.set(e.x,S.H(e.x,e.z),e.z);S.g.add(g);
     const tm=()=>new THREE.MeshBasicMaterial({color:col,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12});
     const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.8,r*0.92,40).rotateX(-Math.PI/2),tm());ring.position.y=0.13;g.add(ring);
     const chev=[0,1,2].map(i=>{const m=new THREE.Mesh(chevG,tm());m.rotation.y=dir>0?Math.PI:0;m.scale.set(sc,1,sc);m.position.set(0,0.14,-dir*(r*0.55+i*1.5*sc));g.add(m);return m;});
-    const am=new THREE.MeshBasicMaterial({color:col,fog:false}),om=new THREE.MeshBasicMaterial({color:0x5a3d08,fog:false,side:THREE.BackSide});
+    const am=new THREE.MeshBasicMaterial({color:col,fog:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide});
     const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(1.6*sc);g.add(arrow);
     items.push({e,g,ring,chev,arrow,ph:Math.random()*6});
   });
