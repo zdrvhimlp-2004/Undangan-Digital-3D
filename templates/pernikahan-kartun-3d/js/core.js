@@ -209,6 +209,9 @@ const sfx={
   jump(){tone(260,560,0.14,'sine',0.12);},
   land(){noiseHit(0.1,0.15,350,0);tone(110,55,0.12,'sine',0.14);},
   click(){tone(rnd(900,1100),700,0.04,'square',0.035);},
+  tap(){noiseHit(0.018,0.05,3200,0,'highpass');tone(rnd(820,900),640,0.055,'triangle',0.07);},
+  tapMain(){tone(523,784,0.1,'sine',0.1);tone(784,1175,0.14,'sine',0.08,0.065);noiseHit(0.02,0.05,3000,0,'highpass');},
+  tapBack(){tone(660,430,0.075,'triangle',0.07);},
   blip(p){tone(p||520,(p||520)*1.1,0.035,'triangle',0.03);},
   pop(){tone(rnd(600,760),rnd(900,1100),0.09,'sine',0.09);tone(1400,1700,0.05,'triangle',0.04,0.05);},
   chime(){[784,988,1318,1568].forEach((f,i)=>tone(f,f,0.5,'sine',0.1,i*0.09));},
@@ -800,7 +803,21 @@ applySndIcon();
 $('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
 function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Buka tombol ⋯ di kanan atas lalu tekan ikon kotak untuk menampilkan lagi.',3);}
 $('bUI').addEventListener('click',toggleUI);
-$('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');sfx.click();});
+$('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');});
+/* suara untuk setiap tombol: pakai fase tangkap agar tidak terhalang stopPropagation tombol permainan */
+const CLICK_SEL='button,.btn,#prompt,[role=button],select,.chk';
+function clickKind(el){
+  if(el.closest('#btnJump,#choices'))return null;   /* lompat dan pilihan dialog sudah punya suara sendiri */
+  if(el.closest('#goBtn,.go,#btnAct,.act.gold,.act.pri'))return 'tapMain';
+  if(el.closest('.mx,[data-close],#cineSkip,#newBtn'))return 'tapBack';
+  return 'tap';
+}
+function tapSound(e){
+  const t=e.target&&e.target.closest?e.target.closest(CLICK_SEL):null;if(!t||t.disabled)return;
+  const k=clickKind(t);if(!k)return;initAudio();sfx[k]();
+}
+document.addEventListener('pointerdown',tapSound,true);
+document.addEventListener('click',e=>{if(e.detail===0)tapSound(e);},true);   /* tombol ditekan lewat papan ketik */
 addEventListener('resize',resize);
 
 /* --------------------------------------------------------------- interaksi */
@@ -824,7 +841,7 @@ W.sit=function(s){
   const o=W.seatOcc.get(s.id);if(o){W.toast('Kursi ini sedang dipakai '+(o.name||'tamu lain'),2.2);return;}
   W.seat=s;pos.set(s.x,s.y,s.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.faceX=s.fx;st.faceZ=s.fz;
   cam.yawT=Math.atan2(-s.fx,-s.fz);if(W.fps)W.fpsPitch=0.04;
-  sfx.click();W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
+  sfx.blip(420);W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
   if(W.onSeat)W.onSeat(s);
 };
 W.stand=function(msg){

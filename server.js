@@ -432,7 +432,7 @@ function onJoin(ws, msg) {
   const p = ws.player || { id: ++playerSeq, ws };
   Object.assign(p, {
     name: cleanText(msg.name, 24) || 'Tamu',
-    look: num(msg.look, 0, 11, 0),
+    look: num(msg.look, 0, 63, 0),
     scene: /^[a-z0-9_-]{1,20}$/i.test(String(msg.scene || '')) ? String(msg.scene) : 'x',
     x: 0, y: 0, z: 0, fx: 0, fz: 1, mv: 0, posT: 0, chatTokens: 3, chatT: now(), since: now(), room, joined: true
   });

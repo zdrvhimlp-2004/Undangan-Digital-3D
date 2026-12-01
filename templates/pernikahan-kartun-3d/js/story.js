@@ -417,7 +417,7 @@ W.onSceneReady=function(S,opts){
 const sc=$('start');
 function fmtWhen(){return W.EV.fmtTgl(W.EV.main)+' · '+W.EV.fmtJam(W.EV.main);}
 function readGuest(){try{const p=new URLSearchParams(location.search).get('to')||'';return p.replace(/[<>]/g,'').trim().slice(0,24);}catch(e){return '';}}
-let selLook=clamp(parseInt(LS.get('uw_look')||'0',10)||0,0,5);
+let selLook=clamp(parseInt(LS.get('uw_look')||'0',10)||0,0,W.PLAYER_LOOKS.length-1);
 async function boot(){
   $('stNames').innerHTML=esc(CFG.pria.nama)+'<em>&amp;</em>'+esc(CFG.wanita.nama);
   $('stWhen').textContent=fmtWhen();
@@ -434,6 +434,7 @@ async function boot(){
     b.addEventListener('click',()=>{selLook=i;LS.set('uw_look',String(i));box.querySelectorAll('.av').forEach((x,j)=>x.classList.toggle('sel',j===i));});box.appendChild(b);
   });
   W.setLook(selLook);
+  {const sel=box.querySelector('.av.sel');if(sel)box.scrollTop=Math.max(0,sel.offsetTop-box.offsetTop-8);}
   $('guestName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('goBtn').click();});
   $('guestName').addEventListener('keyup',e=>e.stopPropagation());
   $('goBtn').addEventListener('click',begin);
