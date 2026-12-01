@@ -379,8 +379,8 @@ W.scenes.garden={
 
     /* ---------- pintu keluar ---------- */
     S.exits.push({x:0,z:-57,r:2.8,enabled:()=>W.story.state.metRina,go:()=>W.story.exit('garden')});
-    S.exits.push({x:0,z:-57,r:2.8,enabled:()=>!W.story.state.metRina,go:()=>W.story.denyExit('garden'),show:false});
-    S.exits.push({x:0,z:60.5,r:3,show:false,go:()=>W.story.exit('gardenBack')});
+    S.exits.push({x:0,z:-57,r:2.8,enabled:()=>!W.story.state.metRina,go:()=>W.story.denyExit('garden'),show:false,arrow:false});
+    S.exits.push({x:0,z:60.5,r:3,show:false,back:true,go:()=>W.story.exit('gardenBack')});
     S.mini={x0:-54,x1:54,z0:-60,z1:62,bg:'#78bf66',shapes:[{t:'c',x:PO.x,z:PO.z,r:PO.R,col:'#3f8ab8'},{t:'r',x:SAUNG.x,z:SAUNG.z,w:9,h:9,col:'#a2714a'},{t:'r',x:16,z:21,w:5,h:2,col:'#f7b8c9'},{t:'c',x:-34,z:-34,r:3,col:'#efe6d2'}]
       .concat(way.slice(0,-1).map((p,i)=>({t:'r',x:(p[0]+way[i+1][0])/2,z:(p[1]+way[i+1][1])/2,w:4,h:Math.hypot(way[i+1][0]-p[0],way[i+1][1]-p[1])+1,col:'#dcc79c'})))};
   }
@@ -485,8 +485,8 @@ W.scenes.yard={
     {const g=new THREE.Group();g.position.set(3.4,S.H(3.4,31),31);g.rotation.y=-0.2;S.g.add(g);box(g,0.14,2.2,0.14,mat('#7a5233'),-0.9,1.1,0);box(g,0.14,2.2,0.14,mat('#7a5233'),0.9,1.1,0);
       const b=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.5),new THREE.MeshBasicMaterial({map:signTex(240,150,'Informasi Acara',W.EV.fmtJam(W.EV.main).split(' ')[0]+' '+CFG.zona.label),side:THREE.DoubleSide}));b.position.y=2.3;g.add(b);W.addCircle(S,3.4,31,0.8);}
     S.exits.push({x:0,z:-25.5,r:3.2,enabled:()=>W.story.state.metRani,go:()=>W.story.exit('yard')});
-    S.exits.push({x:0,z:-25.5,r:3.2,enabled:()=>!W.story.state.metRani,go:()=>W.story.denyExit('yard'),show:false});
-    S.exits.push({x:0,z:41.2,r:3.2,show:false,go:()=>W.story.exit('yardBack')});
+    S.exits.push({x:0,z:-25.5,r:3.2,enabled:()=>!W.story.state.metRani,go:()=>W.story.denyExit('yard'),show:false,arrow:false});
+    S.exits.push({x:0,z:41.2,r:3.2,show:false,back:true,go:()=>W.story.exit('yardBack')});
     S.mini={x0:-42,x1:42,z0:-30,z1:42,bg:'#78bf66',shapes:[{t:'r',x:0,z:8,w:4,h:64,col:'#b04a58'},{t:'r',x:0,z:-27,w:26,h:18,col:'#f1ead8'},{t:'r',x:-13.5,z:4,w:3.6,h:1.4,col:'#8fb894'},{t:'r',x:16,z:3,w:6,h:8,col:'#f1d6a0'},{t:'r',x:-29,z:18,w:12,h:10,col:'#d8c27a'}]};
   }
 };
@@ -586,7 +586,7 @@ W.scenes.hall={
     S.g2=W.addNPC(S,{id:40,name:'Bu Wati',role:'Tamu',look:'tamu2',x:9.6,z:4.1,fx:-0.2,fz:0.9,still:true,pitch:600,talk:n=>W.story.talk.hallGuest(n,1)});
     S.g3=W.addNPC(S,{id:41,name:'Bu Lia',role:'Tamu',look:'tamu3',x:-5.8,z:7.0,fx:0.8,fz:-0.3,still:true,pitch:610,talk:n=>W.story.talk.hallGuest(n,2)});
     /* kupu-kupu & burung tidak ada di dalam tenda; hanya kelopak dan cahaya */
-    S.exits.push({x:0,z:17.2,r:2.6,show:false,go:()=>W.story.exit('hallBack')});
+    S.exits.push({x:0,z:17.2,r:2.6,show:false,back:true,go:()=>W.story.exit('hallBack')});
     S.mini={x0:-15,x1:15,z0:-14,z1:18,bg:'#e9dfc8',shapes:[{t:'r',x:0,z:-9.6,w:16,h:7.6,col:'#fbf6ec'},{t:'r',x:0,z:3,w:3.6,h:24,col:'#b04a58'},{t:'c',x:-9.6,z:-1,r:1.5,col:'#f1d6a0'},{t:'c',x:9.6,z:-1,r:1.5,col:'#f1d6a0'},{t:'c',x:-9.6,z:6.5,r:1.5,col:'#f1d6a0'},{t:'c',x:9.6,z:6.5,r:1.5,col:'#f1d6a0'}]};
   }
 };

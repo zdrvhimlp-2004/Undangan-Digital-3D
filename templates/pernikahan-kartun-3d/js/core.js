@@ -518,7 +518,34 @@ W.finishScene=function(S){
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('size',new THREE.BufferAttribute(sz,1));geo.setAttribute('alpha',new THREE.BufferAttribute(al,1));geo.setAttribute('col',new THREE.BufferAttribute(col,3));
     const pts=new THREE.Points(geo,glowMat);pts.frustumCulled=false;pts.renderOrder=12;pts.userData.keepMat=true;S.g.add(pts);S.glowPts=pts;S.glowAl=al;
   }
+  exitArrows(S);
 };
+/* penanda pintu pindah scene: cincin berdenyut + chevron mengalir searah perjalanan + panah emas melayang.
+   Hanya tampil selama pintunya bisa dipakai; menyentuh area itu memindahkan ke scene berikutnya. */
+function exitArrows(S){
+  const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
+  const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
+  const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
+  const items=[];
+  S.exits.forEach(e=>{
+    if(e.arrow===false)return;
+    const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=0xffd24a;
+    const g=new THREE.Group();g.userData.dyn=true;g.position.set(e.x,S.H(e.x,e.z),e.z);S.g.add(g);
+    const tm=()=>new THREE.MeshBasicMaterial({color:col,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12});
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.8,r*0.92,40).rotateX(-Math.PI/2),tm());ring.position.y=0.13;g.add(ring);
+    const chev=[0,1,2].map(i=>{const m=new THREE.Mesh(chevG,tm());m.rotation.y=dir>0?Math.PI:0;m.scale.set(sc,1,sc);m.position.set(0,0.14,-dir*(r*0.55+i*1.5*sc));g.add(m);return m;});
+    const am=new THREE.MeshBasicMaterial({color:col,fog:false}),om=new THREE.MeshBasicMaterial({color:0x5a3d08,fog:false,side:THREE.BackSide});
+    const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(1.6*sc);g.add(arrow);
+    items.push({e,g,ring,chev,arrow,ph:Math.random()*6});
+  });
+  if(!items.length)return;
+  S.ups.push((dt,S0)=>{const t=S0.t;items.forEach(it=>{
+    const on=!it.e.enabled||it.e.enabled();it.g.visible=on;if(!on)return;
+    it.ring.material.opacity=0.45+0.35*Math.sin(t*3+it.ph);it.ring.scale.setScalar(1+0.04*Math.sin(t*3+it.ph));
+    it.chev.forEach((m,i)=>{m.material.opacity=0.3+0.7*Math.max(0,Math.sin(t*4.2-i*1.0));});
+    it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;
+  });});
+}
 W.addCircle=(S,x,z,r)=>{const c={x,z,r};S.circles.push(c);return c;};
 W.addOBB=function(S,cx,cz,hx,hz,rot,enabled){const o={cx,cz,hx,hz,c:Math.cos(rot||0),s:Math.sin(rot||0),enabled:enabled!==false};S.obbs.push(o);return o;};
 W.addInteract=function(S,o){S.interacts.push(o);return o;};
