@@ -385,10 +385,10 @@ W.openMenu=function(){
   });
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
   const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>location.reload());list.appendChild(r);
-  $('optMusic').value=W.audioOn().music?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
+  $('optNature').value=W.audioOn().nature?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
   W.openModal('mMenu');
 };
-$('optMusic').addEventListener('change',e=>{W.initAudio();W.setMusic(e.target.value==='1');});
+$('optNature').addEventListener('change',e=>{W.initAudio();W.setNature(e.target.value==='1');});
 $('optSfx').addEventListener('change',e=>W.setSfx(e.target.value==='1'));
 $('optQ').addEventListener('change',e=>{W.applyQuality(e.target.value);W.toast('Kualitas diterapkan. Efek penuh pada scene berikutnya.',2.2);});
 
