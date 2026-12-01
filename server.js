@@ -383,9 +383,15 @@ function pickRoom(slug, inv, wantId) {
   }
   return { err: 'full' };
 }
+function releaseSeat(p) {
+  const room = p.room, s = p.seat;
+  p.seat = '';
+  if (room && s && room.seats && room.seats.get(s) === p.id) { room.seats.delete(s); sendRoom(room, { t: 'seat', id: p.id, seat: '' }, p.id); }
+}
 function leaveRoom(p, silent) {
   const room = p.room;
   if (!room) return;
+  releaseSeat(p);
   room.players.delete(p.id);
   p.room = null;
   const wasJoined = p.joined; p.joined = false;
@@ -426,7 +432,7 @@ function onJoin(ws, msg) {
   const p = ws.player || { id: ++playerSeq, ws };
   Object.assign(p, {
     name: cleanText(msg.name, 24) || 'Tamu',
-    look: num(msg.look, 0, 11, 0),
+    look: num(msg.look, 0, 63, 0),
     scene: /^[a-z0-9_-]{1,20}$/i.test(String(msg.scene || '')) ? String(msg.scene) : 'x',
     x: 0, y: 0, z: 0, fx: 0, fz: 1, mv: 0, posT: 0, chatTokens: 3, chatT: now(), since: now(), room, joined: true
   });
@@ -436,6 +442,7 @@ function onJoin(ws, msg) {
     t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax,
     room: roomState(slug, def),
     players: [...room.players.values()].filter(o => o.id !== p.id).map(pubPlayer),
+    seats: room.seats ? [...room.seats.entries()] : [],
     history: room.chat.slice(-CHAT_HISTORY)
   }));
   sendRoom(room, { t: 'join', p: pubPlayer(p) }, p.id);
@@ -461,7 +468,7 @@ function onMessage(ws, str) {
       p.posT = t;
       const room = p.room;
       const sc = String(msg.s || '');
-      if (/^[a-z0-9_-]{1,20}$/i.test(sc)) p.scene = sc;
+      if (/^[a-z0-9_-]{1,20}$/i.test(sc) && sc !== p.scene) { releaseSeat(p); p.scene = sc; }
       const c = (v, lim) => { v = Number(v); return Number.isFinite(v) ? Math.round(Math.max(-lim, Math.min(lim, v)) * 100) / 100 : 0; };
       p.x = c(msg.x, 1000); p.y = c(msg.y, 200); p.z = c(msg.z, 1000);
       p.fx = c(msg.fx, 1); p.fz = c(msg.fz, 1); p.mv = msg.mv ? 1 : 0;
@@ -490,6 +497,18 @@ function onMessage(ws, str) {
       if (def && p.room.players.size >= def.min) sendRoom(p.room, { t: 'wave', id: p.id }, p.id);
       return;
     }
+    case 'sit': {   // satu kursi hanya boleh diduduki satu tamu
+      if (!p || !p.joined) return;
+      const seat = String(msg.seat || '');
+      if (!/^[a-z0-9_-]{1,12}:[a-z0-9_:-]{1,24}$/i.test(seat) || seat.split(':')[0] !== p.scene) return;
+      const room = p.room; room.seats = room.seats || new Map();
+      const cur = room.seats.get(seat);
+      if (cur && cur !== p.id && room.players.has(cur)) return ws.send(JSON.stringify({ t: 'sitno', seat, by: cur }));
+      releaseSeat(p); room.seats.set(seat, p.id); p.seat = seat;
+      sendRoom(room, { t: 'seat', id: p.id, seat }, p.id);
+      return;
+    }
+    case 'stand': if (p && p.joined) releaseSeat(p); return;
     case 'leave': if (p) leaveRoom(p); return;
   }
 }

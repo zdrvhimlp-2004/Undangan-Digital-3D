@@ -37,6 +37,12 @@
   let wantRoom = '';
   try { wantRoom = (new URLSearchParams(location.search).get('room') || '').replace(/[^a-f0-9]/g, '').slice(0, 6); } catch (e) { }
   const players = new Map();     // id -> {id,name,look,scene}
+  const seatOf = new Map();      // id tamu -> kursi yang ia duduki
+  function occSet(id, key) {
+    const old = seatOf.get(id); if (old) { const o = W.seatOcc.get(old); if (o && o.id === id) W.seatOcc.delete(old); seatOf.delete(id); }
+    if (key) { seatOf.set(id, key); const pl = players.get(id); W.seatOcc.set(key, { id, name: pl ? pl.name : '' }); }
+  }
+  function clearSeats() { seatOf.clear(); W.seatOcc.clear(); }
   const remotes = new Map();     // id -> avatar di dunia
   const log = [];                // riwayat chat (untuk panel)
   let unread = 0, posT = 0, lastSent = { x: 1e9, y: 0, z: 0, fx: 0, fz: 0, mv: 0, s: '' }, sentAt = 0, nearT = 0;
@@ -195,7 +201,7 @@
     sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } handle(m); };
     sock.onclose = () => {
       if (sock !== ws) return;
-      joined = false; clearRemotes(); players.clear(); refreshUI();
+      joined = false; clearRemotes(); players.clear(); clearSeats(); refreshUI();
       if (!stopped) reconnectT = setTimeout(connect, Math.min(15000, 1000 * Math.pow(2, retry++)));
     };
     sock.onerror = () => { };
@@ -205,14 +211,20 @@
     switch (m.t) {
       case 'welcome':
         me = m.you; room = m.room; chatOn = !!m.chat; chatMax = m.chatMax || 140; joined = true; wantRoom = m.room.id;
-        clearRemotes(); players.clear();
+        clearRemotes(); players.clear(); clearSeats();
         (m.players || []).forEach(p => players.set(p.id, p));
+        (m.seats || []).forEach(a => occSet(a[1], a[0]));
         const box = $('chatLog'); if (box) box.textContent = ''; log.length = 0;
         (m.history || []).forEach(addLog);
         refreshUI();
         break;
       case 'join': players.set(m.p.id, m.p); refreshUI(); break;
-      case 'leave': players.delete(m.id); dropRemote(m.id); refreshUI(); break;
+      case 'leave': occSet(m.id, ''); players.delete(m.id); dropRemote(m.id); refreshUI(); break;
+      case 'seat': occSet(m.id, m.seat || ''); break;
+      case 'sitno':
+        if (m.by) occSet(m.by, m.seat);
+        if (W.seat && W.seat.id === m.seat) W.stand('Kursi itu baru saja diduduki tamu lain');
+        break;
       case 'state': {
         const was = room && room.active;
         room = Object.assign(room || {}, { id: m.id, name: m.name, n: m.n, min: m.min, max: m.max, active: m.active, full: m.full });
@@ -237,7 +249,7 @@
         else W.toast(m.m, 2.4);
         break;
       case 'kicked': stopped = true; W.toast(m.m || 'Kamu dikeluarkan dari ruang.', 3.5); if (ws) ws.close(); break;
-      case 'closed': W.toast(m.m || 'Ruang ditutup.', 3); joined = false; wantRoom = ''; clearRemotes(); players.clear(); setTimeout(() => send({ t: 'join', inv: SLUG, room: '', name: W.guest, look: W.lookIdx || 0, scene: sceneId() }), 800); break;
+      case 'closed': W.toast(m.m || 'Ruang ditutup.', 3); joined = false; wantRoom = ''; clearRemotes(); players.clear(); clearSeats(); setTimeout(() => send({ t: 'join', inv: SLUG, room: '', name: W.guest, look: W.lookIdx || 0, scene: sceneId() }), 800); break;
     }
   }
 
@@ -338,9 +350,11 @@
       r.py = r.y;
       W.setFrame(r.bb.tex, r.sheet, col, row);
       r.mesh.position.set(r.x, r.y, r.z); r.mesh.rotation.y = W.cam.yaw; r.mesh.rotation.x = -W.cam.pitch * 0.55;
-      r.mesh.scale.set(flip ? -1 : 1, 1, 1); r.mesh.visible = true;
+      const sit = seatOf.has(r.id) && !air;
+      if (sit) { col = Math.floor(W.t / 0.55 + (r.wt | 0)) % 2; W.setFrame(r.bb.tex, r.sheet, col, row); r.mesh.position.y += 0.14; }
+      r.mesh.scale.set(flip ? -1 : 1, sit ? 0.73 : 1, 1); r.mesh.visible = true;
       const near = Math.hypot(r.x - W.pos.x, r.z - W.pos.z) < 16 && !W.fps && !W.cine;
-      r.label.visible = near; r.label.position.set(r.x, r.y + 2.45, r.z);
+      r.label.visible = near; r.label.position.set(r.x, r.y + (sit ? 2.0 : 2.45), r.z);
       if (r.bubble) {
         r.bubT -= dt;
         if (r.bubT <= 0) dropBubble(r);
@@ -353,6 +367,7 @@
   function start() {
     injectUI();
     W.afterUpdate = update;
+    W.onSeat = s => send(s ? { t: 'sit', seat: s.id } : { t: 'stand' });
     const timer = setInterval(() => {
       if (!W.started) return;
       clearInterval(timer);

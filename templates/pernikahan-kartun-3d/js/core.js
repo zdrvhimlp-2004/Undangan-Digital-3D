@@ -209,6 +209,9 @@ const sfx={
   jump(){tone(260,560,0.14,'sine',0.12);},
   land(){noiseHit(0.1,0.15,350,0);tone(110,55,0.12,'sine',0.14);},
   click(){tone(rnd(900,1100),700,0.04,'square',0.035);},
+  tap(){noiseHit(0.018,0.05,3200,0,'highpass');tone(rnd(820,900),640,0.055,'triangle',0.07);},
+  tapMain(){tone(523,784,0.1,'sine',0.1);tone(784,1175,0.14,'sine',0.08,0.065);noiseHit(0.02,0.05,3000,0,'highpass');},
+  tapBack(){tone(660,430,0.075,'triangle',0.07);},
   blip(p){tone(p||520,(p||520)*1.1,0.035,'triangle',0.03);},
   pop(){tone(rnd(600,760),rnd(900,1100),0.09,'sine',0.09);tone(1400,1700,0.05,'triangle',0.04,0.05);},
   chime(){[784,988,1318,1568].forEach((f,i)=>tone(f,f,0.5,'sine',0.1,i*0.09));},
@@ -442,6 +445,7 @@ W.loadScene=async function(id,spawn,opts){
   opts=opts||{};
   W.busy=true;$('fade').classList.add('on');$('ldTxt').textContent=opts.loadText||'Memuat…';
   await sleep(opts.first?0:600);
+  if(W.seat){W.seat=null;st.sitK=0;if(W.onSeat)W.onSeat(null);}
   if(W.S)disposeScene(W.S);
   const def=W.scenes[id];if(!def)throw new Error('scene '+id);
   const S=newScene(id);S.def=def;S.ents=[];W.S=S;
@@ -518,7 +522,34 @@ W.finishScene=function(S){
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('size',new THREE.BufferAttribute(sz,1));geo.setAttribute('alpha',new THREE.BufferAttribute(al,1));geo.setAttribute('col',new THREE.BufferAttribute(col,3));
     const pts=new THREE.Points(geo,glowMat);pts.frustumCulled=false;pts.renderOrder=12;pts.userData.keepMat=true;S.g.add(pts);S.glowPts=pts;S.glowAl=al;
   }
+  exitArrows(S);
 };
+/* penanda pintu pindah scene: cincin berdenyut + chevron mengalir searah perjalanan + panah emas melayang.
+   Hanya tampil selama pintunya bisa dipakai; menyentuh area itu memindahkan ke scene berikutnya. */
+function exitArrows(S){
+  const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
+  const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
+  const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
+  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.5},items=[];   /* biru transparan: terlihat tapi tidak mengganggu */
+  S.exits.forEach(e=>{
+    if(e.arrow===false)return;
+    const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=AS.col;
+    const g=new THREE.Group();g.userData.dyn=true;g.position.set(e.x,S.H(e.x,e.z),e.z);S.g.add(g);
+    const tm=()=>new THREE.MeshBasicMaterial({color:col,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12});
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.8,r*0.92,40).rotateX(-Math.PI/2),tm());ring.position.y=0.13;g.add(ring);
+    const chev=[0,1,2].map(i=>{const m=new THREE.Mesh(chevG,tm());m.rotation.y=dir>0?Math.PI:0;m.scale.set(sc,1,sc);m.position.set(0,0.14,-dir*(r*0.55+i*1.5*sc));g.add(m);return m;});
+    const am=new THREE.MeshBasicMaterial({color:col,fog:false,transparent:true,opacity:AS.alpha,depthWrite:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide,transparent:true,opacity:AS.alpha*0.7,depthWrite:false});
+    const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(1.6*sc);g.add(arrow);
+    items.push({e,g,ring,chev,arrow,ph:Math.random()*6});
+  });
+  if(!items.length)return;
+  S.ups.push((dt,S0)=>{const t=S0.t;items.forEach(it=>{
+    const on=!it.e.enabled||it.e.enabled();it.g.visible=on;if(!on)return;
+    it.ring.material.opacity=(0.4+0.3*Math.sin(t*3+it.ph))*0.7;it.ring.scale.setScalar(1+0.04*Math.sin(t*3+it.ph));
+    it.chev.forEach((m,i)=>{m.material.opacity=(0.25+0.75*Math.max(0,Math.sin(t*4.2-i*1.0)))*0.55;});
+    it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;
+  });});
+}
 W.addCircle=(S,x,z,r)=>{const c={x,z,r};S.circles.push(c);return c;};
 W.addOBB=function(S,cx,cz,hx,hz,rot,enabled){const o={cx,cz,hx,hz,c:Math.cos(rot||0),s:Math.sin(rot||0),enabled:enabled!==false};S.obbs.push(o);return o;};
 W.addInteract=function(S,o){S.interacts.push(o);return o;};
@@ -772,13 +803,28 @@ applySndIcon();
 $('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
 function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Buka tombol ⋯ di kanan atas lalu tekan ikon kotak untuk menampilkan lagi.',3);}
 $('bUI').addEventListener('click',toggleUI);
-$('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');sfx.click();});
+$('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');});
+/* suara untuk setiap tombol: pakai fase tangkap agar tidak terhalang stopPropagation tombol permainan */
+const CLICK_SEL='button,.btn,#prompt,[role=button],select,.chk';
+function clickKind(el){
+  if(el.closest('#btnJump,#choices'))return null;   /* lompat dan pilihan dialog sudah punya suara sendiri */
+  if(el.closest('#goBtn,.go,#btnAct,.act.gold,.act.pri'))return 'tapMain';
+  if(el.closest('.mx,[data-close],#cineSkip,#newBtn'))return 'tapBack';
+  return 'tap';
+}
+function tapSound(e){
+  const t=e.target&&e.target.closest?e.target.closest(CLICK_SEL):null;if(!t||t.disabled)return;
+  const k=clickKind(t);if(!k)return;initAudio();sfx[k]();
+}
+document.addEventListener('pointerdown',tapSound,true);
+document.addEventListener('click',e=>{if(e.detail===0)tapSound(e);},true);   /* tombol ditekan lewat papan ketik */
 addEventListener('resize',resize);
 
 /* --------------------------------------------------------------- interaksi */
 let curAct=null;
 function pickAction(){
   const S=W.S;if(!S||inputLocked())return null;
+  if(W.seat)return{x:pos.x,z:pos.z,r:99,label:'Berdiri',act:()=>W.stand()};
   let best=null,bd=1e9;
   const test=(it)=>{
     if(it.enabled&&!it.enabled())return;
@@ -787,6 +833,23 @@ function pickAction(){
   S.interacts.forEach(test);S.npcs.forEach(n=>test(n.interact));S.mobs.forEach(m=>{if(m.interact&&m.petT<=0)test(m.interact);});
   return best;
 }
+/* ----------------------------------------------------------- duduk di kursi */
+W.seat=null;
+W.seatOcc=new Map();   /* kursi -> {id,name} tamu lain yang sedang duduk (dikelola multi.js) */
+W.sit=function(s){
+  if(W.seat||inputLocked())return;
+  const o=W.seatOcc.get(s.id);if(o){W.toast('Kursi ini sedang dipakai '+(o.name||'tamu lain'),2.2);return;}
+  W.seat=s;pos.set(s.x,s.y,s.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.faceX=s.fx;st.faceZ=s.fz;
+  cam.yawT=Math.atan2(-s.fx,-s.fz);if(W.fps)W.fpsPitch=0.04;
+  sfx.blip(420);W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
+  if(W.onSeat)W.onSeat(s);
+};
+W.stand=function(msg){
+  const s=W.seat;if(!s)return;W.seat=null;
+  const x=s.x-s.fx*0.75,z=s.z-s.fz*0.75;pos.set(x,W.S?W.S.H(x,z):s.y,z);vel.set(0,0,0);   /* berdiri di belakang kursi */
+  if(W.onSeat)W.onSeat(null);
+  if(msg)W.toast(msg,2.6);
+};
 function interact(){
   if(W.scripting){advance();return;}
   const a=pickAction();if(!a)return;
@@ -847,7 +910,12 @@ function update(dt){
   /* goyang kepala saat berjalan (orang pertama bebas, di luar sinematik) */
   if(W.fps&&!W.cine){const mv=clamp(Math.hypot(vel.x,vel.z)/SPEED_RUN,0,1)*(st.grounded?1:0);bobP+=dt*mv*13;W.fpsBob=(W.fpsBob||0)+(Math.sin(bobP)*0.05*mv-(W.fpsBob||0))*damp(14,dt);}
   /* ----- input -> gerak ----- */
-  const live=!inputLocked();
+  /* berdiri bila ada gerakan atau lompat saat duduk */
+  if(W.seat&&!inputLocked()){
+    const jm=joy.id!==null&&Math.hypot(joy.x,joy.y)>0.4;
+    if(jm||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k))||st.jumpBuf>0){st.jumpBuf=0;jumpHeld=false;W.stand();}
+  }
+  const live=!inputLocked()&&!W.seat;
   let ix=0,iy=0,run=false;
   if(live){
     if(keys.has('KeyA')||keys.has('ArrowLeft'))ix-=1;if(keys.has('KeyD')||keys.has('ArrowRight'))ix+=1;
@@ -900,8 +968,9 @@ function update(dt){
   }else{st.idleT+=dt;frame=Math.floor(st.idleT/0.55)%2;st.lastStep=-1;}
   if(playerBB){
     setFrame(playerBB.tex,playerSheet,frame,row);
-    st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(syy,0.6);
-    playerBB.mesh.position.copy(pos);playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
+    st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;st.sitK=(st.sitK||0)+((W.seat?1:0)-(st.sitK||0))*damp(10,dt);const sk=st.sitK;
+    const syy=clamp(st.sq.y,0.6,1.4)*(1-0.27*sk),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
+    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.14*sk;playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
     playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
   }
 
@@ -955,7 +1024,7 @@ function update(dt){
     /* orang ketiga <-> orang pertama dicampur mulus (sinematik jalan: langsung; dialog: sekitar setengah detik) */
     cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
     const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0,lz=cam.tz;
-    if(fk>0){const ey=pos.y+1.6+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
+    if(fk>0){const ey=pos.y+1.6-0.35*(st.sitK||0)+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
       cx+=(pos.x-cx)*fk;cy+=(ey-cy)*fk;cz+=(pos.z-cz)*fk;
       lx+=(pos.x-Math.sin(cam.yaw)*cp-lx)*fk;ly+=(ey+Math.sin(W.fpsPitch)-ly)*fk;lz+=(pos.z-Math.cos(cam.yaw)*cp-lz)*fk;}
     camera.position.set(cx,cy,cz);camera.lookAt(lx,ly,lz);
