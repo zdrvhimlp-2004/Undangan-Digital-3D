@@ -49,13 +49,13 @@ Google Fonts; bila gagal, tampilan memakai font cadangan.
 | 3 | **Halaman Walimah** | Mbak Rani (penerima tamu): informasi acara, **buku tamu**, **konfirmasi kehadiran** lewat WhatsApp. Ada hidangan, kandang kambing, dan photobooth (foto bisa diunduh). |
 | 4 | **Pelaminan** | Sapa mempelai pria, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah)**, orang tua, dan pembawa acara. Serahkan buket melati. Acara "dibuka" tepat pada jam acara dan **kartu undangan** muncul. |
 
-Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan musik, suara, serta kualitas.
+Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
 
 ## Kontrol
 
 | Aksi | Keyboard | HP |
 |---|---|---|
-| Jalan / lari | WASD atau panah / Shift | joystick (setengah layar kiri) |
+| Jalan / lari | WASD atau panah / Shift | joystick melayang: sentuh di mana saja pada separuh kiri layar (atau lingkaran di pojok kiri bawah), geser makin jauh = makin cepat |
 | Kamera | seret mouse, Q / R, roda mouse zoom | geser layar kanan |
 | Lompat | Spasi | tombol Lompat |
 | Bicara / aksi | E atau Enter | tombol Aksi |
@@ -72,7 +72,7 @@ Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan
   Ukuran terukur (render software, bukan GPU): sekitar 50-75 draw call per scene.
 - **Mode ringan** (otomatis pada layar sentuh; bisa diubah di layar awal atau menu): tanpa antialias, resolusi 1x,
   pohon, bunga, dan hewan dikurangi sekitar 45%, kelopak bunga lebih jarang.
-- Musik latar dan efek suara dibuat langsung dengan WebAudio, tanpa berkas audio.
+- Tanpa musik: latar hanya suara alam (angin yang terus berhembus, kicau burung di siang hari, jangkrik di malam hari, gemerisik daun) plus efek suara. Semuanya dibuat langsung dengan WebAudio, tanpa berkas audio. Suara alam dan efek suara punya sakelar sendiri di menu.
 - Semua gambar adalah pixel-art prosedural yang digambar lewat kode, tanpa berkas gambar.
 
 ## Struktur

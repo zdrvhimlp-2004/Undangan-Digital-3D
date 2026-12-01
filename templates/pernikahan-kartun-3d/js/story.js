@@ -385,10 +385,10 @@ W.openMenu=function(){
   });
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
   const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>location.reload());list.appendChild(r);
-  $('optMusic').value=W.audioOn().music?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
+  $('optNature').value=W.audioOn().nature?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
   W.openModal('mMenu');
 };
-$('optMusic').addEventListener('change',e=>{W.initAudio();W.setMusic(e.target.value==='1');});
+$('optNature').addEventListener('change',e=>{W.initAudio();W.setNature(e.target.value==='1');});
 $('optSfx').addEventListener('change',e=>W.setSfx(e.target.value==='1'));
 $('optQ').addEventListener('change',e=>{W.applyQuality(e.target.value);W.toast('Kualitas diterapkan. Efek penuh pada scene berikutnya.',2.2);});
 
@@ -445,7 +445,7 @@ async function begin(){
 async function intro(){
   const S=W.S,n=S.salim;
   let skipped=false,bobT=null;   /* dideklarasikan lebih awal: tombol lewati bisa ditekan sebelum jalan dimulai */
-  W.cine={onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
+  W.cine={skip:()=>skipWalk(),onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
   document.body.classList.add('cine');
   W.chapterCard('Bab 1','Gerbang Walimah',"Perjalanan menuju walimatul 'urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan);
   const start={x:0,z:22.5};W.pos.set(start.x,S.H(start.x,start.z),start.z);W.vel.set(0,0,0);
@@ -461,7 +461,7 @@ async function intro(){
   W.cam.yaw=W.cam.yawT=Math.atan2(0,-1)+0;
   /* hadap ke Pak Salim */
   {const ax=n.x-W.pos.x,az=n.z-W.pos.z,l=Math.hypot(ax,az)||1;W.cam.yaw=W.cam.yawT=Math.atan2(-ax/l,-az/l);}
-  W.cine.onKey=null;
+  W.cine.onKey=null;W.cine.skip=null;
   await W.script(()=>T.salim(n),n);
   /* selesai: kembali ke kamera orang ketiga */
   W.fps=false;W.cine=null;document.body.classList.remove('cine');
