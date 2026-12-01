@@ -450,8 +450,23 @@ async function boot(){
   $('guestName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('goBtn').click();});
   $('guestName').addEventListener('keyup',e=>e.stopPropagation());
   $('goBtn').addEventListener('click',begin);
-  /* tamu yang hanya ingin tanggal, lokasi, dan RSVP: buka kartu langsung dari layar awal */
-  $('detailBtn').addEventListener('click',()=>{W.initAudio();{const nm=$('guestName').value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,24);if(nm)W.guest=nm;}story.openCard(false);});
+  /* ---- amplop pembuka: ketuk -> surat terbuka -> 'Jelajahi Dunia' atau 'Langsung Buka Surat' ---- */
+  {const stt=$('start'),env=$('env'),gname=readGuest()||LS.get('uw_name')||'';
+   $('evNames').textContent=CFG.pria.panggilan+' & '+CFG.wanita.panggilan;
+   $('evDate').textContent=W.EV.fmtTgl(W.EV.main);
+   $('evTo').textContent=gname?'Kepada Yth. '+gname:'Kepada Yth. Bapak/Ibu/Saudara/i';
+   const burst=()=>{const r=$('envBtn').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*0.35;
+     for(let i=0;i<10;i++){const h=document.createElement('span');h.className='ev-heart';h.textContent=i%3===0?'\u2726':'\u2764';const a=Math.PI*2*i/10+Math.random()*0.5,d=70+Math.random()*60;
+       h.style.left=cx+'px';h.style.top=cy+'px';h.style.setProperty('--dx',Math.cos(a)*d+'px');h.style.setProperty('--dy',(Math.sin(a)*d-30)+'px');h.style.setProperty('--r',(Math.random()*80-40)+'deg');h.style.animationDelay=(i*0.02)+'s';
+       document.body.appendChild(h);setTimeout(()=>h.remove(),1500);}};
+   $('envBtn').addEventListener('click',()=>{
+     if(env.classList.contains('open'))return;
+     W.initAudio();env.classList.add('open');W.sfx.paper();burst();setTimeout(()=>W.sfx.chime(),750);
+   });
+   $('envWorld').addEventListener('click',()=>{stt.classList.add('go-sc');});
+   $('envLetter').addEventListener('click',()=>{W.initAudio();if(gname)W.guest=gname.replace(/[<>]/g,'').slice(0,24);story.openCard(false);});
+   $('backEnv').addEventListener('click',()=>{stt.classList.remove('go-sc');});
+  }
   /* ada checkpoint tersimpan -> tawarkan lanjut */
   {const sv=readSave();
     if(sv&&(sv.scene!=='gate'||sv.state.metSalim)){

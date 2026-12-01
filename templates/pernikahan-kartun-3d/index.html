@@ -158,7 +158,50 @@ body.choosing #cineTxt{min-height:0}
 .go{border:0;border-radius:999px;background:linear-gradient(90deg,#b88a2c,#e2bf62);color:#2d2008;font:700 16px var(--ui);padding:13px 30px;box-shadow:0 5px 0 #8a6718,0 10px 22px rgba(138,103,24,.35);width:100%}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a6718}
 .go:disabled{opacity:.6}
-#detailBtn{display:block;margin:10px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
+#backEnv{display:block;margin:10px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
+/* ---------- layar awal: amplop kartun ---------- */
+#start:not(.go-sc) #sc{display:none}
+#start.go-sc #env{display:none}
+#start.go-sc #sc{animation:mPop .4s cubic-bezier(.18,.9,.32,1.15)}
+#env{--w:min(78vw,300px);width:100%;margin:auto;display:flex;flex-direction:column;align-items:center;padding:16px 16px 24px;text-align:center;color:#fff}
+#env .ev-top{height:150px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:20px;transition:opacity .35s}
+#env .ev-top .bis{font-family:"Amiri",serif;font-size:22px;color:#f1dfa6;direction:rtl;line-height:1.4}
+#env .ev-top h2{font:700 clamp(24px,7vw,30px) var(--disp);margin:4px 0 2px;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.55)}
+#env .ev-top p{margin:0;font-size:13.5px;color:#f3ead6;min-height:1.3em}
+#env.open .ev-top{opacity:0;pointer-events:none}
+#envBtn{position:relative;display:block;width:var(--w);height:calc(var(--w)*.68);padding:0;border:0;background:none;perspective:900px;cursor:pointer;animation:envWob 3.2s ease-in-out infinite;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+#envBtn:hover,#envBtn:active{animation-play-state:paused}   /* berhenti bergoyang saat disentuh/diarahkan agar mudah diketuk */
+#env.open #envBtn{animation:none;cursor:default}
+@keyframes envWob{0%,100%{transform:rotate(-2.2deg) translateY(0)}50%{transform:rotate(2.2deg) translateY(-7px)}}
+#envBtn .e-back{position:absolute;inset:0;background:#f4b9c8;border:4px solid #3b2c48;border-radius:12px;box-sizing:border-box}
+#envBtn .e-letter{position:absolute;left:7%;right:7%;top:9%;height:90%;background:#fffaf0;border:4px solid #3b2c48;border-radius:8px;box-sizing:border-box;z-index:2;transition:transform .75s cubic-bezier(.3,1.25,.5,1) .5s;display:block;text-align:center}
+#envBtn .e-letter:before{content:'';position:absolute;inset:5px;border:1.5px solid rgba(201,162,75,.8);border-radius:4px;pointer-events:none}
+#env.open .e-letter{transform:translateY(-66%) rotate(-1.2deg)}
+.lt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 0;color:#3b2c48}
+.lt small{font:600 8.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#a07d2a}
+.lt b{font:700 clamp(19px,5.6vw,23px) var(--disp);line-height:1.15;margin-top:2px}
+.lt i{font:500 11px var(--ui);font-style:normal;color:#5b4a68}
+.lt em{font:italic 500 10.5px var(--ui);color:#85735a;margin-top:4px}
+#envBtn .e-front{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+#envBtn .e-flap{position:absolute;left:0;top:0;width:100%;height:59%;z-index:4;transform-origin:50% 0;pointer-events:none;overflow:visible;backface-visibility:visible}
+#env.open .e-flap{animation:envFlap .6s ease-in forwards}
+@keyframes envFlap{0%{transform:rotateX(0);z-index:4}49%{z-index:4}50%{z-index:1}100%{transform:rotateX(180deg);z-index:1}}
+#envBtn .e-seal{position:absolute;left:50%;top:49%;width:15%;aspect-ratio:1;border-radius:50%;background:#d9544a;border:3.5px solid #3b2c48;color:#fff;font-size:calc(var(--w)*.075);display:flex;align-items:center;justify-content:center;z-index:5;transform:translate(-50%,-50%);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);animation:sealBeat 1.6s ease-in-out infinite}
+@keyframes sealBeat{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.12)}}
+#env.open .e-seal{animation:sealOut .35s ease-in forwards}
+@keyframes sealOut{to{transform:translate(-50%,-50%) scale(0);opacity:0}}
+#env .ev-hint{margin-top:22px;font:600 13px var(--ui);color:#f1dfa6;display:flex;align-items:center;gap:8px;transition:opacity .3s;min-height:20px}
+#env .ev-hint .tap{width:10px;height:10px;border-radius:50%;background:#f1dfa6;animation:evTap 1.3s ease-out infinite}
+@keyframes evTap{0%{box-shadow:0 0 0 0 rgba(241,223,166,.7)}100%{box-shadow:0 0 0 14px rgba(241,223,166,0)}}
+#env.open .ev-hint{opacity:0;height:0;margin:0;min-height:0;overflow:hidden}
+#env .ev-act{width:min(88vw,330px);margin-top:10px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .5s ease .95s,transform .5s ease .95s;visibility:hidden}
+#env.open .ev-act{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+#env .ev-soft{border:2px solid rgba(241,223,166,.85);background:rgba(255,250,240,.12);color:#fff7e0;border-radius:999px;font:700 15px var(--ui);padding:12px 24px;width:100%}
+#env .ev-soft:active{transform:translateY(2px)}
+.ev-heart{position:fixed;z-index:70;pointer-events:none;font-size:18px;color:#f6a3b7;text-shadow:0 2px 0 #3b2c48;animation:evBurst 1.2s ease-out forwards}
+@keyframes evBurst{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.1) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){#envBtn,#envBtn .e-seal,#env .ev-hint .tap{animation:none!important}}
+@media (max-height:620px){#env .ev-top{height:100px;padding-bottom:10px}#env .ev-hint{margin-top:14px}}
 #newBtn{display:none;margin:12px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
 #sc .tiny{font-size:11px;color:#85735a;margin-top:12px;line-height:1.5}
 #sc .tiny label{display:inline-flex;align-items:center;gap:6px;margin:0 6px}
@@ -298,7 +341,25 @@ textarea.fld{min-height:90px;resize:vertical}
 <div id="fade"><div class="ld" id="ldTxt">Memuat…</div></div>
 
 <!-- layar awal -->
-<div id="start"><div id="sc">
+<div id="start"><div id="env">
+  <div class="ev-top">
+    <div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+    <h2>Ada surat untukmu!</h2>
+    <p id="evTo"></p>
+  </div>
+  <button type="button" id="envBtn" aria-label="Buka surat undangan">
+    <span class="e-back"></span>
+    <span class="e-letter"><span class="lt"><small>Undangan Walimatul 'Urs</small><b id="evNames"></b><i id="evDate"></i><em>Dengan penuh cinta, kami mengundangmu</em></span></span>
+    <svg class="e-front" viewBox="0 0 300 204" preserveAspectRatio="none" aria-hidden="true"><g stroke="#3b2c48" stroke-width="4" stroke-linejoin="round"><polygon points="2,2 150,112 2,202" fill="#f9cdd8"/><polygon points="298,2 150,112 298,202" fill="#f9cdd8"/><polygon points="2,202 150,96 298,202" fill="#fbdde5"/></g></svg>
+    <svg class="e-flap" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><polygon points="2,2 298,2 150,116" fill="#f08aa6" stroke="#3b2c48" stroke-width="4" stroke-linejoin="round"/><path d="M26 14 150 92 274 14" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/></svg>
+    <span class="e-seal" aria-hidden="true">&#10084;</span>
+  </button>
+  <div class="ev-hint" id="evHint"><span class="tap"></span>Ketuk amplop untuk membuka</div>
+  <div class="ev-act" id="evAct">
+    <button type="button" class="go" id="envWorld">Jelajahi Dunia</button>
+    <button type="button" class="ev-soft" id="envLetter">Langsung Buka Surat</button>
+  </div>
+</div><div id="sc">
   <div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
   <div class="lbl">Undangan Walimatul 'Urs</div>
   <h1 id="stNames"></h1>
@@ -308,7 +369,7 @@ textarea.fld{min-height:90px;resize:vertical}
   <div id="avs"></div>
   <button class="go" id="goBtn">Masuk ke Dunia Undangan</button>
   <button id="newBtn">Mulai dari awal</button>
-  <button id="detailBtn">Lihat detail acara saja (tanpa bermain)</button>
+  <button id="backEnv">&larr; Kembali ke surat</button>
   <div class="tiny">Perjalanan singkat sekitar 5 menit menuju acara. Bicaralah dengan para warga, bukalah gerbang, dan temukan kejutannya.<br>
     <label><input type="checkbox" id="lowQ"> Mode ringan (hemat baterai)</label>
   </div>
