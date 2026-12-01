@@ -55,7 +55,7 @@ Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan
 
 | Aksi | Keyboard | HP |
 |---|---|---|
-| Jalan / lari | WASD atau panah / Shift | joystick (setengah layar kiri) |
+| Jalan / lari | WASD atau panah / Shift | joystick melayang: sentuh di mana saja pada separuh kiri layar (atau lingkaran di pojok kiri bawah), geser makin jauh = makin cepat |
 | Kamera | seret mouse, Q / R, roda mouse zoom | geser layar kanan |
 | Lompat | Spasi | tombol Lompat |
 | Bicara / aksi | E atau Enter | tombol Aksi |

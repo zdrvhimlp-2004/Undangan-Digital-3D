@@ -54,19 +54,34 @@ body.playing #tr{display:flex}
 .key{display:inline-block;background:#fff;color:#234;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700}
 #toast{position:fixed;left:50%;top:24%;transform:translate(-50%,-10px);opacity:0;transition:opacity .3s,transform .3s;z-index:7;text-align:center;font-size:15px;padding:8px 18px;max-width:86vw;white-space:normal}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#joyBase,#joyKnob{position:fixed;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%);z-index:3}
-#joyBase{width:116px;height:116px;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.42)}
-#joyKnob{width:50px;height:50px;background:rgba(255,255,255,.6);box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.btn{position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(36,26,46,.5);color:#fff;font-weight:700;display:none;align-items:center;justify-content:center;flex-direction:column;touch-action:none;z-index:4;padding:0;line-height:1}
+/* joystick melayang: muncul di titik sentuh (separuh kiri layar). #joyHint = penanda tetap di pojok kiri bawah. */
+#joyBase,#joyKnob,#joyHint{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;display:none;z-index:3;will-change:transform}
+#joyBase,#joyHint{width:124px;height:124px;margin:-62px 0 0 -62px;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.12),rgba(36,26,46,.38));border:1.5px solid rgba(232,205,130,.6);box-shadow:inset 0 0 0 8px rgba(255,255,255,.05),0 6px 20px rgba(0,0,0,.3);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#joyKnob{width:54px;height:54px;margin:-27px 0 0 -27px;background:radial-gradient(circle at 38% 28%,#fff6d8,var(--gold2) 52%,var(--gold));border:1.5px solid rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 -4px 8px rgba(120,86,20,.28)}
+#joyHint{left:max(26px,var(--sal));top:auto;bottom:max(30px,var(--sab));margin:0;opacity:.7;transition:opacity .2s}
+#joyHint:after{content:'';position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:radial-gradient(circle at 38% 28%,rgba(255,246,216,.9),rgba(232,205,130,.75));box-shadow:0 3px 9px rgba(0,0,0,.3)}
+body.playing:not(.uihide):not(.cine):not(.talking) #joyHint{display:block}
+body.joyOn #joyHint{opacity:0}
+.btn{position:fixed;border-radius:50%;border:1.5px solid rgba(232,205,130,.85);background:radial-gradient(circle at 50% 24%,rgba(255,255,255,.22),rgba(36,26,46,.66) 70%);color:#fbf1d4;font-weight:600;display:none;align-items:center;justify-content:center;flex-direction:column;gap:3px;touch-action:none;z-index:4;padding:0;line-height:1;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.4),inset 0 -8px 14px rgba(0,0,0,.22);transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
+.btn:before{content:'';position:absolute;inset:-7px;border-radius:50%}
+.btn:after{content:'';position:absolute;inset:5px;border-radius:50%;border:1px solid rgba(232,205,130,.3);pointer-events:none}
 body.playing .btn.show{display:flex}
-.btn small{font-size:10px;font-weight:600;opacity:.9;margin-top:2px}
-.btn svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.btn.down{transform:scale(.92);background:rgba(255,255,255,.35)}
-#btnAct{width:76px;height:76px;right:max(14px,var(--sar));bottom:max(18px,var(--sab));background:rgba(201,162,75,.88);color:#3a2a00;border-color:#fff;box-shadow:0 0 22px rgba(232,205,130,.8);font-size:15px}
-#btnJump{width:56px;height:56px;right:calc(max(14px,var(--sar)) + 90px);bottom:max(16px,var(--sab))}
-body.uihide :is(#tl,#tc,#mini,#btnJump,#joyBase,#joyKnob,#tr .ib:not(#bUI)){display:none!important}
+.btn small{font-size:9.5px;font-weight:600;letter-spacing:1px;text-transform:uppercase;opacity:.92}
+.btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.btn.down{transform:scale(.92);background:radial-gradient(circle at 50% 24%,rgba(232,205,130,.55),rgba(70,52,40,.78) 72%);box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -4px 8px rgba(0,0,0,.2)}
+#btnAct{width:78px;height:78px;right:max(16px,var(--sar));bottom:max(22px,var(--sab));background:radial-gradient(circle at 36% 24%,#fff0bd,#e8cd82 38%,#c9a24b 74%,#a67f2c);color:#3b2a06;border-color:rgba(255,255,255,.92);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 0 4px rgba(232,205,130,.22),inset 0 2px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(120,84,14,.35)}
+#btnAct svg{width:28px;height:28px;filter:drop-shadow(0 1px 0 rgba(255,255,255,.45))}
+#btnAct:after{border-color:rgba(90,62,8,.28)}
+#btnAct.down{background:radial-gradient(circle at 36% 24%,#f6e2a0,#d9b85f 40%,#b78f36 76%,#94702a);box-shadow:0 3px 10px rgba(0,0,0,.4),0 0 0 4px rgba(232,205,130,.3),inset 0 2px 0 rgba(255,255,255,.4),inset 0 -4px 8px rgba(120,84,14,.35)}
+#btnAct.ready{animation:actPulse 1.7s ease-out infinite}
+@keyframes actPulse{0%{box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 0 4px rgba(232,205,130,.5),inset 0 2px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(120,84,14,.35)}100%{box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 0 20px rgba(232,205,130,0),inset 0 2px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(120,84,14,.35)}}
+@media (prefers-reduced-motion:reduce){#btnAct.ready{animation:none}}
+#btnJump{width:62px;height:62px;right:calc(max(16px,var(--sar)) + 94px);bottom:calc(max(22px,var(--sab)) + 24px)}
+#btnJump small{letter-spacing:.5px}
+#tl,#tc{pointer-events:none}
+body.uihide :is(#tl,#tc,#mini,#btnJump,#joyBase,#joyKnob,#joyHint,#tr .ib:not(#bUI)){display:none!important}
 body.uihide #btnAct{opacity:.9}
-@media (pointer:fine){#btnJump,#btnAct{display:none!important}}
+@media (pointer:fine){#btnJump,#btnAct,#joyHint{display:none!important}}
 #cdown .short{display:none}
 @media (max-width:620px){
   .ib{width:34px;height:34px;border-radius:11px}#tr{gap:5px}
@@ -216,7 +231,7 @@ textarea.fld{min-height:90px;resize:vertical}
 <div id="prompt" class="pill"><span class="key">E</span><span id="ptxt"></span></div>
 <div id="toast" class="pill"></div>
 <div id="hintKeys" class="pill">WASD / panah: jalan · Shift: lari · Spasi: lompat · E: bicara / aksi · seret mouse: putar kamera · Q R: putar</div>
-<div id="joyBase"></div><div id="joyKnob"></div>
+<div id="joyHint"></div><div id="joyBase"></div><div id="joyKnob"></div>
 <button class="btn show" id="btnAct" aria-label="Aksi"><span data-ico="hand"></span><small>Aksi</small></button>
 <button class="btn show" id="btnJump" aria-label="Lompat"><span data-ico="jump"></span><small>Lompat</small></button>
 
