@@ -595,8 +595,8 @@ W.scenes.hall={
     S.mc=W.addNPC(S,{id:37,name:'Pak Anton',role:'Pembawa Acara',look:'anton',x:-6.4,z:-3.6,fx:0.7,fz:0.7,still:true,pitch:420,talk:n=>W.story.talk.mc(n)});
     S.foto=W.addNPC(S,{id:38,name:'Mas Rama',role:'Fotografer',look:'foto',x:5.6,z:-1.6,fx:-0.5,fz:-0.8,still:true,pitch:500,talk:n=>W.story.talk.foto(n)});
     S.g1=W.addNPC(S,{id:39,name:'Pak Dodi',role:'Tamu',look:'tamu1',x:-9.6,z:1.5,fx:0.3,fz:-0.9,still:true,wave:false,pitch:440,talk:n=>W.story.talk.hallGuest(n,0)});
-    S.g2=W.addNPC(S,{id:40,name:'Bu Wati',role:'Tamu',look:'tamu2',x:9.6,z:4.9,fx:-0.2,fz:0.9,still:true,pitch:600,talk:n=>W.story.talk.hallGuest(n,1)});
-    S.g3=W.addNPC(S,{id:41,name:'Bu Lia',role:'Tamu',look:'tamu3',x:-8.3,z:6.9,fx:0.5,fz:-0.5,still:true,pitch:610,talk:n=>W.story.talk.hallGuest(n,2)});
+    S.g2=W.addNPC(S,{id:40,name:'Bu Wati',role:'Tamu',look:'tamu2',x:9.6,z:4.1,fx:-0.2,fz:0.9,still:true,pitch:600,talk:n=>W.story.talk.hallGuest(n,1)});
+    S.g3=W.addNPC(S,{id:41,name:'Bu Lia',role:'Tamu',look:'tamu3',x:-5.8,z:7.0,fx:0.8,fz:-0.3,still:true,pitch:610,talk:n=>W.story.talk.hallGuest(n,2)});
     /* kupu-kupu & burung tidak ada di dalam tenda; hanya kelopak dan cahaya */
     S.exits.push({x:0,z:17.2,r:2.6,show:false,go:()=>W.story.exit('hallBack')});
     S.mini={x0:-15,x1:15,z0:-14,z1:18,bg:'#e9dfc8',shapes:[{t:'r',x:0,z:-9.6,w:16,h:7.6,col:'#fbf6ec'},{t:'r',x:0,z:3,w:3.6,h:24,col:'#b04a58'},{t:'c',x:-9.6,z:-1,r:1.5,col:'#f1d6a0'},{t:'c',x:9.6,z:-1,r:1.5,col:'#f1d6a0'},{t:'c',x:-9.6,z:6.5,r:1.5,col:'#f1d6a0'},{t:'c',x:9.6,z:6.5,r:1.5,col:'#f1d6a0'}]};

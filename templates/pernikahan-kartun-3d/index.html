@@ -102,10 +102,9 @@ body.uihide #hintKeys{display:none!important}
 /* ---------- sinematik & dialog ---------- */
 #cine{position:fixed;inset:0;z-index:30;pointer-events:none;display:none;font-family:var(--ui)}
 body.cine #cine,body.talking #cine{display:block}
-#cine .bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s}
+#cine .bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s cubic-bezier(.22,.8,.3,1)}
 #cine .bar.t{top:0}#cine .bar.b{bottom:0}
-body.cine #cine .bar{height:9vh}
-body.talking:not(.cine) #cine .bar{height:4.5vh}
+body.cine #cine .bar,body.talking #cine .bar{height:11vh}
 #cineSkip{position:absolute;top:calc(max(12px,var(--sat)) + 4px);right:max(14px,var(--sar));pointer-events:auto;border:1px solid rgba(232,205,130,.5);background:rgba(36,26,46,.7);color:#f6ebd0;font:600 13px var(--ui);padding:7px 14px;border-radius:999px;display:none}
 body.talking #cineSkip,body.cine #cineSkip{display:block}
 #cineBox{position:absolute;left:50%;bottom:max(16px,var(--sab));transform:translateX(-50%);width:min(640px,calc(100vw - 24px));pointer-events:auto;background:var(--glass);border:1px solid rgba(232,205,130,.45);border-radius:18px;padding:14px 18px 10px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}

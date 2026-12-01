@@ -254,7 +254,7 @@ W.audioOn=()=>({nature:natureOn,sfx:sfxOn});
 const pos=new THREE.Vector3(0,0,0),vel=new THREE.Vector3();
 W.pos=pos;W.vel=vel;W.t=0;
 const st={vy:0,grounded:true,coyote:0,jumpBuf:0,jumping:false,faceX:0,faceZ:-1,viewK:0,walkT:0,idleT:0,lastStep:-1,wave:0,sq:{y:1,v:0},hold:false};
-const cam={yaw:0,yawT:0,pitch:0.55,pitchT:0.55,dist:13,distT:13,tx:0,ty:0,tz:0,baseFov:50,fov:50};
+const cam={yaw:0,yawT:0,pitch:0.55,pitchT:0.55,dist:13,distT:13,tx:0,ty:0,tz:0,baseFov:50,fov:50,focus:0};
 W.cam=cam;W.st=st;
 W.S=null;W.busy=true;W.started=false;W.fps=false;W.fpsPitch=0;W.cine=null;
 const SPEED_WALK=5.6,SPEED_RUN=9,GRAV=30,JUMPV=12.5,PR=0.4;
@@ -379,12 +379,12 @@ function updDialog(dt){
 }
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
-  if(W.scripting)return;W.scripting=true;
+  if(W.scripting)return;W.scripting=true;W.talkNpc=npc||null;
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;}
   document.body.classList.add('talking');
   try{await fn();}catch(e){if(e!==ABORT)console.error(e);}
   finally{
-    abortDialog();W.scripting=false;if(npc)npc.talking=false;
+    abortDialog();W.scripting=false;W.talkNpc=null;if(npc)npc.talking=false;
     document.body.classList.remove('talking');
     if(W.onScriptEnd)W.onScriptEnd();
   }
@@ -939,15 +939,18 @@ function update(dt){
     camera.position.set(cx0+Math.sin(cam.yaw)*R,groundAt(cx0,cz0)+(S.def.menuHeight||11),cz0+Math.cos(cam.yaw)*R);camera.lookAt(cx0,groundAt(cx0,cz0)+4,cz0);
   }else{
     cam.yaw+=(cam.yawT-cam.yaw)*damp(10,dt);cam.pitch+=(cam.pitchT-cam.pitch)*damp(5,dt);cam.dist+=(cam.distT-cam.dist)*damp(5,dt);
-    cam.tx+=(pos.x-cam.tx)*damp(9,dt);cam.tz+=(pos.z-cam.tz)*damp(9,dt);cam.ty+=(pos.y-cam.ty)*damp(5,dt);
-    const cosP=Math.cos(cam.pitch);
-    let cx=cam.tx+Math.sin(cam.yaw)*cosP*cam.dist,cz=cam.tz+Math.cos(cam.yaw)*cosP*cam.dist,cy=cam.ty+1.3+Math.sin(cam.pitch)*cam.dist;
+    /* fokus dialog: kamera merapat, lebih rendah, dan membidik titik tengah antara pemain dan lawan bicara */
+    const tn=W.talkNpc&&!W.fps?W.talkNpc:null;cam.focus+=((tn?1:0)-cam.focus)*damp(2.6,dt);const fk=cam.focus;
+    const gx=tn?pos.x+(tn.x-pos.x)*0.5*fk:pos.x,gz=tn?pos.z+(tn.z-pos.z)*0.5*fk:pos.z;
+    cam.tx+=(gx-cam.tx)*damp(9,dt);cam.tz+=(gz-cam.tz)*damp(9,dt);cam.ty+=(pos.y-cam.ty)*damp(5,dt);
+    const pEff=cam.pitch*(1-0.32*fk),dEff=cam.dist*(1-0.34*fk),cosP=Math.cos(pEff);
+    let cx=cam.tx+Math.sin(cam.yaw)*cosP*dEff,cz=cam.tz+Math.cos(cam.yaw)*cosP*dEff,cy=cam.ty+1.3+Math.sin(pEff)*dEff;
     const cc=S.camClamp;if(cc){cx=clamp(cx,cc.x0,cc.x1);cz=clamp(cz,cc.z0,cc.z1);cy=Math.min(cy,cc.ymax);}
     cy=Math.max(cy,groundAt(cx,cz)+1.2);
     camera.position.set(cx,cy,cz);camera.lookAt(cam.tx,cam.ty+1.0,cam.tz);
     if(W.fps){const ey=pos.y+1.6+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);camera.position.set(pos.x,ey,pos.z);camera.lookAt(pos.x-Math.sin(cam.yaw)*cp,ey+Math.sin(W.fpsPitch),pos.z-Math.cos(cam.yaw)*cp);}
   }
-  const fovGoal=(cam.baseFov||50)+(sp>7.5?4:0)+(W.fps?12:0);cam.fov+=(fovGoal-cam.fov)*damp(4,dt);
+  const fovGoal=(cam.baseFov||50)+(sp>7.5?4:0)+(W.fps?12:0)-6*cam.focus;cam.fov+=(fovGoal-cam.fov)*damp(4,dt);
   if(Math.abs(camera.fov-cam.fov)>0.02){camera.fov=cam.fov;camera.updateProjectionMatrix();}
   applyEnv(dt);
 }
