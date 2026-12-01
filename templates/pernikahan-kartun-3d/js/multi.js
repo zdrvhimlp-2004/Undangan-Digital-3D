@@ -346,7 +346,7 @@
       const air = r.y - gy > 0.35;
       if (r.wave > 0) { r.wave -= dt; row = 5; col = Math.floor(W.t * 3) % 2; flip = false; }
       else if (air) col = r.y > r.py ? 6 : 7;
-      else if (r.mv) { r.wt += dt * (2.2 + 1.3 * 0.9 * 3); col = 2 + (Math.floor(r.wt) % 4); }
+      else if (r.mv) { r.wt += dt * (2.2 + 1.3 * 0.9 * 3); col = 2 + (Math.floor(r.wt) % 4); const si = Math.floor(r.wt) % 4; if (si !== r.ls && (si === 0 || si === 2)) W.stepAt(r.x, r.z); r.ls = si; }
       else col = Math.floor(W.t / 0.55 + (r.wt | 0)) % 2;
       r.py = r.y;
       W.setFrame(r.bb.tex, r.sheet, col, row);

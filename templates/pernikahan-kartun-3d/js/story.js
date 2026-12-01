@@ -322,12 +322,15 @@ story.openCard=function(fromFinale){
     +(CFG.mapsUrl?'<a class="act pri" target="_blank" rel="noopener" href="'+esc(CFG.mapsUrl)+'">Buka Peta Lokasi</a>':'')
     +'<button class="act gold" id="cRsvp">Konfirmasi Kehadiran</button>'
     +'<button class="act soft" id="cIcs">Simpan ke Kalender</button>'
-    +'<button class="act soft" id="cShare">Bagikan Undangan</button>'
+    +'<button class="act soft" id="cWa">Bagikan lewat WhatsApp</button>'
+    +'<button class="act soft" id="cShare">Salin / Bagikan Tautan</button>'
     +'<button class="act soft" id="cClose">'+(fromFinale?'Lanjut menjelajah pelaminan':'Tutup')+'</button>'
     +'<p style="text-align:center;font-size:11.5px;color:#85735a;margin-top:10px">Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir dan memberikan doa restu.<br>Jazakumullahu khairan.</p>';
   $('cardX').onclick=$('cClose').onclick=()=>W.closeModals();
   $('cRsvp').onclick=()=>W.openModal('mRsvp');
   $('cIcs').onclick=()=>{const ev=W.EV.main;downloadText('walimah-'+ev.tanggal+'.ics',icsFor(ev),'text/calendar');W.toast('File kalender diunduh',2);};
+  $('cWa').onclick=()=>{const txt="Assalamu'alaikum. Kamu diundang ke walimatul 'urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan+' ('+W.EV.fmtTgl(W.EV.main)+'). Jelajahi dunia undangannya: '+location.href.split('?')[0];
+    window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');};
   $('cShare').onclick=async()=>{const url=location.href.split('?')[0],txt="Undangan walimatul 'urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan+' — '+W.EV.fmtTgl(W.EV.main)+'. Jelajahi dunia undangannya:';
     try{if(navigator.share){await navigator.share({title:'Undangan Walimah',text:txt,url});return;}}catch(e){}
     try{await navigator.clipboard.writeText(txt+' '+url);W.toast('Tautan undangan disalin',2);}catch(e){W.toast(url,4);}};
@@ -396,11 +399,18 @@ W.openMenu=function(){
   });
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
   const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>story.reset());list.appendChild(r);
+  {const v=W.volumes();$('volVoice').value=Math.round(v.voice*100);$('volSfx').value=Math.round(v.sfx*100);$('volNat').value=Math.round(v.nat*100);}
   $('optNature').value=W.audioOn().nature?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
   W.openModal('mMenu');
 };
 $('optNature').addEventListener('change',e=>{W.initAudio();W.setNature(e.target.value==='1');});
 $('optSfx').addEventListener('change',e=>W.setSfx(e.target.value==='1'));
+/* slider volume: geser = langsung terdengar; lepas = contoh suaranya */
+[['volVoice','voice',()=>W.sfx.type(520)],['volSfx','sfx',()=>W.sfx.pop()],['volNat','nat',()=>W.sfx.bird()]].forEach(([id,k,demo])=>{
+  const el=$(id);
+  el.addEventListener('input',e=>{W.initAudio();W.setVolume(k,e.target.value/100);});
+  el.addEventListener('change',()=>{W.initAudio();demo();});
+});
 $('optQ').addEventListener('change',e=>{W.applyQuality(e.target.value);W.toast('Kualitas diterapkan. Efek penuh pada scene berikutnya.',2.2);});
 
 /* ------------------------------------------------------- scene siap & intro */
@@ -438,6 +448,8 @@ async function boot(){
   $('guestName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('goBtn').click();});
   $('guestName').addEventListener('keyup',e=>e.stopPropagation());
   $('goBtn').addEventListener('click',begin);
+  /* tamu yang hanya ingin tanggal, lokasi, dan RSVP: buka kartu langsung dari layar awal */
+  $('detailBtn').addEventListener('click',()=>{W.initAudio();{const nm=$('guestName').value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,24);if(nm)W.guest=nm;}story.openCard(false);});
   /* ada checkpoint tersimpan -> tawarkan lanjut */
   {const sv=readSave();
     if(sv&&(sv.scene!=='gate'||sv.state.metSalim)){
