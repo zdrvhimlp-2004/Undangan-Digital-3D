@@ -76,12 +76,14 @@ body.playing .btn.show{display:flex}
 #btnAct.ready{animation:actPulse 1.7s ease-out infinite}
 @keyframes actPulse{0%{box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 0 4px rgba(232,205,130,.5),inset 0 2px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(120,84,14,.35)}100%{box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 0 20px rgba(232,205,130,0),inset 0 2px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(120,84,14,.35)}}
 @media (prefers-reduced-motion:reduce){#btnAct.ready{animation:none}}
-#btnJump{width:62px;height:62px;right:calc(max(16px,var(--sar)) + 94px);bottom:calc(max(22px,var(--sab)) + 24px)}
-#btnJump small{letter-spacing:.5px}
+#btnJump{width:58px;height:58px;right:calc(max(16px,var(--sar)) + 94px);bottom:calc(max(22px,var(--sab)) + 24px)}
+#btnJump svg{width:28px;height:28px}
 #tl,#tc{pointer-events:none}
 body.uihide :is(#tl,#tc,#mini,#btnJump,#joyBase,#joyKnob,#joyHint,#tr .ib:not(#bUI)){display:none!important}
 body.uihide #btnAct{opacity:.9}
 @media (pointer:fine){#btnJump,#btnAct,#joyHint{display:none!important}}
+/* mode skenario (sinematik / dialog): hanya Lewati dan kotak dialog yang tampil */
+body:is(.cine,.talking) :is(#tl,#tc,#tr,#mini,#btnAct,#btnJump,#joyBase,#joyKnob,#joyHint,#prompt){display:none!important}
 #cdown .short{display:none}
 @media (max-width:620px){
   .ib{width:34px;height:34px;border-radius:11px}#tr{gap:5px}
@@ -105,7 +107,7 @@ body.cine #cine,body.talking #cine{display:block}
 body.cine #cine .bar{height:9vh}
 body.talking:not(.cine) #cine .bar{height:4.5vh}
 #cineSkip{position:absolute;top:calc(max(12px,var(--sat)) + 4px);right:max(14px,var(--sar));pointer-events:auto;border:1px solid rgba(232,205,130,.5);background:rgba(36,26,46,.7);color:#f6ebd0;font:600 13px var(--ui);padding:7px 14px;border-radius:999px;display:none}
-body.talking #cineSkip{display:block}
+body.talking #cineSkip,body.cine #cineSkip{display:block}
 #cineBox{position:absolute;left:50%;bottom:max(16px,var(--sab));transform:translateX(-50%);width:min(640px,calc(100vw - 24px));pointer-events:auto;background:var(--glass);border:1px solid rgba(232,205,130,.45);border-radius:18px;padding:14px 18px 10px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 body.talking #cineBox{display:block}
 #cineName{display:flex;align-items:baseline;gap:8px;color:var(--gold2);font-family:var(--disp);font-weight:700;font-size:16px;margin-bottom:4px}
@@ -233,7 +235,7 @@ textarea.fld{min-height:90px;resize:vertical}
 <div id="hintKeys" class="pill">WASD / panah: jalan · Shift: lari · Spasi: lompat · E: bicara / aksi · seret mouse: putar kamera · Q R: putar</div>
 <div id="joyHint"></div><div id="joyBase"></div><div id="joyKnob"></div>
 <button class="btn show" id="btnAct" aria-label="Aksi"><span data-ico="hand"></span><small>Aksi</small></button>
-<button class="btn show" id="btnJump" aria-label="Lompat"><span data-ico="jump"></span><small>Lompat</small></button>
+<button class="btn show" id="btnJump" aria-label="Lompat"><span data-ico="jump"></span></button>
 
 <!-- sinematik / dialog -->
 <div id="cine">

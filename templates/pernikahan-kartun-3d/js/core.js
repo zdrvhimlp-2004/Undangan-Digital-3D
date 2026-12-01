@@ -391,7 +391,7 @@ W.script=async function(fn,npc){
 };
 $('cineBox').addEventListener('pointerdown',e=>{e.stopPropagation();});
 $('cineBox').addEventListener('click',e=>{e.stopPropagation();advance();});
-$('cineSkip').addEventListener('click',e=>{e.stopPropagation();abortDialog();});
+$('cineSkip').addEventListener('click',e=>{e.stopPropagation();if(W.cine&&W.cine.skip)W.cine.skip();else abortDialog();});
 $('cineSkip').addEventListener('pointerdown',e=>e.stopPropagation());
 W.advance=advance;W.abortDialog=abortDialog;
 
