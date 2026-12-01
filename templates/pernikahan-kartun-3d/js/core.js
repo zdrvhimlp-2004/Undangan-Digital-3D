@@ -484,8 +484,9 @@ function sbarShow(el,keep){
   clearTimeout(sbarT);sbarT=setTimeout(()=>{sbar.style.opacity='0';},keep||900);
 }
 document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.matches&&el.matches(SB_SEL))sbarShow(el);},true);
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('modal')&&t.classList.contains('show'))closeModals();});   /* ketuk area gelap di luar kartu = tutup */
 W.openModal=function(id){closeModals(true);sfx[id==='mCard'?'paper':'uiOpen']();$(id).classList.add('show');W.modalOpen=id;keys.clear();
-  const card=$(id).querySelector('.mcard');if(card)setTimeout(()=>{if(W.modalOpen===id)sbarShow(card,1400);},120);};   /* kilas sekali: tanda bahwa isi bisa digulir */
+  const card=$(id).querySelector('.mcard');if(card)setTimeout(()=>{if(W.modalOpen===id)sbarShow(card,1400);},420);};   /* kilas sekali: tanda bahwa isi bisa digulir */
 function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show'));const was=W.modalOpen;W.modalOpen=null;if(!silent&&was&&W.onModalClose)W.onModalClose(was);}
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
@@ -612,7 +613,7 @@ function exitArrows(S){
   const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
   const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
   const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
-  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.5},items=[];   /* biru transparan: terlihat tapi tidak mengganggu */
+  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.5,lock:0xf08a78,lockOut:0xffe2dc},items=[];   /* biru transparan = bisa dipakai; salmon + gembok = masih terkunci */
   S.exits.forEach(e=>{
     if(e.arrow===false)return;
     const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=AS.col;
@@ -622,14 +623,23 @@ function exitArrows(S){
     const chev=[0,1,2].map(i=>{const m=new THREE.Mesh(chevG,tm());m.rotation.y=dir>0?Math.PI:0;m.scale.set(sc,1,sc);m.position.set(0,0.14,-dir*(r*0.55+i*1.5*sc));g.add(m);return m;});
     const am=new THREE.MeshBasicMaterial({color:col,fog:false,transparent:true,opacity:AS.alpha,depthWrite:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide,transparent:true,opacity:AS.alpha*0.7,depthWrite:false});
     const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(1.6*sc);g.add(arrow);
-    items.push({e,g,ring,chev,arrow,ph:Math.random()*6});
+    /* ikon gembok: tampil menggantikan panah selama pintu terkunci (e.locked) */
+    const lm=new THREE.MeshBasicMaterial({color:AS.lock,fog:false,transparent:true,opacity:0.85,depthWrite:false}),lockG=new THREE.Group();
+    const lb=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,0.34),lm);lb.position.y=-0.1;lockG.add(lb);
+    const ls=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.09,8,14,Math.PI),lm);ls.position.y=0.3;lockG.add(ls);
+    const lo=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,0.34),new THREE.MeshBasicMaterial({color:AS.lockOut,fog:false,side:THREE.BackSide,transparent:true,opacity:0.6,depthWrite:false}));lo.scale.set(1.2,1.2,1.4);lo.position.y=-0.1;lockG.add(lo);
+    lockG.scale.setScalar(1.7*sc);lockG.visible=false;g.add(lockG);
+    items.push({e,g,ring,chev,arrow,lockG,am,om,state:'',ph:Math.random()*6});
   });
   if(!items.length)return;
   S.ups.push((dt,S0)=>{const t=S0.t;items.forEach(it=>{
-    const on=!it.e.enabled||it.e.enabled();it.g.visible=on;if(!on)return;
+    const on=!it.e.enabled||it.e.enabled(),lk=!on&&!!it.e.locked&&it.e.locked();it.g.visible=on||lk;if(!on&&!lk)return;
+    const stt=lk?'lock':'open';
+    if(it.state!==stt){it.state=stt;const c=lk?AS.lock:AS.col;it.ring.material.color.setHex(c);it.chev.forEach(m=>m.material.color.setHex(c));it.arrow.visible=!lk;it.lockG.visible=lk;}
     it.ring.material.opacity=(0.4+0.3*Math.sin(t*3+it.ph))*0.7;it.ring.scale.setScalar(1+0.04*Math.sin(t*3+it.ph));
-    it.chev.forEach((m,i)=>{m.material.opacity=(0.25+0.75*Math.max(0,Math.sin(t*4.2-i*1.0)))*0.55;});
-    it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;
+    it.chev.forEach((m,i)=>{m.material.opacity=lk?0.22:(0.25+0.75*Math.max(0,Math.sin(t*4.2-i*1.0)))*0.55;});
+    if(lk){it.lockG.position.y=3.1+Math.sin(t*2.2+it.ph)*0.18;it.lockG.rotation.y=Math.sin(t*4.5)*0.22;}
+    else{it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;}
   });});
 }
 W.addCircle=(S,x,z,r)=>{const c={x,z,r};S.circles.push(c);return c;};
@@ -1060,18 +1070,20 @@ function update(dt){
   if(W.fps){const cf={x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)};st.faceX=cf.x;st.faceZ=cf.z;}
   st.viewK=pickView(st.faceX,st.faceZ,rgt,fwd,st.viewK);
   let frame,row=ROWMAP[st.viewK],flip=st.viewK>4;
-  if(st.wave>0){st.wave-=dt;row=5;frame=Math.floor(W.t*3)%2;flip=false;}
+  const sitNow=!!W.seat&&(st.sitK||0)>0.5;   /* duduk di kursi: pakai sprite duduk khusus, bukan sprite berdiri yang dipendekkan */
+  if(st.wave>0&&!sitNow){st.wave-=dt;row=5;frame=Math.floor(W.t*3)%2;flip=false;}
   else if(!st.grounded){frame=st.vy>0?6:7;}
   else if(sp>0.9){
     st.walkT+=dt*(2.2+sp*0.9);const idx=Math.floor(st.walkT)%4;frame=2+idx;
     if(idx!==st.lastStep&&(idx===0||idx===2)){sfx.step(stepKindAt());const sk=stepKindAt();if(sk==='grass'&&sp>7&&Math.random()<0.6)emit(0,pos.x,pos.y+0.1,pos.z,rnd(-.6,.6),rnd(.4,.9),rnd(-.6,.6),0.5,0.4,'#d8e6c0',{a:.5,grow:1});}
     st.lastStep=idx;
   }else{st.idleT+=dt;frame=Math.floor(st.idleT/0.55)%2;st.lastStep=-1;}
+  if(sitNow){frame=2+ROWMAP[st.viewK];row=5;}
   if(playerBB){
     setFrame(playerBB.tex,playerSheet,frame,row);
     st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;st.sitK=(st.sitK||0)+((W.seat?1:0)-(st.sitK||0))*damp(10,dt);const sk=st.sitK;
-    const syy=clamp(st.sq.y,0.6,1.4)*(1-0.27*sk),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
-    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.14*sk;playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
+    const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
+    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.19*sk;   /* pinggul tepat di permukaan dudukan (0,6) */playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
     playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
   }
 

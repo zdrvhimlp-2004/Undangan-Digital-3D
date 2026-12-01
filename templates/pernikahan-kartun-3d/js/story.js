@@ -306,8 +306,12 @@ function downloadText(name,txt,type){const u=URL.createObjectURL(new Blob([txt],
 function shareLink(){return location.href.split('?')[0]+'?to='+encodeURIComponent('');}
 story.openCard=function(fromFinale){
   const box=$('cardBox');
-  const evs=CFG.acara.map(a=>'<div class="ev'+(a.utama?' main':'')+'"><h3>'+esc(a.nama)+'</h3><div>'+esc(W.EV.fmtTgl(a))+'<br>Pukul '+esc(W.EV.fmtJam(a))+'<br><b>'+esc(a.tempat||CFG.acara[0].tempat)+'</b><br>'+esc(a.alamat||'')+'</div></div>').join('');
-  box.innerHTML='<button class="mx" id="cardX" aria-label="Tutup">×</button>'
+  const ic=n=>'<i><svg viewBox="0 0 24 24">'+({cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',pin:'<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',map:'<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/>',check:'<circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.4"/>',wa:'<path d="M4 20l1.3-4.2A8 8 0 1 1 8.3 18.8L4 20z"/><path d="M9 9.2c.2 2.6 2.7 5 5.3 5.4l1.2-1.3-1.9-1-.9.6c-.8-.4-1.6-1.2-2-2l.6-.9-1-1.9L9 9.2z"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'})[n]+'</svg></i>';
+  const evs=CFG.acara.map(a=>'<div class="ev'+(a.utama?' main':'')+'"><h3>'+esc(a.nama)+'</h3>'
+    +'<div class="evr">'+ic('cal')+'<span>'+esc(W.EV.fmtTgl(a))+'</span></div>'
+    +'<div class="evr">'+ic('clock')+'<span>Pukul '+esc(W.EV.fmtJam(a))+'</span></div>'
+    +'<div class="evr">'+ic('pin')+'<span><b>'+esc(a.tempat||CFG.acara[0].tempat)+'</b>'+(a.alamat?'<br>'+esc(a.alamat):'')+'</span></div></div>').join('');
+  box.innerHTML='<div class="chd"><div class="chd-t"><small>Undangan Walimatul \'Urs</small><b>'+esc(CFG.pria.panggilan)+' &amp; '+esc(CFG.wanita.panggilan)+'</b></div><button class="cx" id="cardX" aria-label="Tutup">'+ic('x').replace(/<\/?i>/g,'')+'</button></div><div class="cb">'
     +'<div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>'
     +'<p class="to">Kepada Yth. Bapak/Ibu/Saudara/i<b>'+esc(W.guest)+'</b></p>'
     +'<p style="text-align:center;font-size:12.5px;margin:8px 0 0">Dengan memohon rahmat dan ridha Allah ﷻ, kami mengundang Anda untuk hadir di walimatul \'urs</p>'
@@ -319,13 +323,11 @@ story.openCard=function(fromFinale){
     +'<div class="ar">وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً</div>'
     +'<div class="ayat">"Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri, agar kamu cenderung dan merasa tenteram kepadanya, dan Dia menjadikan di antara kamu rasa kasih dan sayang." (QS. Ar-Rum: 21)</div>'
     +'<div class="sep"></div>'
-    +(CFG.mapsUrl?'<a class="act pri" target="_blank" rel="noopener" href="'+esc(CFG.mapsUrl)+'">Buka Peta Lokasi</a>':'')
-    +'<button class="act gold" id="cRsvp">Konfirmasi Kehadiran</button>'
-    +'<button class="act soft" id="cIcs">Simpan ke Kalender</button>'
-    +'<button class="act soft" id="cWa">Bagikan lewat WhatsApp</button>'
-    +'<button class="act soft" id="cShare">Salin / Bagikan Tautan</button>'
-    +'<button class="act soft" id="cClose">'+(fromFinale?'Lanjut menjelajah pelaminan':'Tutup')+'</button>'
-    +'<p style="text-align:center;font-size:11.5px;color:#85735a;margin-top:10px">Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir dan memberikan doa restu.<br>Jazakumullahu khairan.</p>';
+    +(CFG.mapsUrl?'<a class="act pri big" target="_blank" rel="noopener" href="'+esc(CFG.mapsUrl)+'">'+ic('map')+'Buka Peta Lokasi</a>':'')
+    +'<button class="act gold big" id="cRsvp">'+ic('check')+'Konfirmasi Kehadiran</button>'
+    +'<div class="cgrid"><button id="cIcs">'+ic('cal')+'<span>Kalender</span></button><button id="cWa">'+ic('wa')+'<span>WhatsApp</span></button><button id="cShare">'+ic('link')+'<span>Bagikan</span></button></div>'
+    +(fromFinale?'<button class="act soft" id="cClose">Lanjut menjelajah pelaminan</button>':'<button class="act soft" id="cClose">Tutup</button>')
+    +'<p style="text-align:center;font-size:11.5px;color:#85735a;margin-top:10px">Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir dan memberikan doa restu.<br>Jazakumullahu khairan.</p></div>';
   $('cardX').onclick=$('cClose').onclick=()=>W.closeModals();
   $('cRsvp').onclick=()=>W.openModal('mRsvp');
   $('cIcs').onclick=()=>{const ev=W.EV.main;downloadText('walimah-'+ev.tanggal+'.ics',icsFor(ev),'text/calendar');W.toast('File kalender diunduh',2);};

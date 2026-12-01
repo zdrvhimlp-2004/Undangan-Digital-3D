@@ -105,10 +105,22 @@ function buildHuman(spec){
     }
   }
 
+  /* pose DUDUK: paha mengarah ke depan (tampak pendek), betis menjuntai ke bawah; badan turun 2 piksel */
+  function lowerSit(){
+    if(s.long===0){R(5,21,4,2,s.bottom);R(9,21,4,2,s.bottom);R(5,21,8,1,s.bottomD);R(5,23,4,2,s.boot);R(9,23,4,2,s.boot);}
+    else if(s.long===1){R(5,21,8,3,s.bottom);R(5,21,8,1,s.bottomD);R(5,23,8,1,s.trim||s.bottomD);R(6,23,3,2,s.boot);R(9,23,3,2,s.boot);}
+    else{R(4,21,10,4,s.top);R(4,24,10,1,s.trim||s.topD);R(8,21,1,4,s.fold||s.topD);R(6,24,2,1,s.boot);R(10,24,2,1,s.boot);}
+  }
+  function lowerSitSide(){
+    if(s.long===0){R(7,21,8,2,s.bottom);R(7,21,8,1,s.bottomD);R(12,23,4,2,s.boot);}
+    else if(s.long===1){R(6,21,9,3,s.bottom);R(6,21,9,1,s.bottomD);R(6,23,9,1,s.trim||s.bottomD);R(13,23,3,2,s.boot);}
+    else{R(5,21,10,4,s.top);R(5,24,10,1,s.trim||s.topD);R(14,23,2,2,s.boot);}
+  }
+
   /* ---------- tubuh depan/belakang ---------- */
   function front(p,back,q){
     const by=p.by||0,dx=q?1:0;
-    lower(p,by);
+    if(p.sit)lowerSit();else lower(p,by);
     if(covered){
       R(3+dx,10+by,12-dx,9,s.headC);                         /* khimar menjuntai */
       R(3+dx,18+by,12-dx,1,s.headD);
@@ -138,7 +150,8 @@ function buildHuman(spec){
   }
   function side(p){
     const by=p.by||0;
-    if(s.long===0){
+    if(p.sit)lowerSitSide();
+    else if(s.long===0){
       const leg=(x,off,lift)=>{const top=19+by,bot=24-lift;R(x+off,top,3,bot-top,s.bottom);R(x+off,bot-2,4,2,s.boot);};
       leg(7,p.bdx||0,p.bl||0);leg(7,p.fdx||0,p.fl||0);
     }else if(s.long===1){
@@ -191,6 +204,10 @@ function buildHuman(spec){
     OX=f*CW;OY=CH*4;front(fbPoses[f],true,1);
   }
   OY=CH*5;OX=0;wave(0);OX=CW;wave(1);
+  /* pose duduk di baris yang sama (kolom 2..6 = samping, depan, belakang, depan-serong, belakang-serong) */
+  {const sp={by:2,sit:true};
+   OX=2*CW;side(Object.assign({ad:1},sp));
+   OX=3*CW;front(sp,false,0);OX=4*CW;front(sp,true,0);OX=5*CW;front(sp,false,1);OX=6*CW;front(sp,true,1);}
 
   outline(ctx,cv,CW,CH,s.outline);
   return {cv,cols:NF,rows:NROW,fw:CW,fh:CH,px:PX,kind:'human'};
