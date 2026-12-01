@@ -60,7 +60,7 @@ function applyPixelRatio(){renderer.setPixelRatio(QUAL==='hi'?Math.min(window.de
 applyPixelRatio();
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xcfe9f4,40,150);
-const camera=new THREE.PerspectiveCamera(50,1,0.1,400);
+const camera=new THREE.PerspectiveCamera(50,1,0.35,400);   /* near jauh = presisi depth buffer lebih baik (anti z-fighting, terutama GPU HP 16-bit) */
 const hemi=new THREE.HemisphereLight(0xdff1ff,0x7a9a62,0.7);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d0,0.6);sun.position.set(-40,70,30);scene.add(sun);
 const mat=(color,extra)=>new THREE.MeshPhongMaterial(Object.assign({color,flatShading:true,shininess:0,specular:0x000000},extra||{}));
@@ -254,7 +254,7 @@ W.audioOn=()=>({nature:natureOn,sfx:sfxOn});
 const pos=new THREE.Vector3(0,0,0),vel=new THREE.Vector3();
 W.pos=pos;W.vel=vel;W.t=0;
 const st={vy:0,grounded:true,coyote:0,jumpBuf:0,jumping:false,faceX:0,faceZ:-1,viewK:0,walkT:0,idleT:0,lastStep:-1,wave:0,sq:{y:1,v:0},hold:false};
-const cam={yaw:0,yawT:0,pitch:0.55,pitchT:0.55,dist:13,distT:13,tx:0,ty:0,tz:0,baseFov:50,fov:50};
+const cam={yaw:0,yawT:0,pitch:0.55,pitchT:0.55,dist:13,distT:13,tx:0,ty:0,tz:0,baseFov:50,fov:50,fpK:0};
 W.cam=cam;W.st=st;
 W.S=null;W.busy=true;W.started=false;W.fps=false;W.fpsPitch=0;W.cine=null;
 const SPEED_WALK=5.6,SPEED_RUN=9,GRAV=30,JUMPV=12.5,PR=0.4;
@@ -380,11 +380,15 @@ function updDialog(dt){
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
-  if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;}
+  const prevFps=W.fps,prevYaw=cam.yawT;
+  if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
+    /* kamera orang pertama menatap lawan bicara */
+    const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
+    cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));W.fps=true;}
   document.body.classList.add('talking');
   try{await fn();}catch(e){if(e!==ABORT)console.error(e);}
   finally{
-    abortDialog();W.scripting=false;if(npc)npc.talking=false;
+    abortDialog();W.scripting=false;W.fps=prevFps;if(npc){npc.talking=false;cam.yawT=prevYaw;}
     document.body.classList.remove('talking');
     if(W.onScriptEnd)W.onScriptEnd();
   }
@@ -484,7 +488,7 @@ const glowMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blendi
   vertexShader:'attribute float size;attribute float alpha;attribute vec3 col;varying float vA;varying vec3 vC;uniform float scale;void main(){vA=alpha;vC=col;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=min(size*scale/max(0.1,-mv.z),160.0);gl_Position=projectionMatrix*mv;}',
   fragmentShader:'uniform sampler2D tex;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(tex,gl_PointCoord);gl_FragColor=vec4(vC*t.a*vA,t.a*vA);}'});
 function isDyn(o){for(let p=o;p;p=p.parent){if(p.userData&&p.userData.dyn)return true;}return false;}
-function matKey(m){return [m.type,m.color?m.color.getHex():0,m.emissive?m.emissive.getHex():0,m.side,m.map?m.map.uuid:'',m.fog,m.opacity,m.shininess,m.flatShading].join('|');}
+function matKey(m){return [m.type,m.color?m.color.getHex():0,m.emissive?m.emissive.getHex():0,m.side,m.map?m.map.uuid:'',m.fog,m.opacity,m.shininess,m.flatShading,m.polygonOffset?m.polygonOffsetFactor:0].join('|');}
 W.finishScene=function(S){
   S.g.updateMatrixWorld(true);
   const buckets=new Map(),kill=[];
@@ -894,7 +898,7 @@ function update(dt){
     setFrame(playerBB.tex,playerSheet,frame,row);
     st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(syy,0.6);
     playerBB.mesh.position.copy(pos);playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
-    playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&!W.fps&&!!playerBB.mesh;
+    playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
   }
 
   /* ----- entitas scene ----- */
@@ -905,7 +909,7 @@ function update(dt){
   /* bayangan */
   let sc=0;
   const put=(x,y,z,r)=>{if(sc>=SH_MAX)return;dummy.position.set(x,y+0.07,z);dummy.scale.setScalar(r);dummy.updateMatrix();shadowMesh.setMatrixAt(sc++,dummy.matrix);};
-  if(W.started&&!W.fps)put(pos.x,Math.max(groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-groundAt(pos.x,pos.z))*0.1,0.35,1)*1.1);
+  if(W.started&&cam.fpK<0.5)put(pos.x,Math.max(groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-groundAt(pos.x,pos.z))*0.1,0.35,1)*1.1);
   W.ents.forEach(e=>{if(e.mesh.visible&&!(e.kind==='butterfly')&&!(e.kind==='bird'&&e.fly)){const gy=groundAt(e.x,e.z);put(e.x,e.type==='mob'&&e.water!=null?e.water:gy,e.z,(e.type==='npc'?1.0*e.scale:e.sr*1.4)*(e.type==='mob'?clamp(1-(e.y-gy)*0.5,0.4,1):1));}});
   W.extraEnts.forEach(e=>{if(e.mesh.visible)put(e.x,groundAt(e.x,e.z),e.z,1.0);});
   shadowMesh.count=sc;shadowMesh.instanceMatrix.needsUpdate=true;
@@ -944,8 +948,13 @@ function update(dt){
     let cx=cam.tx+Math.sin(cam.yaw)*cosP*cam.dist,cz=cam.tz+Math.cos(cam.yaw)*cosP*cam.dist,cy=cam.ty+1.3+Math.sin(cam.pitch)*cam.dist;
     const cc=S.camClamp;if(cc){cx=clamp(cx,cc.x0,cc.x1);cz=clamp(cz,cc.z0,cc.z1);cy=Math.min(cy,cc.ymax);}
     cy=Math.max(cy,groundAt(cx,cz)+1.2);
-    camera.position.set(cx,cy,cz);camera.lookAt(cam.tx,cam.ty+1.0,cam.tz);
-    if(W.fps){const ey=pos.y+1.6+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);camera.position.set(pos.x,ey,pos.z);camera.lookAt(pos.x-Math.sin(cam.yaw)*cp,ey+Math.sin(W.fpsPitch),pos.z-Math.cos(cam.yaw)*cp);}
+    /* orang ketiga <-> orang pertama dicampur mulus (sinematik jalan: langsung; dialog: sekitar setengah detik) */
+    cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
+    const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0,lz=cam.tz;
+    if(fk>0){const ey=pos.y+1.6+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
+      cx+=(pos.x-cx)*fk;cy+=(ey-cy)*fk;cz+=(pos.z-cz)*fk;
+      lx+=(pos.x-Math.sin(cam.yaw)*cp-lx)*fk;ly+=(ey+Math.sin(W.fpsPitch)-ly)*fk;lz+=(pos.z-Math.cos(cam.yaw)*cp-lz)*fk;}
+    camera.position.set(cx,cy,cz);camera.lookAt(lx,ly,lz);
   }
   const fovGoal=(cam.baseFov||50)+(sp>7.5?4:0)+(W.fps?12:0);cam.fov+=(fovGoal-cam.fov)*damp(4,dt);
   if(Math.abs(camera.fov-cam.fov)>0.02){camera.fov=cam.fov;camera.updateProjectionMatrix();}
@@ -953,7 +962,8 @@ function update(dt){
 }
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(!document.hidden){update(dt);renderer.render(scene,camera);}
+  if(!document.hidden){update(dt);
+    renderer.render(scene,camera);}
   requestAnimationFrame(frame);
 }
 W.startLoop=function(){resize();requestAnimationFrame(frame);};
