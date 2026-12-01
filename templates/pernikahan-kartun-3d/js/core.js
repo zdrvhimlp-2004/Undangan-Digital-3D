@@ -56,7 +56,8 @@ W.quality=()=>QUAL;
 /* ---------------------------------------------------------------- renderer */
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:QUAL==='hi',powerPreference:'high-performance'});
-function applyPixelRatio(){renderer.setPixelRatio(QUAL==='hi'?Math.min(window.devicePixelRatio||1,2):1);}
+let resScale=Math.min(1,Math.max(0.5,parseFloat(LS.get('uw_rs'))||1));   /* skala resolusi dinamis: turun otomatis bila HP tersendat */
+function applyPixelRatio(){renderer.setPixelRatio((QUAL==='hi'?Math.min(window.devicePixelRatio||1,2):1)*resScale);}
 applyPixelRatio();
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xcfe9f4,40,150);
@@ -170,7 +171,7 @@ function updParticles(dt){
 }
 W.hearts=function(x,y,z){for(let i=0;i<6;i++)emit(1,x+rnd(-.3,.3),y,z+rnd(-.3,.3),rnd(-.5,.5),rnd(1.2,2),rnd(-.5,.5),1.4,rnd(.5,.8),pick(['#ff7a9a','#ff9ab3','#ffb3c6']),{g:-0.3,sw:0.3});};
 W.sparkle=function(x,y,z,col,n){for(let i=0;i<(n||8);i++)emit(3,x+rnd(-.4,.4),y+rnd(0,.6),z+rnd(-.4,.4),rnd(-.8,.8),rnd(.3,1.6),rnd(-.8,.8),rnd(.7,1.3),rnd(.35,.7),col||'#ffe9a8',{g:0.6});};
-W.confetti=function(x,y,z,n){const C=['#e8cd82','#d98a9a','#7a9a7e','#fbf6ec','#9db7e0','#f3a8b8'];for(let i=0;i<(n||60);i++){const a=rnd(0,6.283),s=rnd(2,7);emit(i%4===0?3:2,x,y,z,Math.cos(a)*s,rnd(5,11),Math.sin(a)*s,rnd(2.2,4),rnd(.35,.65),pick(C),{g:7,sw:1.2,drag:1.1,a:1});}};
+W.confetti=function(x,y,z,n){sfx.pop();const C=['#e8cd82','#d98a9a','#7a9a7e','#fbf6ec','#9db7e0','#f3a8b8'];for(let i=0;i<(n||60);i++){const a=rnd(0,6.283),s=rnd(2,7);emit(i%4===0?3:2,x,y,z,Math.cos(a)*s,rnd(5,11),Math.sin(a)*s,rnd(2.2,4),rnd(.35,.65),pick(C),{g:7,sw:1.2,drag:1.1,a:1});}};
 let petalT=0;
 function ambientPetals(dt){
   const S=W.S;if(!S||!S.petals||W.cine&&W.cine.hidePetals)return;
@@ -180,13 +181,18 @@ function ambientPetals(dt){
 }
 
 /* ------------------------------------------------------------------- audio */
-let AC=null,master=null,noiseBuf=null,natBus=null,windG=null,sfxOn=LS.get('uw_sfx')!=='0',natureOn=LS.get('uw_nature')!=='0';
+let AC=null,master=null,noiseBuf=null,natBus=null,sfxBus=null,voiceBus=null,windG=null,sfxOn=LS.get('uw_sfx')!=='0',natureOn=LS.get('uw_nature')!=='0';
+/* volume per kategori (0..1): dialog = suara bicara NPC, sfx = efek, nat = suara alam */
+const VOL={voice:volLoad('voice'),sfx:volLoad('sfx'),nat:volLoad('nat')};
+function volLoad(k){const v=parseFloat(LS.get('uw_vol_'+k));return isFinite(v)?clamp(v,0,1):1;}
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=0.6;master.connect(AC.destination);
     noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-    natBus=AC.createGain();natBus.gain.value=natureOn?1:0;natBus.connect(master);
+    natBus=AC.createGain();natBus.gain.value=natureOn?VOL.nat:0;natBus.connect(master);
+    sfxBus=AC.createGain();sfxBus.gain.value=VOL.sfx;sfxBus.connect(master);
+    voiceBus=AC.createGain();voiceBus.gain.value=VOL.voice;voiceBus.connect(master);
     /* angin: derau berulang yang disaring, volumenya berayun pelan (dua LFO lambat) */
     const ws=AC.createBufferSource();ws.buffer=noiseBuf;ws.loop=true;
     const wf=AC.createBiquadFilter();wf.type='bandpass';wf.frequency.value=520;wf.Q.value=0.45;
@@ -195,9 +201,11 @@ function initAudio(){
     ws.connect(wf);wf.connect(windG);windG.connect(natBus);ws.start();
   }catch(e){AC=null;}
 }
-let SV=1,NM=false;   /* NM: sedang membunyikan suara alam (lewat jalur & sakelar sendiri) */
-function tone(f0,f1,dur,type,vol,delay,dest){if(!AC||!(NM?natureOn:sfxOn)||SV<0.03)return;const j=1+(Math.random()-0.5)*0.05,t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0*j,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(20,f1*j),t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*SV),t+Math.min(0.02,dur*0.3));g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(dest||(NM?natBus:master));o.start(t);o.stop(t+dur+0.05);}
-function noiseHit(dur,vol,freq,delay,type,q){if(!AC||!(NM?natureOn:sfxOn)||SV<0.03)return;const t=AC.currentTime+(delay||0),s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type||'lowpass';f.frequency.value=freq*(1+(Math.random()-0.5)*0.15);if(q)f.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(Math.max(0.0002,vol*SV),t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);s.connect(f);f.connect(g);g.connect(NM?natBus:master);s.start(t,Math.random(),dur+0.05);}
+let SV=1,NM=false,VC=false;   /* NM: suara alam (jalur & sakelar sendiri); VC: suara bicara dialog (jalur & volume sendiri) */
+function soundOn(){return NM?natureOn:VC?VOL.voice>0.001&&sfxOn:sfxOn;}
+function busOut(){return NM?natBus:VC?voiceBus:sfxBus;}
+function tone(f0,f1,dur,type,vol,delay,dest){if(!AC||!soundOn()||SV<0.03)return;const j=1+(Math.random()-0.5)*0.05,t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0*j,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(20,f1*j),t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*SV),t+Math.min(0.02,dur*0.3));g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(dest||busOut());o.start(t);o.stop(t+dur+0.05);}
+function noiseHit(dur,vol,freq,delay,type,q){if(!AC||!soundOn()||SV<0.03)return;const t=AC.currentTime+(delay||0),s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type||'lowpass';f.frequency.value=freq*(1+(Math.random()-0.5)*0.15);if(q)f.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(Math.max(0.0002,vol*SV),t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);s.connect(f);f.connect(g);g.connect(busOut());s.start(t,Math.random(),dur+0.05);}
 const sfx={
   step(k){
     if(k==='wood'){noiseHit(0.06,0.1,520,0);tone(rnd(95,135),60,0.07,'triangle',0.08);}
@@ -230,16 +238,46 @@ const sfx={
   wind(){noiseHit(1.8,0.05,rnd(400,700),0,'bandpass',0.6);},
   lap(){noiseHit(0.8,0.05,900,0,'bandpass',0.9);},
   fountain(){noiseHit(0.6,0.04,3000,0,'highpass');},
-  applause(){for(let i=0;i<24;i++)noiseHit(0.05,0.1,rnd(1500,4000),i*0.07+rnd(0,.04),'bandpass',0.8);}
+  applause(){for(let i=0;i<24;i++)noiseHit(0.05,0.1,rnd(1500,4000),i*0.07+rnd(0,.04),'bandpass',0.8);},
+  /* --- dialog: suara "bicara" per huruf (nada khas tiap NPC), sapaan, dan tanda baris selesai --- */
+  type(p){const f=p||520;tone(f,f*1.08,0.055,'triangle',0.11);tone(f*1.5,f*1.52,0.04,'square',0.02);},
+  greet(p){const f=p||520;tone(f,f*1.25,0.08,'triangle',0.1);tone(f*1.25,f*1.5,0.1,'triangle',0.09,0.08);},
+  next(){tone(1180,1000,0.05,'sine',0.04);},
+  /* --- antarmuka --- */
+  uiOpen(){tone(500,760,0.09,'sine',0.05);noiseHit(0.08,0.03,2500,0,'highpass');},
+  paper(){noiseHit(0.12,0.08,3500,0,'highpass');noiseHit(0.1,0.06,2200,0.07,'bandpass',0.6);tone(600,900,0.08,'sine',0.03);},
+  notify(){tone(1046,1046,0.12,'sine',0.045);tone(1318,1318,0.16,'sine',0.04,0.07);},
+  quest(){tone(659,659,0.14,'triangle',0.08);tone(880,880,0.14,'triangle',0.08,0.11);tone(1318,1318,0.3,'triangle',0.08,0.22);},
+  prompt(){tone(1500,1700,0.03,'sine',0.03);},
+  ping(){tone(1320,1320,0.09,'sine',0.07);tone(1760,1760,0.14,'sine',0.06,0.08);},
+  join(){tone(660,880,0.1,'triangle',0.06);tone(880,1100,0.12,'triangle',0.06,0.09);},
+  /* --- gerak & dunia --- */
+  whoosh(){noiseHit(0.45,0.07,900,0,'bandpass',0.5);noiseHit(0.3,0.04,3000,0.1,'highpass');},
+  sit(){noiseHit(0.1,0.1,300,0);tone(180,100,0.12,'sine',0.1);},
+  stand(){tone(140,200,0.1,'sine',0.06);noiseHit(0.07,0.05,500,0);},
+  splash(){noiseHit(0.35,0.18,rnd(1400,2200),0,'bandpass',0.8);noiseHit(0.2,0.1,4000,0.05,'highpass');tone(rnd(400,500),180,0.14,'sine',0.06);},
+  /* --- suara latar bersumber (lewat W.sfxAt): kincir, ayunan, keramaian, hewan, lonceng angin --- */
+  creak(){const f=rnd(180,260);tone(f,f*1.35,0.35,'sawtooth',0.018);tone(f*1.5,f*1.2,0.3,'square',0.008,0.1);},
+  murmur(){for(let i=0;i<5;i++){const f=rnd(180,320);tone(f,f*rnd(0.8,1.3),rnd(0.08,0.16),'sawtooth',0.012,i*rnd(0.1,0.18));}noiseHit(0.5,0.015,rnd(500,900),0,'bandpass',0.8);},
+  quack(){tone(520,380,0.12,'sawtooth',0.05);tone(500,360,0.12,'sawtooth',0.05,0.17);},
+  meow(){tone(520,780,0.18,'triangle',0.06);tone(780,420,0.3,'triangle',0.06,0.17);},
+  shutter(){noiseHit(0.03,0.12,4500,0,'highpass');tone(1800,900,0.03,'square',0.03);noiseHit(0.05,0.1,3000,0.07,'highpass');tone(1200,600,0.04,'square',0.025,0.07);},
+  clink(){const f=rnd(2200,3200);tone(f,f,0.35,'sine',0.04);tone(f*1.5,f*1.5,0.25,'sine',0.02,0.01);},
+  pages(){noiseHit(0.15,0.05,2800,0,'bandpass',0.7);noiseHit(0.1,0.04,3600,0.12,'highpass');},
+  windchime(){[1568,1976,2349,1760].forEach((f,i)=>tone(f,f,0.7,'sine',0.03,i*rnd(0.1,0.25)));}
 };
 /* suara alam: jalur dan sakelarnya sendiri */
 function nat(fn){return function(){const p=NM;NM=true;try{return fn.apply(null,arguments);}finally{NM=p;}};}
-['bird','cricket','wind','lap','fountain','dove','warble','rustle','mbee'].forEach(k=>{sfx[k]=nat(sfx[k]);});
+function voice(fn){return function(){const p=VC;VC=true;try{return fn.apply(null,arguments);}finally{VC=p;}};}
+['bird','cricket','wind','lap','fountain','dove','warble','rustle','mbee','creak','murmur','quack','meow','windchime','shutter','clink','pages'].forEach(k=>{sfx[k]=nat(sfx[k]);});
+['type','greet','next'].forEach(k=>{sfx[k]=voice(sfx[k]);});
 W.sfx=sfx;
+/* langkah makhluk lain (NPC, tamu lain): terdengar pelan hanya bila dekat */
+W.stepAt=function(x,z){const S=W.S;W.sfxAt('step',x,z,13,S&&S.floorKind?S.floorKind(x,z):'grass');};
 function distVol(d,R){return d>=R?0:Math.pow(1-d/R,2.2);}
 W.sfxAt=function(name,x,z,R){if(!AC||!sfx[name])return;const v=distVol(Math.hypot(x-W.pos.x,z-W.pos.z),R||26);if(v<0.04)return;SV=v;const a=Array.prototype.slice.call(arguments,4);try{sfx[name].apply(null,a);}catch(e){}SV=1;};
 /* suara alam: angin terus-menerus (lihat initAudio) + kicau burung siang, jangkrik malam, gemerisik daun */
-let birdT=2,cricT=1,rustT=6,windT=0;
+let birdT=2,cricT=1,rustT=6,windT=0,gustT=7;
 function natureTick(dt){
   if(!AC||!W.started||!natureOn||AC.state!=='running')return;
   const nf=envC.nf;
@@ -247,8 +285,13 @@ function natureTick(dt){
   birdT-=dt;if(birdT<=0){birdT=rnd(1.4,4.2);const day=1-clamp((nf-0.3)/0.3,0,1);if(Math.random()<day){SV=rnd(0.25,0.7);pick([sfx.bird,sfx.bird,sfx.warble,sfx.dove])();SV=1;}}
   cricT-=dt;if(cricT<=0){cricT=rnd(0.45,1.3);const ng=clamp((nf-0.35)/0.3,0,1);if(Math.random()<ng){SV=rnd(0.3,0.8);sfx.cricket();SV=1;}}
   rustT-=dt;if(rustT<=0){rustT=rnd(6,13);SV=rnd(0.4,0.9);sfx.rustle();SV=1;}
+  gustT-=dt;if(gustT<=0){gustT=rnd(9,18);SV=rnd(0.4,0.8);sfx.wind();SV=1;}
+  /* sumber suara tetap milik scene: S.amb=[{name,x,z,R,every:[min,maks]}] */
+  const A=W.S&&W.S.amb;if(A)for(const a of A){a.t=(a.t==null?rnd(0.5,a.every[1]):a.t)-dt;if(a.t<=0){a.t=rnd(a.every[0],a.every[1]);W.sfxAt(a.name,a.x,a.z,a.R);}}
 }
-W.setNature=function(on){natureOn=on;LS.set('uw_nature',on?'1':'0');if(natBus)natBus.gain.setTargetAtTime(on?1:0,AC.currentTime,0.15);};
+W.setNature=function(on){natureOn=on;LS.set('uw_nature',on?'1':'0');if(natBus)natBus.gain.setTargetAtTime(on?VOL.nat:0,AC.currentTime,0.15);};
+W.volumes=()=>({voice:VOL.voice,sfx:VOL.sfx,nat:VOL.nat});
+W.setVolume=function(k,v){if(!(k in VOL))return;v=clamp(+v||0,0,1);VOL[k]=v;LS.set('uw_vol_'+k,String(v));const b=k==='nat'?(natureOn?natBus:null):k==='voice'?voiceBus:sfxBus;if(b)b.gain.setTargetAtTime(v,AC.currentTime,0.05);};
 W.setSfx=function(on){sfxOn=on;LS.set('uw_sfx',on?'1':'0');};
 W.initAudio=initAudio;
 W.audioOn=()=>({nature:natureOn,sfx:sfxOn});
@@ -320,8 +363,9 @@ W.setLook=function(i){
 /* --------------------------------------------------------------------- UI */
 const UI={};
 let toastT=0;
-W.toast=function(msg,secs){const t=$('toast');t.textContent=msg;t.classList.add('show');toastT=secs||2.4;};
+W.toast=function(msg,secs){const t=$('toast');if(toastT<0.8)sfx.notify();t.textContent=msg;t.classList.add('show');toastT=secs||2.4;};
 W.setObjective=function(text,sub,target){
+  if(text&&text!==W.obj.text&&W.started)sfx.quest();
   W.obj={text:text||'',sub:sub||'',target:target||null};
   const el=$('objPill');if(!text){el.style.display='none';}else{el.style.display='block';el.innerHTML='<b>Misi</b> · '+text+(sub?'<small>'+sub+'</small>':'');}
 };
@@ -363,7 +407,7 @@ W.choose=function(opts,name){
     D.rej=rej;D.choiceRes=res;D.state='choose';
     const box=$('choices');box.innerHTML='';
     opts.forEach((t,i)=>{const b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>';b.appendChild(document.createTextNode(W.tpl(t)));b.addEventListener('click',e=>{e.stopPropagation();pickChoice(i);});box.appendChild(b);});
-    box.classList.add('show');document.body.classList.add('choosing');
+    box.classList.add('show');document.body.classList.add('choosing');sfx.pop();
   });
 };
 function pickChoice(i){if(D.state!=='choose')return;const r=D.choiceRes;D.choiceRes=null;D.state='idle';$('choices').classList.remove('show');document.body.classList.remove('choosing');sfx.click();r(i);}
@@ -378,21 +422,44 @@ function updDialog(dt){
   if(D.state!=='typing')return;
   D.acc+=dt*46;const add=Math.floor(D.acc);
   if(add>0){D.acc-=add;const before=D.chars;D.chars=Math.min(D.full.length,D.chars+add);$('cineTxt').textContent=D.full.slice(0,D.chars);
-    if(((before/2)|0)!==((D.chars/2)|0)&&D.full[D.chars-1]!==' ')sfx.blip(D.pitch+((D.chars*37)%90));
-    if(D.chars>=D.full.length)D.state='wait';}
+    if(((before/2)|0)!==((D.chars/2)|0)&&/[^\s.,!?;:\-…]/.test(D.full[D.chars-1]||' '))sfx.type(D.pitch+((D.chars*37)%90));
+    if(D.chars>=D.full.length){D.state='wait';sfx.next();}}
+}
+let camEase=0;   /* detik tersisa: kamera bergerak lebih lambat/halus (setelah dialog selesai) */
+/* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
+function faceNpc(npc){
+  const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
+  cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));
+}
+/* terlalu dekat dengan NPC? mundur beberapa langkah (sambil tetap menghadap NPC) ke jarak ngobrol yang nyaman */
+const TALK_DIST=2.4;
+function stepBackFrom(npc){
+  const ax=W.pos.x-npc.x,az=W.pos.z-npc.z,d=Math.hypot(ax,az);
+  if(d>=TALK_DIST-0.1)return Promise.resolve();
+  const ux=d>0.05?ax/d:Math.sin(cam.yaw),uz=d>0.05?az/d:Math.cos(cam.yaw);   /* menjauh dari NPC */
+  const tx=npc.x+ux*TALK_DIST,tz=npc.z+uz*TALK_DIST;
+  if(groundAt(tx,tz)-W.pos.y>0.5)return Promise.resolve();   /* di belakang ada tanjakan/dinding: jangan dipaksa */
+  return new Promise(res=>{
+    let done=false;
+    const fin=()=>{if(done)return;done=true;if(W.cineMove===cm)W.cineMove=null;res();};
+    const cm={x:tx,z:tz,stop:0.12,speed:3.4,res:fin};
+    W.cineMove=cm;
+    setTimeout(fin,1200);   /* terhalang rintangan: lanjut saja, jangan macet */
+  });
 }
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
   const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch;
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
-    /* kamera orang pertama menatap lawan bicara */
-    const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
-    cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));W.fps=true;}
+    faceNpc(npc);W.fps=true;}
   document.body.classList.add('talking');
-  try{await fn();}catch(e){if(e!==ABORT)console.error(e);}
+  try{
+    if(npc){await stepBackFrom(npc);faceNpc(npc);sfx.greet(D.pitch);}
+    await fn();
+  }catch(e){if(e!==ABORT)console.error(e);}
   finally{
-    abortDialog();W.scripting=false;W.fps=prevFps;if(npc){npc.talking=false;if(!prevFps)cam.yawT=prevYaw;else if(!W.cine)W.fpsPitch=prevPitch;}
+    abortDialog();W.scripting=false;W.fps=prevFps;camEase=1.1;if(npc){npc.talking=false;if(!prevFps)cam.yawT=prevYaw;else if(!W.cine)W.fpsPitch=prevPitch;}
     document.body.classList.remove('talking');
     if(W.onScriptEnd)W.onScriptEnd();
   }
@@ -405,7 +472,20 @@ W.advance=advance;W.abortDialog=abortDialog;
 
 /* --- modal --- */
 W.modalOpen=null;
-W.openModal=function(id){closeModals(true);$(id).classList.add('show');W.modalOpen=id;keys.clear();};
+/* penanda scroll tipis: muncul saat menggulir, hilang sendiri ~1 detik setelah berhenti */
+const sbar=document.createElement('div');sbar.id='sbar';document.body.appendChild(sbar);
+let sbarT=0;
+const SB_SEL='.mcard,#start,#gbList,#avs,#menuList';
+function sbarShow(el,keep){
+  const sh=el.scrollHeight,ch=el.clientHeight;
+  if(sh<=ch+2){sbar.style.opacity='0';return;}
+  const r=el.getBoundingClientRect(),pad=16,trk=Math.max(10,r.height-pad*2),th=Math.max(26,trk*ch/sh),top=r.top+pad+(trk-th)*(el.scrollTop/(sh-ch));
+  sbar.style.left=(r.right-8)+'px';sbar.style.top=top+'px';sbar.style.height=th+'px';sbar.style.opacity='1';
+  clearTimeout(sbarT);sbarT=setTimeout(()=>{sbar.style.opacity='0';},keep||900);
+}
+document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.matches&&el.matches(SB_SEL))sbarShow(el);},true);
+W.openModal=function(id){closeModals(true);sfx[id==='mCard'?'paper':'uiOpen']();$(id).classList.add('show');W.modalOpen=id;keys.clear();
+  const card=$(id).querySelector('.mcard');if(card)setTimeout(()=>{if(W.modalOpen===id)sbarShow(card,1400);},120);};   /* kilas sekali: tanda bahwa isi bisa digulir */
 function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show'));const was=W.modalOpen;W.modalOpen=null;if(!silent&&was&&W.onModalClose)W.onModalClose(was);}
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
@@ -445,6 +525,7 @@ W.loadScene=async function(id,spawn,opts){
   opts=opts||{};
   W.busy=true;$('fade').classList.add('on');$('ldTxt').textContent=opts.loadText||'Memuat…';
   await sleep(opts.first?0:600);
+  if(W.S)sfx.whoosh();
   if(W.seat){W.seat=null;st.sitK=0;if(W.onSeat)W.onSeat(null);}
   if(W.S)disposeScene(W.S);
   const def=W.scenes[id];if(!def)throw new Error('scene '+id);
@@ -452,6 +533,7 @@ W.loadScene=async function(id,spawn,opts){
   def.build(S,W);
   W.finishScene(S);
   scene.add(S.g);
+  try{renderer.compile(scene,camera);}catch(e){}   /* siapkan shader di balik layar fade supaya tidak tersendat saat pertama tampil */
   const sp=spawn||def.spawn||{x:0,z:0,yaw:0};
   pos.set(sp.x,S.H(sp.x,sp.z),sp.z);vel.set(0,0,0);st.vy=0;st.grounded=true;
   cam.yaw=cam.yawT=sp.yaw||0;cam.tx=pos.x;cam.tz=pos.z;cam.ty=pos.y;cam.distT=cam.dist=def.camDist||13;cam.pitchT=cam.pitch=def.camPitch||0.55;
@@ -461,7 +543,7 @@ W.loadScene=async function(id,spawn,opts){
   resize();
   if(W.onSceneReady)W.onSceneReady(S,opts);
   await sleep(opts.first?30:250);
-  $('fade').classList.remove('on');
+  $('fade').classList.remove('on');if(!opts.first)sfx.whoosh();
   if(def.card&&!opts.noCard)W.chapterCard(def.card[0],def.card[1],def.card[2]);
   W.busy=false;
 };
@@ -567,6 +649,21 @@ W.addNPC=function(S,o){
   return n;
 };
 W.talkTo=function(n){if(n.onTalk&&!W.scripting)W.script(()=>n.onTalk(n),n);};
+/* NPC menoleh ke pemain yang mendekat, melambai, dan menyapa sekali; kembali ke arah semula setelah pemain pergi */
+let lastGreet=-9;
+function greetNPC(n,dp,dt){
+  if(n.greetT>0)n.greetT-=dt;
+  if(!W.started||n.talking||W.scripting||W.cine||W.busy||W.seat)return;
+  if(n.m>0){n.fx0=null;}   /* sedang berjalan: arah ikut jalannya */
+  if(dp<6.5){
+    if(!n.near){n.near=true;if(n.fx0==null&&!n.m){n.fx0=n.fx;n.fz0=n.fz;}
+      if(W.t-lastGreet>1.4){lastGreet=W.t;n.greetT=1.8;W.sfxAt('greet',n.x,n.z,9,n.pitch);}}
+    if(!n.m&&n.fx0!=null){const dx=pos.x-n.x,dz=pos.z-n.z,l=Math.hypot(dx,dz)||1,k=damp(6,dt);n.fx+=(dx/l-n.fx)*k;n.fz+=(dz/l-n.fz)*k;const m=Math.hypot(n.fx,n.fz)||1;n.fx/=m;n.fz/=m;}
+  }else if(dp>9){
+    n.near=false;
+    if(n.fx0!=null&&!n.m){const k=damp(4,dt);n.fx+=(n.fx0-n.fx)*k;n.fz+=(n.fz0-n.fz)*k;const m=Math.hypot(n.fx,n.fz)||1;n.fx/=m;n.fz/=m;if(Math.abs(n.fx-n.fx0)+Math.abs(n.fz-n.fz0)<0.02){n.fx=n.fx0;n.fz=n.fz0;n.fx0=null;}}
+  }
+}
 function updNPC(n,dt,rgt,fwd){
   const S=W.S;
   if(n.wander&&!n.talking&&!n.still){
@@ -580,13 +677,14 @@ function updNPC(n,dt,rgt,fwd){
   n.y=S.H(n.x,n.z);
   n.viewK=pickView(n.fx,n.fz,rgt,fwd,n.viewK);
   let row=ROWMAP[n.viewK],col,flip=n.viewK>4;
-  if(n.wave||n.talking&&Math.floor(W.t*2.5+n.id)%6===0){row=5;col=Math.floor(W.t*3)%2;flip=false;}
-  else if(n.m>0){n.wt+=dt*(2.2+1.3*0.9*3);col=2+(Math.floor(n.wt)%4);}
+  if(n.wave||n.greetT>0||n.talking&&Math.floor(W.t*2.5+n.id)%6===0){row=5;col=Math.floor(W.t*3)%2;flip=false;}
+  else if(n.m>0){n.wt+=dt*(2.2+1.3*0.9*3);col=2+(Math.floor(n.wt)%4);const si=Math.floor(n.wt)%4;if(si!==n.ls&&(si===0||si===2)&&W.started)W.stepAt(n.x,n.z);n.ls=si;}
   else col=Math.floor(W.t/0.55+(n.wt|0))%2;
   setFrame(n.bb.tex,n.sheet,col,row);
   n.mesh.position.set(n.x,n.y,n.z);n.mesh.rotation.y=cam.yaw;n.mesh.rotation.x=-cam.pitch*0.55;
   n.mesh.scale.set(flip?-n.scale:n.scale,n.scale,1);
   const dp=Math.hypot(n.x-pos.x,n.z-pos.z);
+  greetNPC(n,dp,dt);
   n.mesh.visible=dp<95;
   if(n.label){n.label.visible=dp<13&&!W.cine&&!W.scripting;n.label.position.set(n.x,n.y+(2.45*n.scale),n.z);}
   n.interact.x=n.x;n.interact.z=n.z;
@@ -699,6 +797,8 @@ function clampHome(m,x,z){const dx=x-m.home.x,dz=z-m.home.z,d=Math.hypot(dx,dz);
 function updMob(m,dt){
   const dp=Math.hypot(m.x-pos.x,m.z-pos.z);
   if(dp>90){m.mesh.visible=false;return;}
+  m.vt=(m.vt==null?rnd(3,9):m.vt)-dt;   /* hewan sesekali bersuara (hanya terdengar bila dekat) */
+  if(m.vt<=0){m.vt=rnd(7,16);const v=m.kind==='duck'?'quack':m.kind==='cat'?'meow':m.kind==='goat'?'mbee':null;if(v&&W.started)W.sfxAt(v,m.x,m.z,16);}
   MOB[m.kind](m,dt);
   setFrame(m.bb.tex,m.sheet,m.fr,0);
   m.mesh.visible=true;m.mesh.position.set(m.x,m.y,m.z);m.mesh.rotation.y=cam.yaw;m.mesh.rotation.x=-cam.pitch*0.4;
@@ -841,11 +941,11 @@ W.sit=function(s){
   const o=W.seatOcc.get(s.id);if(o){W.toast('Kursi ini sedang dipakai '+(o.name||'tamu lain'),2.2);return;}
   W.seat=s;pos.set(s.x,s.y,s.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.faceX=s.fx;st.faceZ=s.fz;
   cam.yawT=Math.atan2(-s.fx,-s.fz);if(W.fps)W.fpsPitch=0.04;
-  sfx.blip(420);W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
+  sfx.sit();W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
   if(W.onSeat)W.onSeat(s);
 };
 W.stand=function(msg){
-  const s=W.seat;if(!s)return;W.seat=null;
+  const s=W.seat;if(!s)return;W.seat=null;sfx.stand();
   const x=s.x-s.fx*0.75,z=s.z-s.fz*0.75;pos.set(x,W.S?W.S.H(x,z):s.y,z);vel.set(0,0,0);   /* berdiri di belakang kursi */
   if(W.onSeat)W.onSeat(null);
   if(msg)W.toast(msg,2.6);
@@ -892,7 +992,7 @@ function updClock(){
 }
 
 /* --------------------------------------------------------------- loop utama */
-let last=performance.now(),miniT=0,ambT=3,uiT=0,stepAcc=0;
+let wasAct=false,wasWater=false,last=performance.now(),miniT=0,ambT=3,uiT=0,stepAcc=0;
 function update(dt){
   W.t+=dt;const S=W.S;
   const fwd={x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)},rgt={x:Math.cos(cam.yaw),z:-Math.sin(cam.yaw)};
@@ -952,6 +1052,7 @@ function update(dt){
   if(st.grounded&&st.vy<=0&&pos.y-g<0.35){pos.y=g;}
   else if(pos.y<=g){if(st.vy<-5){st.sq.y=0.7;st.sq.v=0;sfx.land();}pos.y=g;st.vy=0;st.grounded=true;st.jumping=false;}
   else st.grounded=false;
+  {const wn=W.started&&st.grounded&&stepKindAt()==='water';if(wn&&!wasWater)sfx.splash();wasWater=wn;}
 
   /* ----- animasi sprite pemain ----- */
   const sp=Math.hypot(vel.x,vel.z);
@@ -990,6 +1091,7 @@ function update(dt){
   /* ----- aksi terdekat + tombol ----- */
   const act=pickAction();curAct=act;
   const showAct=!!act;
+  if(showAct&&!wasAct&&W.started)sfx.prompt();wasAct=showAct;
   $('prompt').classList.toggle('show',showAct&&W.started);
   $('btnAct').classList.toggle('ready',showAct&&W.started&&!inputLocked());
   if(act){const lab=typeof act.label==='function'?act.label():act.label;if($('ptxt').textContent!==lab)$('ptxt').textContent=lab;}
@@ -1015,14 +1117,14 @@ function update(dt){
     const cx0=S.def.menuCenter?S.def.menuCenter.x:0,cz0=S.def.menuCenter?S.def.menuCenter.z:0;
     camera.position.set(cx0+Math.sin(cam.yaw)*R,groundAt(cx0,cz0)+(S.def.menuHeight||11),cz0+Math.cos(cam.yaw)*R);camera.lookAt(cx0,groundAt(cx0,cz0)+4,cz0);
   }else{
-    cam.yaw+=(cam.yawT-cam.yaw)*damp(10,dt);cam.pitch+=(cam.pitchT-cam.pitch)*damp(5,dt);cam.dist+=(cam.distT-cam.dist)*damp(5,dt);
+    camEase=Math.max(0,camEase-dt);cam.yaw+=(cam.yawT-cam.yaw)*damp(camEase>0?4:10,dt);cam.pitch+=(cam.pitchT-cam.pitch)*damp(5,dt);cam.dist+=(cam.distT-cam.dist)*damp(5,dt);
     cam.tx+=(pos.x-cam.tx)*damp(9,dt);cam.tz+=(pos.z-cam.tz)*damp(9,dt);cam.ty+=(pos.y-cam.ty)*damp(5,dt);
     const cosP=Math.cos(cam.pitch);
     let cx=cam.tx+Math.sin(cam.yaw)*cosP*cam.dist,cz=cam.tz+Math.cos(cam.yaw)*cosP*cam.dist,cy=cam.ty+1.3+Math.sin(cam.pitch)*cam.dist;
     const cc=S.camClamp;if(cc){cx=clamp(cx,cc.x0,cc.x1);cz=clamp(cz,cc.z0,cc.z1);cy=Math.min(cy,cc.ymax);}
     cy=Math.max(cy,groundAt(cx,cz)+1.2);
     /* orang ketiga <-> orang pertama dicampur mulus (sinematik jalan: langsung; dialog: sekitar setengah detik) */
-    cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
+    cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(camEase>0?4:7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
     const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0,lz=cam.tz;
     if(fk>0){const ey=pos.y+1.6-0.35*(st.sitK||0)+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
       cx+=(pos.x-cx)*fk;cy+=(ey-cy)*fk;cz+=(pos.z-cz)*fk;
@@ -1034,14 +1136,30 @@ function update(dt){
   applyEnv(dt);
 }
 function frame(now){
-  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;perfWatch(raw);
   if(!document.hidden){update(dt);
     renderer.render(scene,camera);}
   requestAnimationFrame(frame);
 }
 W.startLoop=function(){resize();requestAnimationFrame(frame);};
 W.resize=resize;
-W.applyQuality=function(q){QUAL=q;LS.set('uw_q',q);applyPixelRatio();resize();};
+W.applyQuality=function(q){QUAL=q;LS.set('uw_q',q);resScale=1;LS.set('uw_rs','1');perf.steps=0;applyPixelRatio();resize();};
+/* pantau FPS: bila rata-rata < 30 selama ~3 detik, turunkan kualitas satu tingkat (maks 3 kali) */
+const perf={warm:0,n:0,sum:0,steps:0};
+function perfWatch(raw){
+  if(!W.started||W.busy||document.hidden||perf.steps>=3){perf.warm=3;perf.n=perf.sum=0;return;}
+  if(perf.warm>0){perf.warm-=raw;return;}
+  perf.n++;perf.sum+=Math.min(raw,0.25);
+  if(perf.sum<3)return;
+  const fps=perf.n/perf.sum;perf.n=perf.sum=0;
+  if(fps>=30)return;
+  perf.steps++;perf.warm=2;
+  if(QUAL==='hi'){QUAL='lo';LS.set('uw_q','lo');}
+  else{resScale=Math.max(0.55,resScale-0.15);LS.set('uw_rs',String(resScale));}
+  applyPixelRatio();resize();
+  W.toast('Grafis diturunkan otomatis agar lebih mulus',2.6);
+  if(W.onQualityAuto)W.onQualityAuto(QUAL,resScale);
+}
 W.toggleUI=toggleUI;
 W.canvas=canvas;W.keys=keys;
 W.camVec={right:camRight,fwd:camFwd};

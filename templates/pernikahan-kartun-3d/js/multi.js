@@ -218,7 +218,7 @@
         (m.history || []).forEach(addLog);
         refreshUI();
         break;
-      case 'join': players.set(m.p.id, m.p); refreshUI(); break;
+      case 'join': players.set(m.p.id, m.p); if (m.p.id !== me) W.sfx.join(); refreshUI(); break;
       case 'leave': occSet(m.id, ''); players.delete(m.id); dropRemote(m.id); refreshUI(); break;
       case 'seat': occSet(m.id, m.seat || ''); break;
       case 'sitno':
@@ -239,6 +239,7 @@
         if (!m.sys) {
           const r = remotes.get(m.id); if (r) showBubble(r, m.m);
           if (m.id !== me && W.modalOpen !== 'mChat') { unread++; bump(); }
+          if (m.id !== me) W.sfx.ping();
         }
         break;
       }
@@ -345,7 +346,7 @@
       const air = r.y - gy > 0.35;
       if (r.wave > 0) { r.wave -= dt; row = 5; col = Math.floor(W.t * 3) % 2; flip = false; }
       else if (air) col = r.y > r.py ? 6 : 7;
-      else if (r.mv) { r.wt += dt * (2.2 + 1.3 * 0.9 * 3); col = 2 + (Math.floor(r.wt) % 4); }
+      else if (r.mv) { r.wt += dt * (2.2 + 1.3 * 0.9 * 3); col = 2 + (Math.floor(r.wt) % 4); const si = Math.floor(r.wt) % 4; if (si !== r.ls && (si === 0 || si === 2)) W.stepAt(r.x, r.z); r.ls = si; }
       else col = Math.floor(W.t / 0.55 + (r.wt | 0)) % 2;
       r.py = r.y;
       W.setFrame(r.bb.tex, r.sheet, col, row);

@@ -292,6 +292,7 @@ W.scenes.garden={
       return h;
     };
     S.waterY=-0.18;S.inWater=(x,z)=>Math.hypot(x-PO.x,z-PO.z)<PO.R-0.5&&S.H(x,z)<-0.25;
+    S.amb=[{name:'lap',x:PO.x,z:PO.z,R:34,every:[1.8,3.4]},{name:'creak',x:-34,z:-34,R:26,every:[3,6]},{name:'creak',x:30,z:18,R:18,every:[3.5,7]},{name:'windchime',x:16.2,z:19.4,R:22,every:[6,12]}];   /* kolam, kincir, ayunan, kios bunga */
     S.bounds={x0:-54,x1:54,z0:-60,z1:62};S.fog={near:44,far:165};
     S.floorKind=(x,z)=>S.inWater(x,z)?'water':(Math.abs(x-SAUNG.x)<4.5&&Math.abs(z-SAUNG.z)<4.5||(x<-15.5&&x>-23.5&&Math.abs(z-PO.z)<1.6))?'wood':'grass';
     S.petals=['#fbd5df','#ffffff','#f7b8c9','#fff2c4'];
@@ -476,6 +477,7 @@ W.scenes.yard={
       W.addOBB(S,26,14,2.7,0.4,-0.5,true);}
     /* ---------- NPC ---------- */
     S.rani=W.addNPC(S,{id:21,name:'Mbak Rani',role:'Penerima Tamu',look:'rani',x:-16.6,z:4.8,fx:0.9,fz:0.3,pitch:620,wave:true,talk:n=>W.story.talk.rani(n)});
+    S.amb=[{name:'murmur',x:2,z:6,R:30,every:[3,6]},{name:'clink',x:16.2,z:-2.2,R:18,every:[5,10]},{name:'shutter',x:24.6,z:12.4,R:22,every:[8,16]},{name:'pages',x:-13.5,z:6,R:12,every:[8,14]}];   /* resepsi, konsumsi, spot foto, buku tamu */
     S.siti=W.addNPC(S,{id:22,name:'Bu Siti',role:'Seksi Konsumsi',look:'siti',x:16.2,z:-2.2,fx:0,fz:1,pitch:560,talk:n=>W.story.talk.siti(n)});
     S.umar=W.addNPC(S,{id:23,name:'Pak Haji Umar',role:'Tamu Kehormatan',look:'umar',x:-18.5,z:-9,fx:0.7,fz:0.7,still:true,pitch:350,talk:n=>W.story.talk.umar(n)});
     S.tamu1=W.addNPC(S,{id:24,name:'Pak Dodi',role:'Tamu',look:'tamu1',x:-20,z:-10.6,fx:0.8,fz:-0.2,still:true,pitch:440,talk:n=>W.story.talk.dodi(n)});
@@ -584,6 +586,7 @@ W.scenes.hall={
     /* ---------- NPC ---------- */
     const Y=SH;
     S.groom=W.addNPC(S,{id:31,name:CFG.pria.panggilan,role:'Mempelai Pria',look:'groom',x:-2.3,z:-8.2,fx:0.05,fz:1,still:true,pitch:400,talk:n=>W.story.talk.groom(n)});S.groom.y=Y;
+    S.amb=[{name:'murmur',x:0,z:2,R:30,every:[2.5,5]},{name:'shutter',x:5.6,z:-1.6,R:28,every:[7,14]}];   /* gumaman tamu & fotografer di aula */
     S.bride=W.addNPC(S,{id:32,name:CFG.wanita.panggilan,role:'Mempelai Wanita',look:'bride',x:2.3,z:-8.2,fx:-0.05,fz:1,still:true,pitch:680,talk:n=>W.story.talk.bride(n)});S.bride.y=Y;
     S.bapakP=W.addNPC(S,{id:33,name:'Bapak '+CFG.pria.nama.split(' ')[0],role:'Ayah Mempelai Pria',look:'bapakP',x:-5.7,z:-8.6,fx:0.4,fz:1,still:true,pitch:360,talk:n=>W.story.talk.ortu(n,'pria','ayah')});S.bapakP.y=Y;
     S.ibuP=W.addNPC(S,{id:34,name:'Ibu '+CFG.pria.nama.split(' ')[0],role:'Ibu Mempelai Pria',look:'ibuP',x:-4.5,z:-7.2,fx:0.4,fz:1,still:true,pitch:600,talk:n=>W.story.talk.ortu(n,'pria','ibu')});S.ibuP.y=Y;
