@@ -57,7 +57,7 @@ Kemajuan (bab, misi, dan pencapaian) tersimpan otomatis di `localStorage` peramb
 
 Kursi di meja tamu (halaman dan tenda) bisa **diduduki**: dekati kursi lalu tekan **Aksi/E** ("Duduk"). Saat duduk, karakter menghadap meja; geser joystick, tekan WASD/Spasi, atau tekan Aksi lagi ("Berdiri") untuk bangun. Di room tamu (server.js), satu kursi hanya bisa diduduki satu tamu: kursi yang terisi menampilkan "Kursi sedang dipakai", dan bila dua tamu menekan bersamaan, server memilih yang pertama.
 
-Ada 33 pilihan penampilan di layar awal (kakek dan nenek bertongkat, koko, sarung, jubah putih/hitam/biru dengan kopiah, songkok, atau sorban, batik, jas, baju hitam/putih, cadar hitam/biru, hijab dan gamis). Setiap tombol yang disentuh mengeluarkan suara (ikut sakelar "Efek suara").
+Ada 37 pilihan penampilan di layar awal (kakek dan nenek bertongkat, koko, sarung, jubah putih/hitam/biru dengan kopiah, songkok, atau sorban, batik, jas, baju hitam/putih, cadar hitam/biru, hijab dan gamis). Setiap tombol yang disentuh mengeluarkan suara (ikut sakelar "Efek suara").
 
 Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
 
