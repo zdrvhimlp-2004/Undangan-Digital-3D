@@ -169,9 +169,9 @@ body.choosing #cineTxt{min-height:0}
 #env .ev-top h2{font:700 clamp(24px,7vw,30px) var(--disp);margin:4px 0 2px;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.55)}
 #env .ev-top p{margin:0;font-size:13.5px;color:#f3ead6;min-height:1.3em}
 #env.open .ev-top{opacity:0;pointer-events:none}
-#envBtn{position:relative;display:block;width:var(--w);height:calc(var(--w)*.68);padding:0;border:0;background:none;perspective:900px;cursor:pointer;animation:envWob 3.2s ease-in-out infinite;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+#envBtn{position:relative;display:block;width:var(--w);height:calc(var(--w)*.68);padding:0;border:0;background:none;perspective:900px;cursor:pointer;animation:envWob 3.2s ease-in-out infinite;filter:drop-shadow(0 7px 0 #3b2c48) drop-shadow(0 18px 14px rgba(0,0,0,.35))}
 #envBtn:hover,#envBtn:active{animation-play-state:paused}   /* berhenti bergoyang saat disentuh/diarahkan agar mudah diketuk */
-#env.open #envBtn{animation:none;cursor:default}
+#env.open #envBtn{animation:none;cursor:default;filter:drop-shadow(0 7px 0 #3b2c48)}   /* terbuka: hanya bayangan keras bergaya kartun, sama dengan tombol */
 @keyframes envWob{0%,100%{transform:rotate(-2.2deg) translateY(0)}50%{transform:rotate(2.2deg) translateY(-7px)}}
 #envBtn .e-back{position:absolute;inset:0;background:#f4b9c8;border:4px solid #3b2c48;border-radius:12px;box-sizing:border-box}
 #envBtn .e-letter{position:absolute;left:7%;right:7%;top:9%;height:90%;background:#fffaf0;border:4px solid #3b2c48;border-radius:8px;box-sizing:border-box;z-index:2;transition:transform .75s cubic-bezier(.3,1.25,.5,1) .5s;display:block;text-align:center}
@@ -194,10 +194,18 @@ body.choosing #cineTxt{min-height:0}
 #env .ev-hint .tap{width:10px;height:10px;border-radius:50%;background:#f1dfa6;animation:evTap 1.3s ease-out infinite}
 @keyframes evTap{0%{box-shadow:0 0 0 0 rgba(241,223,166,.7)}100%{box-shadow:0 0 0 14px rgba(241,223,166,0)}}
 #env.open .ev-hint{opacity:0;height:0;margin:0;min-height:0;overflow:hidden}
-#env .ev-act{width:min(88vw,330px);margin-top:10px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .5s ease .95s,transform .5s ease .95s;visibility:hidden}
+/* tombol pilihan: gaya stiker kartun yang sama dengan amplop (garis tebal, bayangan keras, warna pink amplop); meluncur keluar dari balik amplop */
+#envBtn{z-index:2}
+#env .ev-act{position:relative;z-index:1;width:var(--w);margin-top:6px;display:flex;flex-direction:column;gap:12px;opacity:0;transform:translateY(-84px) scale(.94);pointer-events:none;visibility:hidden;transition:opacity .35s ease .9s,transform .6s cubic-bezier(.3,1.35,.5,1) .9s}
 #env.open .ev-act{opacity:1;transform:none;pointer-events:auto;visibility:visible}
-#env .ev-soft{border:2px solid rgba(241,223,166,.85);background:rgba(255,250,240,.12);color:#fff7e0;border-radius:999px;font:700 15px var(--ui);padding:12px 24px;width:100%}
-#env .ev-soft:active{transform:translateY(2px)}
+.ev-b{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;border:4px solid #3b2c48;border-radius:16px;padding:11px 16px 11px 12px;font:800 16px var(--ui);letter-spacing:.2px;cursor:pointer;box-shadow:0 6px 0 #3b2c48,inset 0 3px 0 rgba(255,255,255,.5);transition:transform .08s,box-shadow .08s}
+.ev-b:active{transform:translateY(4px);box-shadow:0 2px 0 #3b2c48,inset 0 3px 0 rgba(255,255,255,.5)}
+.ev-b.pri{background:linear-gradient(180deg,#f7a1b8,#ee7f9c);color:#fff;text-shadow:0 2px 0 rgba(59,44,72,.55)}
+.ev-b.sec{background:linear-gradient(180deg,#fff0f4,#f9d3de);color:#3b2c48}
+.ev-ic{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid #3b2c48;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:3px}
+.ev-b.pri .ev-ic{background:#fff;color:#e8688a}
+.ev-b.sec .ev-ic{background:#f08aa6;color:#fff}
+.ev-ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .ev-heart{position:fixed;z-index:70;pointer-events:none;font-size:18px;color:#f6a3b7;text-shadow:0 2px 0 #3b2c48;animation:evBurst 1.2s ease-out forwards}
 @keyframes evBurst{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.1) rotate(var(--r));opacity:0}}
 @media (prefers-reduced-motion:reduce){#envBtn,#envBtn .e-seal,#env .ev-hint .tap{animation:none!important}}
@@ -356,8 +364,8 @@ textarea.fld{min-height:90px;resize:vertical}
   </button>
   <div class="ev-hint" id="evHint"><span class="tap"></span>Ketuk amplop untuk membuka</div>
   <div class="ev-act" id="evAct">
-    <button type="button" class="go" id="envWorld">Jelajahi Dunia</button>
-    <button type="button" class="ev-soft" id="envLetter">Langsung Buka Surat</button>
+    <button type="button" class="ev-b pri" id="envWorld"><i class="ev-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5S9.4 5.9 12 3.5z"/></svg></i><span>Jelajahi Dunia</span></button>
+    <button type="button" class="ev-b sec" id="envLetter"><i class="ev-ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4 8 8 5.5L20 8"/></svg></i><span>Langsung Buka Surat</span></button>
   </div>
 </div><div id="sc">
   <div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
