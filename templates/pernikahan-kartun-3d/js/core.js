@@ -259,7 +259,7 @@ W.cam=cam;W.st=st;
 W.S=null;W.busy=true;W.started=false;W.fps=false;W.fpsPitch=0;W.cine=null;
 const SPEED_WALK=5.6,SPEED_RUN=9,GRAV=30,JUMPV=12.5,PR=0.4;
 const keys=new Set();
-let jumpHeld=false;
+let jumpHeld=false,bobP=0;
 
 /* ------------------------------------------------------- sprite / billboard */
 const ROWMAP=[1,3,0,4,2,4,0,3];
@@ -333,7 +333,8 @@ const ICO={
   spk:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',spkoff:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   fs:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   hand:'<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-  jump:'<path d="M6 12l6-6 6 6M6 19l6-6 6 6"/>'
+  jump:'<path d="M6 12l6-6 6 6M6 19l6-6 6 6"/>',
+  dots:'<path d="M6 12h.01M12 12h.01M18 12h.01"/>'
 };
 function svg(n){return '<svg viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';}
 document.querySelectorAll('[data-ico]').forEach(el=>{el.innerHTML=svg(el.dataset.ico);});
@@ -380,7 +381,7 @@ function updDialog(dt){
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
-  const prevFps=W.fps,prevYaw=cam.yawT;
+  const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch;
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
     /* kamera orang pertama menatap lawan bicara */
     const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
@@ -388,7 +389,7 @@ W.script=async function(fn,npc){
   document.body.classList.add('talking');
   try{await fn();}catch(e){if(e!==ABORT)console.error(e);}
   finally{
-    abortDialog();W.scripting=false;W.fps=prevFps;if(npc){npc.talking=false;cam.yawT=prevYaw;}
+    abortDialog();W.scripting=false;W.fps=prevFps;if(npc){npc.talking=false;if(!prevFps)cam.yawT=prevYaw;else if(!W.cine)W.fpsPitch=prevPitch;}
     document.body.classList.remove('talking');
     if(W.onScriptEnd)W.onScriptEnd();
   }
@@ -406,7 +407,7 @@ function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
 document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('pointerdown',e=>{e.stopPropagation();});m.addEventListener('click',e=>{if(e.target===m&&m.id!=='mCard')closeModals();});});
-['bMenu','bCard','bSnd','bFs','bUI','btnAct','btnJump'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
+['bMenu','bCard','bSnd','bFs','bUI','bTop','btnAct','btnJump'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
 $('mini').addEventListener('pointerdown',e=>e.stopPropagation());
 $('prompt').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();if(W.started)interact();});
 
@@ -556,7 +557,7 @@ function updNPC(n,dt,rgt,fwd){
   n.mesh.scale.set(flip?-n.scale:n.scale,n.scale,1);
   const dp=Math.hypot(n.x-pos.x,n.z-pos.z);
   n.mesh.visible=dp<95;
-  if(n.label){n.label.visible=dp<13&&!W.fps&&!W.cine;n.label.position.set(n.x,n.y+(2.45*n.scale),n.z);}
+  if(n.label){n.label.visible=dp<13&&!W.cine&&!W.scripting;n.label.position.set(n.x,n.y+(2.45*n.scale),n.z);}
   n.interact.x=n.x;n.interact.z=n.z;
 }
 
@@ -752,7 +753,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 window.addEventListener('pointermove',e=>{
   if(e.pointerId===joy.id)joyMove(e.clientX,e.clientY);
-  else if(e.pointerId===look.id){cam.yawT-=(e.clientX-look.lx)*0.0065;cam.pitchT=clamp(cam.pitchT+(e.clientY-look.ly)*0.004,0.2,1.15);look.lx=e.clientX;look.ly=e.clientY;}
+  else if(e.pointerId===look.id){cam.yawT-=(e.clientX-look.lx)*0.0065;if(W.fps&&!W.cine)W.fpsPitch=clamp(W.fpsPitch-(e.clientY-look.ly)*0.004,-0.7,0.6);else cam.pitchT=clamp(cam.pitchT+(e.clientY-look.ly)*0.004,0.2,1.15);look.lx=e.clientX;look.ly=e.clientY;}
 });
 function endPtr(e){ptrs.delete(e.pointerId);if(e.pointerId===joy.id)joyReset();if(e.pointerId===look.id)look.id=null;}
 window.addEventListener('pointerup',endPtr);window.addEventListener('pointercancel',endPtr);canvas.addEventListener('lostpointercapture',endPtr);
@@ -769,8 +770,9 @@ function applySndIcon(){$('bSnd').innerHTML=svg(natureOn||sfxOn?'spk':'spkoff');
 $('bSnd').addEventListener('click',()=>{initAudio();const on=!(natureOn||sfxOn);W.setNature(on);W.setSfx(on);applySndIcon();});
 applySndIcon();
 $('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
-function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Tekan ikon kotak untuk menampilkan lagi.',2.4);}
+function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Buka tombol ⋯ di kanan atas lalu tekan ikon kotak untuk menampilkan lagi.',3);}
 $('bUI').addEventListener('click',toggleUI);
+$('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');sfx.click();});
 addEventListener('resize',resize);
 
 /* --------------------------------------------------------------- interaksi */
@@ -842,6 +844,8 @@ function update(dt){
   if(!S){return;}
   S.t+=dt;
 
+  /* goyang kepala saat berjalan (orang pertama bebas, di luar sinematik) */
+  if(W.fps&&!W.cine){const mv=clamp(Math.hypot(vel.x,vel.z)/SPEED_RUN,0,1)*(st.grounded?1:0);bobP+=dt*mv*13;W.fpsBob=(W.fpsBob||0)+(Math.sin(bobP)*0.05*mv-(W.fpsBob||0))*damp(14,dt);}
   /* ----- input -> gerak ----- */
   const live=!inputLocked();
   let ix=0,iy=0,run=false;

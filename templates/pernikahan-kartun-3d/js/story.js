@@ -278,6 +278,26 @@ async function finale(){
   },S0());
 }
 const S0=()=>null;
+/* skenario masuk tenda: jalan orang pertama menyusuri karpet, lalu Pak Anton menyambut (hanya sekali per perjalanan) */
+async function hallIntro(){
+  if(state.hallIntro)return;state.hallIntro=true;
+  const S=W.S,mc=S.mc,gx=0,gz=0.5;let skipped=false,bobT=null;
+  const skipWalk=()=>{if(skipped)return;skipped=true;W.pos.set(gx,S.H(gx,gz),gz);const cm=W.cineMove;W.cineMove=null;cm&&cm.res&&cm.res();};
+  W.cine={skip:skipWalk,onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
+  document.body.classList.add('cine');
+  W.fps=true;W.fpsPitch=-0.03;W.cam.fpK=1;W.sfx.chime();
+  await sleep(1700);
+  if(!skipped){
+    bobT=setInterval(()=>{W.fpsBob=Math.sin(performance.now()/1000*9.5)*0.05;},16);
+    const onPtr=()=>skipWalk();W.canvas.addEventListener('pointerdown',onPtr);
+    await new Promise(res=>{W.cineMove={x:gx,z:gz,stop:0.35,speed:4.0,res};});
+    W.canvas.removeEventListener('pointerdown',onPtr);clearInterval(bobT);W.fpsBob=0;
+  }
+  W.cine.onKey=null;W.cine.skip=null;
+  await W.script(()=>T.mc(mc),mc);
+  W.cine=null;document.body.classList.remove('cine');
+  refreshObjective();
+}
 
 /* --------------------------------------------------------- kartu undangan */
 function pad2(n){return String(n).padStart(2,'0');}
@@ -370,11 +390,13 @@ story.exit=async function(name){
     yardBack:['garden',{x:0,z:-51,yaw:Math.PI}],yard:['hall',{x:0,z:10,yaw:0}],hallBack:['yard',{x:0,z:-21,yaw:Math.PI}]};
   const m=map[name];if(!m)return;
   await W.loadScene(m[0],m[1]);
+  if(m[0]==='hall')hallIntro();
 };
 story.jump=async function(n){
   W.closeModals();prep(n);
   const sp={gate:{x:0,z:24,yaw:0},garden:{x:0,z:54,yaw:0},yard:{x:0,z:36,yaw:0},hall:{x:0,z:10,yaw:0}}[order[n-1]];
   await W.loadScene(order[n-1],sp);
+  if(order[n-1]==='hall')hallIntro();
 };
 W.openMenu=function(){
   const mx=maxChapter(),list=$('menuList');list.innerHTML='';
@@ -397,6 +419,8 @@ W.onSceneReady=function(S,opts){
   setProgress(order.indexOf(S.id)+1);
   if(S.id==='gate'&&state.gateOpen){S.gate.target=1;S.gate.leaves.forEach(l=>{l.ang=l.sd*-1*1.45;l.vel=0;l.piv.rotation.y=l.ang;});}
   if(S.id==='hall'){W.env.run=!state.finale;}
+  /* di tenda (pelaminan) kamera selalu orang pertama */
+  W.fps=S.id==='hall';W.cam.fpK=W.fps?1:0;W.fpsBob=0;if(W.fps)W.fpsPitch=-0.03;
   refreshObjective();
 };
 

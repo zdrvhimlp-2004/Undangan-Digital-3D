@@ -49,6 +49,10 @@ Google Fonts; bila gagal, tampilan memakai font cadangan.
 | 3 | **Halaman Walimah** | Mbak Rani (penerima tamu): informasi acara, **buku tamu**, **konfirmasi kehadiran** lewat WhatsApp. Ada hidangan, kandang kambing, dan photobooth (foto bisa diunduh). |
 | 4 | **Pelaminan** | Sapa mempelai pria, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah)**, orang tua, dan pembawa acara. Serahkan buket melati. Acara "dibuka" tepat pada jam acara dan **kartu undangan** muncul. |
 
+Tombol di kanan atas tersembunyi secara bawaan (hanya jam yang selalu tampil): tekan tombol kecil **⋯** untuk memunculkan atau menyembunyikannya.
+
+Di dalam tenda (Bab 4) kamera selalu **orang pertama** (geser layar kanan untuk melihat sekeliling). Saat masuk pertama kali ada skenario pembuka: jalan menyusuri karpet lalu disambut Pak Anton, bisa dilewati dengan tombol **Lewati**.
+
 Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
 
 ## Kontrol
