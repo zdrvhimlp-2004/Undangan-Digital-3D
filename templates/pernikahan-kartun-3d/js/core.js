@@ -298,7 +298,7 @@ function makeLabel(name,sub){
   return sp;
 }
 W.makeLabel=makeLabel;
-/* penanda tujuan (tanda seru emas) */
+/* penanda misi (tanda seru emas) */
 const markTex=canvasTex(64,64,(x)=>{x.fillStyle='#e8cd82';x.strokeStyle='#5a4210';x.lineWidth=4;x.beginPath();x.moveTo(32,60);x.lineTo(10,26);x.arc(32,22,22,Math.PI,0);x.lineTo(32,60);x.fill();x.stroke();x.fillStyle='#3b2c48';x.fillRect(29,14,6,16);x.beginPath();x.arc(32,38,3.5,0,6.28);x.fill();});
 markTex.userData={keep:1};
 const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:markTex,depthTest:false,transparent:true,fog:false}));marker.scale.set(0.9,0.9,1);marker.renderOrder=25;marker.visible=false;scene.add(marker);
@@ -320,7 +320,7 @@ let toastT=0;
 W.toast=function(msg,secs){const t=$('toast');t.textContent=msg;t.classList.add('show');toastT=secs||2.4;};
 W.setObjective=function(text,sub,target){
   W.obj={text:text||'',sub:sub||'',target:target||null};
-  const el=$('objPill');if(!text){el.style.display='none';}else{el.style.display='block';el.innerHTML='<b>Tujuan</b> · '+text+(sub?'<small>'+sub+'</small>':'');}
+  const el=$('objPill');if(!text){el.style.display='none';}else{el.style.display='block';el.innerHTML='<b>Misi</b> · '+text+(sub?'<small>'+sub+'</small>':'');}
 };
 W.setItems=function(list){const el=$('itemPill');if(!list||!list.length){el.style.display='none';return;}el.style.display='block';el.textContent=list.join('  ·  ');};
 W.chapterCard=function(n,title,sub){

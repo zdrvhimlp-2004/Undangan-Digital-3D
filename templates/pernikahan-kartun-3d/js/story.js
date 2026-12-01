@@ -8,7 +8,7 @@ const W=window.W,CFG=W.CFG,$=W.$,LS=W.LS;
 const {clamp,rnd,pick,sleep}=W;
 
 const state={metSalim:false,metDito:false,petSet:new Set(),pets:0,hasKey:false,gateOpen:false,
-  metRina:false,melatiQuest:false,melati:0,bouquet:false,gaveBouquet:false,hasanVisits:0,
+  metRina:false,hasanVisits:0,
   metRani:false,groom:false,bride:false,mc:false,finale:false,chapter:1};
 const story=W.story={state,talk:{},act:{}};
 const T=story.talk;
@@ -23,7 +23,7 @@ const npcPos=n=>()=>({x:n.x,z:n.z,y:n.y,h:2.95*(n.scale||1)+0.35});
 /* --------------------------------------------------------------- tujuan */
 function refreshObjective(){
   const S=W.S;if(!S)return;const s=state;
-  const items=[];if(s.hasKey&&!s.gateOpen)items.push('Kunci Gerbang');if(s.melatiQuest&&s.melati>0&&s.melati<3)items.push('Melati '+s.melati+'/3');if(s.bouquet&&!s.gaveBouquet)items.push('Buket Melati');
+  const items=[];if(s.hasKey&&!s.gateOpen)items.push('Kunci Gerbang');
   W.setItems(items.map(i=>'• '+i));
   let text='',sub='',tgt=null;
   if(S.id==='gate'){
@@ -36,9 +36,6 @@ function refreshObjective(){
     else{text='Masuk lewat gerbang menuju taman';tgt={x:0,z:-23,y:0,h:3.2};}
   }else if(S.id==='garden'){
     if(!s.metRina){text='Temui Bu Rina di kios bunga';tgt=npcPos(S.rina);}
-    else if(s.melatiQuest&&s.melati<3){text='Cari bunga melati yang berkilau di taman';sub='Terkumpul '+s.melati+'/3. Tanya Mas Bayu bila bingung.';
-      tgt=()=>{let b=null,bd=1e9;S.melati.forEach(m=>{if(m.taken)return;const d=Math.hypot(m.x-W.pos.x,m.z-W.pos.z);if(d<bd){bd=d;b=m;}});return b?{x:b.x,z:b.z,y:W.S.H(b.x,b.z),h:1.8}:null;};}
-    else if(!s.bouquet){text='Kembali ke Bu Rina dengan melatinya';tgt=npcPos(S.rina);}
     else{text='Lanjut ke Halaman Walimah (utara)';tgt={x:0,z:-55,y:0,h:3.4};}
   }else if(S.id==='yard'){
     if(!s.metRani){text='Sapa Mbak Rani, penerima tamu';tgt=npcPos(S.rani);}
@@ -104,34 +101,18 @@ story.act.gate=function(){
 /* ---------------------------------------------------------- BAB 2: taman */
 T.bayu=async function(n){
   const s=state;
-  if(!s.metRina){await say(n,"Assalamu'alaikum! Hati-hati, kelinci-kelinci itu suka makan tulip saya. Tapi ya, memang lucu sih.");await say(n,'Kalau mau lanjut ke halaman walimah, temui dulu Bu Rina di kios bunga. Beliau sedang butuh bantuan.');return;}
-  if(s.melatiQuest&&s.melati<3){await say(n,'Cari melati? Kata angin tadi pagi, tangkai-tangkai itu terbawa ke tiga arah: satu ke barat di dekat padang, satu ke utara, dan satu ke timur.');await say(n,'Carilah yang berkilau. Lihat juga lingkaran emas di peta kecilmu.');return;}
+  if(!s.metRina){await say(n,"Assalamu'alaikum! Hati-hati, kelinci-kelinci itu suka makan tulip saya. Tapi ya, memang lucu sih.");await say(n,'Kalau mau lanjut ke halaman walimah, temui dulu Bu Rina di kios bunga. Beliau ramah sekali.');return;}
   await say(n,'Taman ini selalu ramai kalau ada walimah. Ayo, jangan lupa lewat terowongan mawar di utara, indah sekali.');
 };
 T.rina=async function(n){
   const s=state;
   if(!s.metRina){
-    s.metRina=true;s.melatiQuest=true;refreshObjective();
-    await say(n,"Alhamdulillah, ada yang datang! Aku Bu Rina, sedang merangkai buket melati untuk kedua mempelai.");
-    await say(n,'Sayang sekali, tiga tangkai melati terbaikku tertiup angin entah ke mana. Maukah {tamu} membantu mencarinya?');
-    await say(n,'Carilah tiga tangkai melati yang berkilau di taman ini. Mas Bayu mungkin tahu arahnya.');
+    s.metRina=true;refreshObjective();
+    await say(n,"Alhamdulillah, ada yang datang! Aku Bu Rina, penjaga kios bunga. Semua bunga di taman ini dirangkai untuk hari bahagia {pria} dan {wanita}.");
+    await say(n,'Silakan menikmati taman, ya. Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Hati-hati, kelincinya suka usil!');
     return;
   }
-  if(!s.bouquet&&s.melati<3){await say(n,'Baru '+s.melati+' tangkai, ya. Cari yang berkilau di sekitar taman, sampai ke ujung-ujungnya.');return;}
-  if(!s.bouquet){
-    s.bouquet=true;s.melatiQuest=false;W.sfx.done();refreshObjective();
-    await say(n,'MasyaAllah, semua melatinya kembali! Terima kasih banyak, {tamu}.');
-    await say(n,'Ini buket melatinya sudah jadi. Maukah kamu menyerahkannya kepada kedua mempelai nanti di pelaminan?');
-    W.toast('Kamu membawa Buket Melati',2.6);
-    await say(n,'Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Hati-hati, kelincinya suka usil!');
-    return;
-  }
-  await say(n,'Jalan ke halaman walimah ada di utara. Jangan lupa buketnya, ya.');
-};
-story.act.melati=function(it){
-  it.taken=true;state.melati++;W.sfx.pickup();W.sparkle(it.x,W.S.H(it.x,it.z)+1,it.z,'#fff2b0',14);
-  if(state.melati>=3){W.sfx.chime();W.toast('Semua melati terkumpul! Kembali ke Bu Rina.',2.8);}else W.toast('Melati terkumpul: '+state.melati+'/3',2);
-  refreshObjective();
+  await say(n,'Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Selamat menikmati taman, {tamu}!');
 };
 T.hasan=async function(n){
   const s=state;s.hasanVisits++;
@@ -205,21 +186,12 @@ story.act.photo=function(){
 };
 story.denyExit=function(which){
   const now=performance.now();if(story._denyT&&now-story._denyT<2500)return;story._denyT=now;
-  if(which==='garden'){W.toast('Bantu Bu Rina mencari melati dulu sebelum melanjutkan.',2.8);W.pos.z+=3.2;}
+  if(which==='garden'){W.toast('Sapa Bu Rina dulu di kios bunga sebelum melanjutkan.',2.8);W.pos.z+=3.2;}
   else{W.toast('Sapa Mbak Rani dulu di meja buku tamu sebelum masuk tenda.',2.8);W.pos.z+=3.2;}
   W.vel.set(0,0,0);
 };
 
 /* ----------------------------------------------------------- BAB 4: hall */
-async function offerBouquet(n){
-  if(!state.bouquet||state.gaveBouquet)return;
-  await say(n,'Itu... buket melati? MasyaAllah, indah sekali.');
-  const c=await W.choose(['Serahkan buket melati','Nanti saja']);
-  if(c===0){
-    state.gaveBouquet=true;W.sfx.done();W.hearts(n.x,n.y+1.8,n.z);W.sparkle(n.x,n.y+1.2,n.z,'#fff2b0',16);refreshObjective();W.toast('Buket diserahkan kepada mempelai',2.4);
-    await say(n,'Terima kasih banyak, {tamu}. Kami terima mewakili kami berdua, dan akan kami simpan dengan baik.');
-  }
-}
 function checkFinale(){
   if(state.finale||!(state.groom&&state.bride&&state.mc))return;
   state.finale=true;refreshObjective();later(finale);
@@ -228,7 +200,6 @@ T.groom=async function(n){
   state.groom=true;refreshObjective();
   await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh, {tamu}. Terima kasih sudah menempuh perjalanan sejauh ini.");
   await say(n,'Semoga hadirmu membawa keberkahan bagi kami berdua.');
-  await offerBouquet(n);
   const c=await W.choose(['Barakallahu lakuma wa baraka alaikuma','Selamat ya, semoga bahagia']);
   await say(n,c===0?"Wa jazakumullahu khairan. Aamiin ya Rabbal 'alamin.":'Aamiin, terima kasih banyak atas doanya.');
   checkFinale();
@@ -237,8 +208,6 @@ T.bride=async function(n){
   state.bride=true;refreshObjective();
   await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh. Jazakumullahu khairan, {tamu}, sudah berkenan hadir.");
   await say(n,'Mohon maaf bila sambutan kami sederhana. Semoga Allah membalas kebaikanmu.');
-  if(state.bouquet&&!state.gaveBouquet)await offerBouquet(n);
-  else if(state.gaveBouquet)await say(n,'Buket melatinya harum sekali. Terima kasih, ya.');
   checkFinale();
 };
 T.ortu=async function(n,sisi,peran){
@@ -382,7 +351,7 @@ function setProgress(n){if(n>maxChapter())LS.set('uw_ch',String(n));}
 function prep(n){
   const s=state;
   if(n>=2){s.metSalim=s.metDito=s.hasKey=s.gateOpen=true;s.pets=2;}
-  if(n>=3){s.metRina=true;s.melati=3;s.melatiQuest=false;s.bouquet=true;}
+  if(n>=3){s.metRina=true;}
   if(n>=4){s.metRani=true;}
 }
 story.exit=async function(name){
