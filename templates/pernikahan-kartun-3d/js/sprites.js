@@ -323,12 +323,12 @@ const P={
 const SK='#1f1c24',SKD='#0f0d12',DK='#23232b',DKD='#15151b',WH='#f6f3ea',WHD='#d9d3c1',BL='#3f5f8f',BLD='#2d4770';
 Object.assign(P,{
   /* jubah (pria): kopiah putih / songkok hitam / sorban */
-  jubahPutih:{name:'Jubah Putih',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e0b184',boot:'#8a6a3a'},
-  jubahSongkok:{name:'Jubah Songkok',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#8a6a3a'},
-  jubahHitam:{name:'Jubah Hitam',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d9a97c',boot:'#0f0d12',outline:'#4a4757'},
-  jubahSorban:{name:'Jubah Sorban',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'sorban',headC:'#f3f1ea',headD:'#cbc6b4',hair:'#2b2018',skin:'#cf9d70',boot:'#0f0d12',outline:'#4a4757'},
-  jubahBiru:{name:'Jubah Biru',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e3b68a',boot:'#3a2a1a'},
-  jubahBiruSongkok:{name:'Jubah Biru 2',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#3a2a1a'},
+  jubahPutih:{name:'Jubah Putih',beard:'#1b1a1f',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e0b184',boot:'#8a6a3a'},
+  jubahSongkok:{name:'Jubah Songkok',beard:'#1b1a1f',top:WH,topD:WHD,long:2,trim:'#d7c48f',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#8a6a3a'},
+  jubahHitam:{name:'Jubah Hitam',beard:'#1b1a1f',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d9a97c',boot:'#0f0d12',outline:'#4a4757'},
+  jubahSorban:{name:'Jubah Sorban',beard:'#1b1a1f',top:DK,topD:DKD,long:2,trim:'#8a7a5a',head:'sorban',headC:'#f3f1ea',headD:'#cbc6b4',hair:'#2b2018',skin:'#cf9d70',boot:'#0f0d12',outline:'#4a4757'},
+  jubahBiru:{name:'Jubah Biru',beard:'#1b1a1f',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'topi',headC:'#f8f5ee',headD:'#d3ccb9',hair:'#2b2018',skin:'#e3b68a',boot:'#3a2a1a'},
+  jubahBiruSongkok:{name:'Jubah Biru 2',beard:'#1b1a1f',top:BL,topD:BLD,long:2,trim:'#d6c28a',head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d3a174',boot:'#3a2a1a'},
   /* batik & jas */
   batikCoklat:{name:'Batik Cokelat',top:'#7a4a28',topD:'#5a3519',pat:'batik',patC:'#e2b968',bottom:DK,bottomD:DKD,long:0,head:'peci',headC:SK,headD:SKD,hair:'#2b2018',skin:'#d9a97c'},
   batikBiru:{name:'Batik Biru',top:'#2f4a7a',topD:'#1f3358',pat:'batik',patC:'#9fc0e8',bottom:'#2a2e38',bottomD:'#1c1f26',long:0,head:'hair',hair:'#2b2018',hairL:'#4a382a',skin:'#e0b184'},
