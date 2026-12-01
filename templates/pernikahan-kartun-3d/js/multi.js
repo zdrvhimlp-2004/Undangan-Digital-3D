@@ -218,7 +218,7 @@
         (m.history || []).forEach(addLog);
         refreshUI();
         break;
-      case 'join': players.set(m.p.id, m.p); refreshUI(); break;
+      case 'join': players.set(m.p.id, m.p); if (m.p.id !== me) W.sfx.join(); refreshUI(); break;
       case 'leave': occSet(m.id, ''); players.delete(m.id); dropRemote(m.id); refreshUI(); break;
       case 'seat': occSet(m.id, m.seat || ''); break;
       case 'sitno':
@@ -239,6 +239,7 @@
         if (!m.sys) {
           const r = remotes.get(m.id); if (r) showBubble(r, m.m);
           if (m.id !== me && W.modalOpen !== 'mChat') { unread++; bump(); }
+          if (m.id !== me) W.sfx.ping();
         }
         break;
       }
