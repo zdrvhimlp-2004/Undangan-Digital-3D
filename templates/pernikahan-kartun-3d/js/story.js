@@ -8,12 +8,31 @@ const W=window.W,CFG=W.CFG,$=W.$,LS=W.LS;
 const {clamp,rnd,pick,sleep}=W;
 
 const state={metSalim:false,metDito:false,petSet:new Set(),pets:0,hasKey:false,gateOpen:false,
-  metRina:false,melatiQuest:false,melati:0,bouquet:false,gaveBouquet:false,hasanVisits:0,
-  metRani:false,groom:false,bride:false,mc:false,finale:false,chapter:1};
+  metRina:false,hasanVisits:0,
+  metRani:false,groom:false,bride:false,mc:false,finale:false,chapter:1,hallIntro:false};
 const story=W.story={state,talk:{},act:{}};
 const T=story.talk;
 const say=(n,t)=>W.say(n.name,t,n.role);
 const order=['gate','garden','yard','hall'];
+/* ---------------------------------------------------- checkpoint (localStorage) */
+const SAVE_KEY='uw_save_v1';
+const saveSig=()=>[location.pathname.replace(/index\.html$/,''),CFG.pria.nama,CFG.wanita.nama,(CFG.acara.find(a=>a.utama)||CFG.acara[0]).tanggal].join('|');
+function saveGame(){
+  if(!W.started||!W.S||!W.S.id)return;
+  const s={};Object.keys(state).forEach(k=>{if(k!=='petSet')s[k]=state[k];});
+  LS.set(SAVE_KEY,JSON.stringify({v:1,sig:saveSig(),scene:W.S.id,state:s,t:Date.now()}));
+}
+function readSave(){
+  try{const d=JSON.parse(LS.get(SAVE_KEY)||'null');
+    if(!d||d.v!==1||d.sig!==saveSig()||!['gate','garden','yard','hall'].includes(d.scene)||!d.state||typeof d.state!=='object')return null;return d;}catch(e){return null;}
+}
+function applySave(d){
+  Object.keys(state).forEach(k=>{if(k!=='petSet'&&k in d.state&&typeof d.state[k]===typeof state[k])state[k]=d.state[k];});
+  state.petSet=new Set(Array.from({length:Math.max(0,state.pets|0)},()=>({})));
+}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+story.reset=()=>{clearSave();location.reload();};
+window.addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame();});
 const chNames=['Gerbang Walimah','Taman Kelinci','Halaman Walimah','Pelaminan'];
 let pending=null;
 W.onScriptEnd=()=>{const p=pending;pending=null;if(p)setTimeout(p,60);};
@@ -23,7 +42,7 @@ const npcPos=n=>()=>({x:n.x,z:n.z,y:n.y,h:2.95*(n.scale||1)+0.35});
 /* --------------------------------------------------------------- tujuan */
 function refreshObjective(){
   const S=W.S;if(!S)return;const s=state;
-  const items=[];if(s.hasKey&&!s.gateOpen)items.push('Kunci Gerbang');if(s.melatiQuest&&s.melati>0&&s.melati<3)items.push('Melati '+s.melati+'/3');if(s.bouquet&&!s.gaveBouquet)items.push('Buket Melati');
+  const items=[];if(s.hasKey&&!s.gateOpen)items.push('Kunci Gerbang');
   W.setItems(items.map(i=>'• '+i));
   let text='',sub='',tgt=null;
   if(S.id==='gate'){
@@ -36,9 +55,6 @@ function refreshObjective(){
     else{text='Masuk lewat gerbang menuju taman';tgt={x:0,z:-23,y:0,h:3.2};}
   }else if(S.id==='garden'){
     if(!s.metRina){text='Temui Bu Rina di kios bunga';tgt=npcPos(S.rina);}
-    else if(s.melatiQuest&&s.melati<3){text='Cari bunga melati yang berkilau di taman';sub='Terkumpul '+s.melati+'/3. Tanya Mas Bayu bila bingung.';
-      tgt=()=>{let b=null,bd=1e9;S.melati.forEach(m=>{if(m.taken)return;const d=Math.hypot(m.x-W.pos.x,m.z-W.pos.z);if(d<bd){bd=d;b=m;}});return b?{x:b.x,z:b.z,y:W.S.H(b.x,b.z),h:1.8}:null;};}
-    else if(!s.bouquet){text='Kembali ke Bu Rina dengan melatinya';tgt=npcPos(S.rina);}
     else{text='Lanjut ke Halaman Walimah (utara)';tgt={x:0,z:-55,y:0,h:3.4};}
   }else if(S.id==='yard'){
     if(!s.metRani){text='Sapa Mbak Rani, penerima tamu';tgt=npcPos(S.rani);}
@@ -49,6 +65,7 @@ function refreshObjective(){
     else{text='Perjalananmu selesai. Jelajahi pelaminan atau buka kartu undangan';tgt=null;}
   }
   W.setObjective(text,sub,tgt);
+  saveGame();
 }
 story.refresh=refreshObjective;
 
@@ -104,34 +121,18 @@ story.act.gate=function(){
 /* ---------------------------------------------------------- BAB 2: taman */
 T.bayu=async function(n){
   const s=state;
-  if(!s.metRina){await say(n,"Assalamu'alaikum! Hati-hati, kelinci-kelinci itu suka makan tulip saya. Tapi ya, memang lucu sih.");await say(n,'Kalau mau lanjut ke halaman walimah, temui dulu Bu Rina di kios bunga. Beliau sedang butuh bantuan.');return;}
-  if(s.melatiQuest&&s.melati<3){await say(n,'Cari melati? Kata angin tadi pagi, tangkai-tangkai itu terbawa ke tiga arah: satu ke barat di dekat padang, satu ke utara, dan satu ke timur.');await say(n,'Carilah yang berkilau. Lihat juga lingkaran emas di peta kecilmu.');return;}
+  if(!s.metRina){await say(n,"Assalamu'alaikum! Hati-hati, kelinci-kelinci itu suka makan tulip saya. Tapi ya, memang lucu sih.");await say(n,'Kalau mau lanjut ke halaman walimah, temui dulu Bu Rina di kios bunga. Beliau ramah sekali.');return;}
   await say(n,'Taman ini selalu ramai kalau ada walimah. Ayo, jangan lupa lewat terowongan mawar di utara, indah sekali.');
 };
 T.rina=async function(n){
   const s=state;
   if(!s.metRina){
-    s.metRina=true;s.melatiQuest=true;refreshObjective();
-    await say(n,"Alhamdulillah, ada yang datang! Aku Bu Rina, sedang merangkai buket melati untuk kedua mempelai.");
-    await say(n,'Sayang sekali, tiga tangkai melati terbaikku tertiup angin entah ke mana. Maukah {tamu} membantu mencarinya?');
-    await say(n,'Carilah tiga tangkai melati yang berkilau di taman ini. Mas Bayu mungkin tahu arahnya.');
+    s.metRina=true;refreshObjective();
+    await say(n,"Alhamdulillah, ada yang datang! Aku Bu Rina, penjaga kios bunga. Semua bunga di taman ini dirangkai untuk hari bahagia {pria} dan {wanita}.");
+    await say(n,'Silakan menikmati taman, ya. Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Hati-hati, kelincinya suka usil!');
     return;
   }
-  if(!s.bouquet&&s.melati<3){await say(n,'Baru '+s.melati+' tangkai, ya. Cari yang berkilau di sekitar taman, sampai ke ujung-ujungnya.');return;}
-  if(!s.bouquet){
-    s.bouquet=true;s.melatiQuest=false;W.sfx.done();refreshObjective();
-    await say(n,'MasyaAllah, semua melatinya kembali! Terima kasih banyak, {tamu}.');
-    await say(n,'Ini buket melatinya sudah jadi. Maukah kamu menyerahkannya kepada kedua mempelai nanti di pelaminan?');
-    W.toast('Kamu membawa Buket Melati',2.6);
-    await say(n,'Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Hati-hati, kelincinya suka usil!');
-    return;
-  }
-  await say(n,'Jalan ke halaman walimah ada di utara. Jangan lupa buketnya, ya.');
-};
-story.act.melati=function(it){
-  it.taken=true;state.melati++;W.sfx.pickup();W.sparkle(it.x,W.S.H(it.x,it.z)+1,it.z,'#fff2b0',14);
-  if(state.melati>=3){W.sfx.chime();W.toast('Semua melati terkumpul! Kembali ke Bu Rina.',2.8);}else W.toast('Melati terkumpul: '+state.melati+'/3',2);
-  refreshObjective();
+  await say(n,'Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Selamat menikmati taman, {tamu}!');
 };
 T.hasan=async function(n){
   const s=state;s.hasanVisits++;
@@ -205,21 +206,12 @@ story.act.photo=function(){
 };
 story.denyExit=function(which){
   const now=performance.now();if(story._denyT&&now-story._denyT<2500)return;story._denyT=now;
-  if(which==='garden'){W.toast('Bantu Bu Rina mencari melati dulu sebelum melanjutkan.',2.8);W.pos.z+=3.2;}
+  if(which==='garden'){W.toast('Sapa Bu Rina dulu di kios bunga sebelum melanjutkan.',2.8);W.pos.z+=3.2;}
   else{W.toast('Sapa Mbak Rani dulu di meja buku tamu sebelum masuk tenda.',2.8);W.pos.z+=3.2;}
   W.vel.set(0,0,0);
 };
 
 /* ----------------------------------------------------------- BAB 4: hall */
-async function offerBouquet(n){
-  if(!state.bouquet||state.gaveBouquet)return;
-  await say(n,'Itu... buket melati? MasyaAllah, indah sekali.');
-  const c=await W.choose(['Serahkan buket melati','Nanti saja']);
-  if(c===0){
-    state.gaveBouquet=true;W.sfx.done();W.hearts(n.x,n.y+1.8,n.z);W.sparkle(n.x,n.y+1.2,n.z,'#fff2b0',16);refreshObjective();W.toast('Buket diserahkan kepada mempelai',2.4);
-    await say(n,'Terima kasih banyak, {tamu}. Kami terima mewakili kami berdua, dan akan kami simpan dengan baik.');
-  }
-}
 function checkFinale(){
   if(state.finale||!(state.groom&&state.bride&&state.mc))return;
   state.finale=true;refreshObjective();later(finale);
@@ -228,7 +220,6 @@ T.groom=async function(n){
   state.groom=true;refreshObjective();
   await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh, {tamu}. Terima kasih sudah menempuh perjalanan sejauh ini.");
   await say(n,'Semoga hadirmu membawa keberkahan bagi kami berdua.');
-  await offerBouquet(n);
   const c=await W.choose(['Barakallahu lakuma wa baraka alaikuma','Selamat ya, semoga bahagia']);
   await say(n,c===0?"Wa jazakumullahu khairan. Aamiin ya Rabbal 'alamin.":'Aamiin, terima kasih banyak atas doanya.');
   checkFinale();
@@ -237,8 +228,6 @@ T.bride=async function(n){
   state.bride=true;refreshObjective();
   await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh. Jazakumullahu khairan, {tamu}, sudah berkenan hadir.");
   await say(n,'Mohon maaf bila sambutan kami sederhana. Semoga Allah membalas kebaikanmu.');
-  if(state.bouquet&&!state.gaveBouquet)await offerBouquet(n);
-  else if(state.gaveBouquet)await say(n,'Buket melatinya harum sekali. Terima kasih, ya.');
   checkFinale();
 };
 T.ortu=async function(n,sisi,peran){
@@ -278,6 +267,26 @@ async function finale(){
   },S0());
 }
 const S0=()=>null;
+/* skenario masuk tenda: jalan orang pertama menyusuri karpet, lalu Pak Anton menyambut (hanya sekali per perjalanan) */
+async function hallIntro(){
+  if(state.hallIntro)return;state.hallIntro=true;saveGame();
+  const S=W.S,mc=S.mc,gx=0,gz=0.5;let skipped=false,bobT=null;
+  const skipWalk=()=>{if(skipped)return;skipped=true;W.pos.set(gx,S.H(gx,gz),gz);const cm=W.cineMove;W.cineMove=null;cm&&cm.res&&cm.res();};
+  W.cine={skip:skipWalk,onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
+  document.body.classList.add('cine');
+  W.fps=true;W.fpsPitch=-0.03;W.cam.fpK=1;W.sfx.chime();
+  await sleep(1700);
+  if(!skipped){
+    bobT=setInterval(()=>{W.fpsBob=Math.sin(performance.now()/1000*9.5)*0.05;},16);
+    const onPtr=()=>skipWalk();W.canvas.addEventListener('pointerdown',onPtr);
+    await new Promise(res=>{W.cineMove={x:gx,z:gz,stop:0.35,speed:4.0,res};});
+    W.canvas.removeEventListener('pointerdown',onPtr);clearInterval(bobT);W.fpsBob=0;
+  }
+  W.cine.onKey=null;W.cine.skip=null;
+  await W.script(()=>T.mc(mc),mc);
+  W.cine=null;document.body.classList.remove('cine');
+  refreshObjective();
+}
 
 /* --------------------------------------------------------- kartu undangan */
 function pad2(n){return String(n).padStart(2,'0');}
@@ -362,7 +371,7 @@ function setProgress(n){if(n>maxChapter())LS.set('uw_ch',String(n));}
 function prep(n){
   const s=state;
   if(n>=2){s.metSalim=s.metDito=s.hasKey=s.gateOpen=true;s.pets=2;}
-  if(n>=3){s.metRina=true;s.melati=3;s.melatiQuest=false;s.bouquet=true;}
+  if(n>=3){s.metRina=true;}
   if(n>=4){s.metRani=true;}
 }
 story.exit=async function(name){
@@ -370,11 +379,13 @@ story.exit=async function(name){
     yardBack:['garden',{x:0,z:-51,yaw:Math.PI}],yard:['hall',{x:0,z:10,yaw:0}],hallBack:['yard',{x:0,z:-21,yaw:Math.PI}]};
   const m=map[name];if(!m)return;
   await W.loadScene(m[0],m[1]);
+  if(m[0]==='hall')hallIntro();
 };
 story.jump=async function(n){
   W.closeModals();prep(n);
   const sp={gate:{x:0,z:24,yaw:0},garden:{x:0,z:54,yaw:0},yard:{x:0,z:36,yaw:0},hall:{x:0,z:10,yaw:0}}[order[n-1]];
   await W.loadScene(order[n-1],sp);
+  if(order[n-1]==='hall')hallIntro();
 };
 W.openMenu=function(){
   const mx=maxChapter(),list=$('menuList');list.innerHTML='';
@@ -384,7 +395,7 @@ W.openMenu=function(){
     b.addEventListener('click',()=>{if(locked){W.toast('Selesaikan bab sebelumnya dulu',1.8);return;}if(W.S&&W.S.id===id){W.closeModals();return;}story.jump(i+1);});list.appendChild(b);
   });
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
-  const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>location.reload());list.appendChild(r);
+  const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>story.reset());list.appendChild(r);
   $('optNature').value=W.audioOn().nature?'1':'0';$('optSfx').value=W.audioOn().sfx?'1':'0';$('optQ').value=W.quality();
   W.openModal('mMenu');
 };
@@ -396,7 +407,9 @@ $('optQ').addEventListener('change',e=>{W.applyQuality(e.target.value);W.toast('
 W.onSceneReady=function(S,opts){
   setProgress(order.indexOf(S.id)+1);
   if(S.id==='gate'&&state.gateOpen){S.gate.target=1;S.gate.leaves.forEach(l=>{l.ang=l.sd*-1*1.45;l.vel=0;l.piv.rotation.y=l.ang;});}
-  if(S.id==='hall'){W.env.run=!state.finale;}
+  if(S.id==='hall'){W.env.run=!state.finale;if(state.finale)W.setHour(W.eventHour,true);}
+  /* di tenda (pelaminan) kamera selalu orang pertama */
+  W.fps=S.id==='hall';W.cam.fpK=W.fps?1:0;W.fpsBob=0;if(W.fps)W.fpsPitch=-0.03;
   refreshObjective();
 };
 
@@ -424,11 +437,20 @@ async function boot(){
   $('guestName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('goBtn').click();});
   $('guestName').addEventListener('keyup',e=>e.stopPropagation());
   $('goBtn').addEventListener('click',begin);
+  /* ada checkpoint tersimpan -> tawarkan lanjut */
+  {const sv=readSave();
+    if(sv&&(sv.scene!=='gate'||sv.state.metSalim)){
+      resume=sv;const ci=order.indexOf(sv.scene);
+      $('goBtn').textContent='Lanjutkan · Bab '+(ci+1)+' '+chNames[ci];
+      const nb=$('newBtn');nb.style.display='block';
+      nb.addEventListener('click',()=>{clearSave();resume=null;$('goBtn').textContent='Masuk ke Dunia Undangan';nb.style.display='none';});
+    }}
   try{if(document.fonts&&document.fonts.load)await Promise.race([Promise.all([document.fonts.load('700 40px "Playfair Display"'),document.fonts.load('600 14px Poppins')]),W.sleep(1600)]);}catch(e){}
   W.startLoop();
   await W.loadScene('gate',null,{first:true,noCard:true});
   window.__ready=true;
 }
+let resume=null;
 async function begin(){
   const nm=$('guestName').value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,24);
   if(!nm){$('guestName').focus();$('guestName').style.borderColor='#c0584a';return;}
@@ -437,6 +459,17 @@ async function begin(){
   sc.classList.add('hide');document.body.classList.add('playing');
   W.started=true;
   W.env.run=true;
+  /* lanjutkan dari checkpoint: lewati sinematik pembuka */
+  if(resume){
+    applySave(resume);const id=resume.scene;
+    if(id!=='gate'||state.metSalim){
+      const sp={gate:{x:0,z:24,yaw:0},garden:{x:0,z:54,yaw:0},yard:{x:0,z:36,yaw:0},hall:{x:0,z:10,yaw:0}}[id];
+      await W.loadScene(id,sp,{noCard:true});
+      W.toast('Melanjutkan dari Bab '+(order.indexOf(id)+1)+' · '+chNames[order.indexOf(id)],3);
+      if(id==='hall')hallIntro();
+      $('goBtn').disabled=false;return;
+    }
+  }
   await W.loadScene('gate',{x:0,z:24,yaw:0},{noCard:true});
   await intro();
   $('goBtn').disabled=false;

@@ -5,8 +5,8 @@ Undangan pernikahan berupa **dunia kecil yang bisa dijelajahi**, dibuat dengan g
 8 arah pandang) di atas dunia low-poly Three.js, dengan siklus siang-malam, audio sintetis, joystick di HP,
 tombol aksi `E`, dan dialog sinematik dengan teks mengetik.
 
-Tamu "berjalan" menuju acara walimah: bicara dengan warga, membuka gerbang, mengelus kelinci, mengumpulkan
-melati, mengisi buku tamu, lalu sampai di pelaminan dan bertemu kedua mempelai. Di akhir, kartu undangan resmi
+Tamu "berjalan" menuju acara walimah: bicara dengan warga, membuka gerbang, mengelus kelinci,
+mengisi buku tamu, lalu sampai di pelaminan dan bertemu kedua mempelai. Di akhir, kartu undangan resmi
 (tanggal, tempat, hitung mundur, peta, kalender, konfirmasi WhatsApp) terbuka.
 
 Tanpa dependensi dan tanpa langkah build: cukup file statis.
@@ -45,9 +45,15 @@ Google Fonts; bila gagal, tampilan memakai font cadangan.
 | Bab | Scene | Yang terjadi |
 |---|---|---|
 | 1 | **Gerbang Walimah** | Sinematik pembuka (jalan sudut pandang orang pertama) lalu bicara dengan Pak Salim. Kunci gerbang dibawa Dito: elus 2 kelinci, ambil kunci, buka gerbang. |
-| 2 | **Taman Kelinci** | Bu Rina kehilangan 3 tangkai melati. Cari yang berkilau, rangkai buket. Kakek Hasan bercerita tentang mempelai, makna walimah, dan doa. Ada kolam, bebek, ikan koi, kucing, kincir angin, dan ayunan. |
+| 2 | **Taman Kelinci** | Temui Bu Rina di kios bunga (syarat untuk lanjut). Kakek Hasan bercerita tentang mempelai, makna walimah, dan doa. Ada kolam, bebek, ikan koi, kucing, kincir angin, dan ayunan. |
 | 3 | **Halaman Walimah** | Mbak Rani (penerima tamu): informasi acara, **buku tamu**, **konfirmasi kehadiran** lewat WhatsApp. Ada hidangan, kandang kambing, dan photobooth (foto bisa diunduh). |
-| 4 | **Pelaminan** | Sapa mempelai pria, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah)**, orang tua, dan pembawa acara. Serahkan buket melati. Acara "dibuka" tepat pada jam acara dan **kartu undangan** muncul. |
+| 4 | **Pelaminan** | Sapa mempelai pria, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah)**, orang tua, dan pembawa acara. Acara "dibuka" tepat pada jam acara dan **kartu undangan** muncul. |
+
+Tombol di kanan atas tersembunyi secara bawaan (hanya jam yang selalu tampil): tekan tombol kecil **⋯** untuk memunculkan atau menyembunyikannya.
+
+Di dalam tenda (Bab 4) kamera selalu **orang pertama** (geser layar kanan untuk melihat sekeliling). Saat masuk pertama kali ada skenario pembuka: jalan menyusuri karpet lalu disambut Pak Anton, bisa dilewati dengan tombol **Lewati**.
+
+Kemajuan (bab, misi, dan pencapaian) tersimpan otomatis di `localStorage` peramban. Saat undangan dibuka lagi, tombol masuk berubah menjadi **Lanjutkan · Bab N** dan sinematik pembuka dilewati; tombol **Mulai dari awal** menghapus simpanan. Simpanan dipisah per undangan (berdasarkan alamat halaman, nama mempelai, dan tanggal acara).
 
 Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
 

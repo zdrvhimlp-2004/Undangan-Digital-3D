@@ -43,7 +43,14 @@ body.playing #tc{display:flex}
 #clock{font-size:14px;display:flex;gap:7px;align-items:center}
 #clock i{font-style:normal;opacity:.75;font-weight:500;font-size:11.5px}
 #cdown{font-size:11px;font-weight:500;color:#f2e6c9;padding:3px 10px}
-#tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;gap:7px}
+#tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;gap:7px;align-items:center}
+#trMore{display:flex;gap:7px}
+body:not(.topOpen) #trMore{display:none}
+body.topOpen #trMore{animation:trIn .22s ease}
+@keyframes trIn{from{opacity:0;transform:translateX(12px)}}
+.ib.sm{width:32px;height:32px;border-radius:50%;opacity:.75;transition:opacity .2s,background .2s}
+.ib.sm svg{width:18px;height:18px;stroke-width:3.2}
+body.topOpen .ib.sm{opacity:1;background:rgba(201,162,75,.6)}
 body.playing #tr{display:flex}
 .ib{width:38px;height:38px;border-radius:12px;border:0;background:rgba(36,26,46,.58);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .ib:active{background:rgba(201,162,75,.7)}
@@ -79,7 +86,7 @@ body.playing .btn.show{display:flex}
 #btnJump{width:58px;height:58px;right:calc(max(16px,var(--sar)) + 94px);bottom:calc(max(22px,var(--sab)) + 24px)}
 #btnJump svg{width:28px;height:28px}
 #tl,#tc{pointer-events:none}
-body.uihide :is(#tl,#tc,#mini,#btnJump,#joyBase,#joyKnob,#joyHint,#tr .ib:not(#bUI)){display:none!important}
+body.uihide :is(#tl,#tc,#mini,#btnJump,#joyBase,#joyKnob,#joyHint,#tr .ib:not(#bUI):not(#bTop)){display:none!important}
 body.uihide #btnAct{opacity:.9}
 @media (pointer:fine){#btnJump,#btnAct,#joyHint{display:none!important}}
 /* mode skenario (sinematik / dialog): hanya Lewati dan kotak dialog yang tampil */
@@ -151,6 +158,7 @@ body.choosing #cineTxt{min-height:0}
 .go{border:0;border-radius:999px;background:linear-gradient(90deg,#b88a2c,#e2bf62);color:#2d2008;font:700 16px var(--ui);padding:13px 30px;box-shadow:0 5px 0 #8a6718,0 10px 22px rgba(138,103,24,.35);width:100%}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a6718}
 .go:disabled{opacity:.6}
+#newBtn{display:none;margin:12px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
 #sc .tiny{font-size:11px;color:#85735a;margin-top:12px;line-height:1.5}
 #sc .tiny label{display:inline-flex;align-items:center;gap:6px;margin:0 6px}
 @media (max-height:640px){#sc{padding:16px 16px 14px}#sc h1{font-size:28px}#avs{margin-bottom:8px}.av canvas{width:26px;height:38px}#sc .tiny{margin-top:8px}}
@@ -223,11 +231,14 @@ textarea.fld{min-height:90px;resize:vertical}
   <div id="cdown" class="pill"></div>
 </div>
 <div id="tr" class="hud">
-  <button class="ib" id="bMenu" aria-label="Menu" data-ico="menu"></button>
-  <button class="ib" id="bCard" aria-label="Kartu undangan" data-ico="card"></button>
-  <button class="ib" id="bSnd" aria-label="Suara" data-ico="spk"></button>
-  <button class="ib" id="bFs" aria-label="Layar penuh" data-ico="fs"></button>
-  <button class="ib" id="bUI" aria-label="Sembunyikan tombol" data-ico="grid"></button>
+  <div id="trMore">
+    <button class="ib" id="bMenu" aria-label="Menu" data-ico="menu"></button>
+    <button class="ib" id="bCard" aria-label="Kartu undangan" data-ico="card"></button>
+    <button class="ib" id="bSnd" aria-label="Suara" data-ico="spk"></button>
+    <button class="ib" id="bFs" aria-label="Layar penuh" data-ico="fs"></button>
+    <button class="ib" id="bUI" aria-label="Sembunyikan tombol" data-ico="grid"></button>
+  </div>
+  <button class="ib sm" id="bTop" aria-label="Tampilkan tombol" aria-expanded="false" data-ico="dots"></button>
 </div>
 <div id="prompt" class="pill"><span class="key">E</span><span id="ptxt"></span></div>
 <div id="toast" class="pill"></div>
@@ -261,6 +272,7 @@ textarea.fld{min-height:90px;resize:vertical}
   <div class="avlbl">Pilih penampilanmu di dunia undangan</div>
   <div id="avs"></div>
   <button class="go" id="goBtn">Masuk ke Dunia Undangan</button>
+  <button id="newBtn">Mulai dari awal</button>
   <div class="tiny">Perjalanan singkat sekitar 5 menit menuju acara. Bicaralah dengan para warga, bukalah gerbang, dan temukan kejutannya.<br>
     <label><input type="checkbox" id="lowQ"> Mode ringan (hemat baterai)</label>
   </div>
