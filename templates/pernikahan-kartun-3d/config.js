@@ -58,6 +58,12 @@ window.UNDANGAN = {
 
   dresscode: 'Busana muslim dengan nuansa hijau sage, krem, atau putih.',
 
+  /* ---------- tema ----------
+     amplop: warna amplop pembuka di layar awal. Bawaan 'putih'.
+     Pilihan: 'putih', 'biru' (biru muda), 'pink', 'hijau', 'krem', 'lavender',
+     atau kode warna sendiri, misalnya '#cfe8ff'. */
+  tema: { amplop: 'putih' },
+
   /* ---------- kisah (diceritakan Kakek Hasan di taman) ---------- */
   kisah: [
     'Mereka berdua pertama kali bertemu di sebuah majelis ilmu, bukan di tempat yang ramai, melainkan di antara barisan orang yang sama-sama ingin belajar.',

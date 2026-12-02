@@ -17,6 +17,11 @@ Tanpa dependensi dan tanpa langkah build: cukup file statis.
 tautan peta, nomor WhatsApp, kisah, hidangan, dan susunan acara semuanya dibaca dari sana. Data di dalamnya
 hanyalah contoh.
 
+**Warna amplop pembuka.** Layar awal berupa amplop yang diketuk untuk dibuka. Warnanya diatur lewat `tema.amplop`
+di `config.js` (bawaan **putih**): `'putih'`, `'biru'` (biru muda), `'pink'`, `'hijau'`, `'krem'`, `'lavender'`, atau
+kode warna sendiri seperti `'#cfe8ff'` (palet tombolnya dibuat otomatis). Di halaman admin, pilih lewat bulatan warna
+pada kolom cepat **Warna amplop pembuka** saat membuat atau mengedit undangan.
+
 Nama tamu bisa dipersonalisasi lewat tautan:
 
 ```

@@ -80,6 +80,12 @@ label.f{display:block;font:600 12px var(--ui);color:var(--mute);margin:10px 0 3p
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 14px var(--ui);padding:9px 11px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--gold)}
 textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;resize:vertical;white-space:pre}
+/* pemilih warna amplop pembuka */
+.swr{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:4px}
+.swr .sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.18);padding:0;cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.swr .sw.on,.swr input[type=color].on{outline:3px solid var(--gold,#c9a24b);outline-offset:2px}
+.swr input[type=color]{width:38px;height:34px;padding:0;border:2px solid rgba(0,0,0,.18);border-radius:8px;background:none;cursor:pointer}
+.swr .nm{font:600 12.5px var(--ui);color:var(--mute)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 @media (max-width:560px){.two,.three{grid-template-columns:1fr}}
 .chk{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:500}.chk input{width:18px;height:18px}
@@ -406,8 +412,37 @@ const QUICK = [
   ['Mempelai wanita: nama lengkap', 'wanita.nama'], ['Mempelai wanita: panggilan', 'wanita.panggilan'], ['Orang tua mempelai wanita', 'wanita.ortu'],
   ['Nama acara utama', 'acara.@.nama'], ['Tanggal acara utama', 'acara.@.tanggal', 'date'], ['Jam mulai', 'acara.@.mulai', 'time'], ['Jam selesai', 'acara.@.selesai', 'time'],
   ['Tempat acara utama', 'acara.@.tempat'], ['Alamat acara utama', 'acara.@.alamat'],
-  ['Tautan Google Maps', 'mapsUrl', 'url'], ['WhatsApp panitia (awali 62)', 'whatsapp'], ['Dress code', 'dresscode']
+  ['Tautan Google Maps', 'mapsUrl', 'url'], ['WhatsApp panitia (awali 62)', 'whatsapp'], ['Dress code', 'dresscode'],
+  ['Warna amplop pembuka (layar awal)', 'tema.amplop', 'amplop']
 ];
+/* pilihan warna amplop: id preset harus sama dengan ENV_THEMES di js/story.js template; bawaan = putih */
+const AMPLOP = [['putih', 'Putih (bawaan)', '#ffffff'], ['biru', 'Biru muda', '#bfe0f5'], ['pink', 'Pink', '#f4b9c8'], ['hijau', 'Hijau sage', '#bcd6bf'], ['krem', 'Krem emas', '#f1dfb4'], ['lavender', 'Lavender', '#d8c9ee']];
+function amplopField(label, data, ta, err, onChange) {
+  const cur = () => String((data.tema && data.tema.amplop) || 'putih').trim().toLowerCase();
+  const sw = h('div', { class: 'swr' });
+  const name = h('span', { class: 'nm' });
+  const color = h('input', { type: 'color', value: '#ffffff', title: 'Warna lain (pilih sendiri)' });
+  const btns = AMPLOP.map(([k, l, hex]) => {
+    const b = h('button', { type: 'button', class: 'sw', title: l, 'aria-label': l, style: 'background:' + hex, onclick: () => set(k) });
+    sw.appendChild(b); return [k, b];
+  });
+  sw.appendChild(color); sw.appendChild(name);
+  function paint() {
+    const c = cur(), custom = /^#[0-9a-f]{6}$/.test(c);
+    btns.forEach(([k, b]) => b.classList.toggle('on', k === c));
+    color.classList.toggle('on', custom);
+    const p = AMPLOP.find(a => a[0] === c);
+    color.value = custom ? c : (p ? p[2] : '#ffffff');   /* kotak warna ikut menampilkan pilihan sekarang */
+    name.textContent = p ? p[1] : (custom ? 'Warna sendiri ' + c : 'Putih (bawaan)');
+  }
+  function set(v) {
+    if (!data.tema || typeof data.tema !== 'object' || Array.isArray(data.tema)) data.tema = {};
+    data.tema.amplop = v; ta.value = JSON.stringify(data, null, 2); err.textContent = ''; paint(); onChange(true);
+  }
+  color.addEventListener('input', () => set(color.value.toLowerCase()));
+  paint();
+  return { el: h('div', { style: 'grid-column:1/-1' }, h('label', { class: 'f' }, label), sw), sync: paint };
+}
 function refOf(data, path) {          // "acara.@.x" = acara yang bertanda utama
   const parts = path.split('.'); let o = data;
   for (let i = 0; i < parts.length - 1; i++) {
@@ -425,6 +460,7 @@ function dataEditor(data, onChange) {
   const inputs = [];
   const quick = h('div', { class: 'two' });
   QUICK.forEach(([label, path, type]) => {
+    if (type === 'amplop') { const f = amplopField(label, data, ta, err, onChange); inputs.push({ path, sync: f.sync }); quick.appendChild(f.el); return; }
     const r = refOf(data, path); if (!r || (r.o[r.k] != null && typeof r.o[r.k] === 'object')) return;
     const inp = h('input', { type: type || 'text', value: r.o[r.k] == null ? '' : r.o[r.k] });
     inp.addEventListener('input', () => { const rr = refOf(data, path); if (rr) { rr.o[rr.k] = inp.value; } ta.value = JSON.stringify(data, null, 2); err.textContent = ''; onChange(true); });
@@ -437,7 +473,7 @@ function dataEditor(data, onChange) {
       const j = JSON.parse(ta.value);
       if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('Harus berupa objek JSON.');
       Object.keys(data).forEach(k => delete data[k]); Object.assign(data, j);
-      inputs.forEach(({ path, inp }) => { const r = refOf(data, path); inp.value = r && r.o[r.k] != null ? r.o[r.k] : ''; });
+      inputs.forEach(({ path, inp, sync }) => { if (sync) return sync(); const r = refOf(data, path); inp.value = r && r.o[r.k] != null ? r.o[r.k] : ''; });
       err.textContent = ''; onChange(true);
     } catch (e) { err.textContent = 'JSON belum valid: ' + e.message; onChange(false); }
   });

@@ -425,6 +425,31 @@ W.onSceneReady=function(S,opts){
   refreshObjective();
 };
 
+/* ------------------------------------------------------- warna amplop pembuka */
+/* config.js: tema:{amplop:'putih'}  (bawaan putih). Isi bisa nama preset di bawah ATAU kode warna sendiri, mis. '#cfe8ff'. */
+const ENV_THEMES={
+  putih:{body:'#eef1f5',side:'#f6f8fb',bottom:'#ffffff',flap:'#dde4ee',seal:'#d9544a',p1:'#ffffff',p2:'#dfe6f0',pt:'#3b2c48',pts:'none',s1:'#ffffff',s2:'#f0f3f7',ipb:'#d9544a',ipf:'#ffffff',isb:'#dfe6f0',isf:'#3b2c48'},
+  biru:{body:'#bfe0f5',side:'#d3ecfb',bottom:'#e6f5fe',flap:'#8ec9ee',seal:'#3d82c4',p1:'#86c6ef',p2:'#4aa3dd',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#f0f9ff',s2:'#cfe9fa',ipb:'#ffffff',ipf:'#3d82c4',isb:'#6fb8e8',isf:'#ffffff'},
+  pink:{body:'#f4b9c8',side:'#f9cdd8',bottom:'#fbdde5',flap:'#f08aa6',seal:'#d9544a',p1:'#f7a1b8',p2:'#ee7f9c',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#fff0f4',s2:'#f9d3de',ipb:'#ffffff',ipf:'#e8688a',isb:'#f08aa6',isf:'#ffffff'},
+  hijau:{body:'#bcd6bf',side:'#cfe3d1',bottom:'#e0eee1',flap:'#8fb894',seal:'#4f7355',p1:'#9cc7a1',p2:'#6fa676',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#f0f8f1',s2:'#d3e6d5',ipb:'#ffffff',ipf:'#4f7355',isb:'#6fa676',isf:'#ffffff'},
+  krem:{body:'#f1dfb4',side:'#f6e8c6',bottom:'#faf0d8',flap:'#e2bf62',seal:'#b88a2c',p1:'#e8cd82',p2:'#c9a24b',pt:'#2d2008',pts:'none',s1:'#fffaf0',s2:'#f3e4bd',ipb:'#ffffff',ipf:'#8a6718',isb:'#c9a24b',isf:'#ffffff'},
+  lavender:{body:'#d8c9ee',side:'#e5daf5',bottom:'#efe8fa',flap:'#b9a2e0',seal:'#7a5bb5',p1:'#c5b0ea',p2:'#a48ad6',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#f6f1fd',s2:'#e1d5f5',ipb:'#ffffff',ipf:'#7a5bb5',isb:'#a48ad6',isf:'#ffffff'}
+};
+const ENV_ALIAS={white:'putih',putih:'putih',biru:'biru','biru-muda':'biru','biru muda':'biru',blue:'biru',pink:'pink',merah:'pink',hijau:'hijau',sage:'hijau',green:'hijau',krem:'krem',emas:'krem',gold:'krem',lavender:'lavender',ungu:'lavender'};
+function hexRgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
+function mixHex(a,b,t){const A=hexRgb(a),B=hexRgb(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+function deriveEnvTheme(base){   /* palet otomatis dari satu warna */
+  const [r,g,b]=hexRgb(base),lum=(0.299*r+0.587*g+0.114*b)/255,dark=lum<0.62;
+  return {body:mixHex(base,'#ffffff',.35),side:mixHex(base,'#ffffff',.55),bottom:mixHex(base,'#ffffff',.72),flap:base,seal:mixHex(base,'#000000',.3),
+    p1:mixHex(base,'#ffffff',.2),p2:base,pt:dark?'#ffffff':'#3b2c48',pts:dark?'0 2px 0 rgba(59,44,72,.55)':'none',
+    s1:mixHex(base,'#ffffff',.88),s2:mixHex(base,'#ffffff',.6),ipb:'#ffffff',ipf:mixHex(base,'#000000',.3),isb:base,isf:dark?'#ffffff':'#3b2c48'};
+}
+function applyEnvTheme(env){
+  const raw=String((CFG.tema&&CFG.tema.amplop)||'putih').trim().toLowerCase();
+  const T=ENV_THEMES[ENV_ALIAS[raw]||'']||(/^#[0-9a-f]{6}$/.test(raw)?deriveEnvTheme(raw):ENV_THEMES.putih);
+  Object.keys(T).forEach(k=>env.style.setProperty('--e-'+k,T[k]));
+}
+
 /* ------------------------------------------------------- layar awal & boot */
 const sc=$('start');
 function fmtWhen(){return W.EV.fmtTgl(W.EV.main)+' · '+W.EV.fmtJam(W.EV.main);}
@@ -452,6 +477,7 @@ async function boot(){
   $('goBtn').addEventListener('click',begin);
   /* ---- amplop pembuka: ketuk -> surat terbuka -> 'Jelajahi Dunia' atau 'Langsung Buka Surat' ---- */
   {const stt=$('start'),env=$('env'),gname=readGuest()||LS.get('uw_name')||'';
+   applyEnvTheme(env);
    $('evNames').textContent=CFG.pria.panggilan+' & '+CFG.wanita.panggilan;
    $('evDate').textContent=W.EV.fmtTgl(W.EV.main);
    $('evTo').textContent=gname?'Kepada Yth. '+gname:'Kepada Yth. Bapak/Ibu/Saudara/i';
