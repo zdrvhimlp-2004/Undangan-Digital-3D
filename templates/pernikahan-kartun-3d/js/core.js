@@ -977,7 +977,7 @@ function setTopOpen(on){document.body.classList.toggle('topOpen',on);$('bTop').s
 $('bTop').addEventListener('click',()=>setTopOpen(!document.body.classList.contains('topOpen')));
 /* popup ⋯ menutup: ketuk di luar, tekan Esc, atau memilih menu/kartu/layar penuh */
 document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('topOpen')&&!e.target.closest('#tr'))setTopOpen(false);},true);
-addEventListener('keydown',e=>{if(e.code==='Escape'&&document.body.classList.contains('topOpen'))setTopOpen(false);});
+addEventListener('keydown',e=>{if(e.code==='Escape'&&document.body.classList.contains('topOpen')){setTopOpen(false);e.stopPropagation();e.preventDefault();}},true);   /* Esc dengan popup terbuka: hanya menutup popup (bukan membuka menu) */
 ['bMenu','bCard','bFs'].forEach(id=>$(id).addEventListener('click',()=>setTopOpen(false)));
 /* suara untuk setiap tombol: pakai fase tangkap agar tidak terhalang stopPropagation tombol permainan */
 const CLICK_SEL='button,.btn,#prompt,[role=button],select,.chk';
