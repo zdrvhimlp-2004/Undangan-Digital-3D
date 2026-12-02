@@ -453,14 +453,15 @@ function dialogCam(npc){
   W.camFocus={x:(W.pos.x+npc.x)/2,z:(W.pos.z+npc.z)/2,lift:0.7};   /* lift: bingkai agak naik supaya tidak tertutup kotak dialog */
   st.faceX=dx/s;st.faceZ=dz/s;                                    /* kamu menghadap lawan bicara */
 }
-/* bidikan dialog 'dekat': kamera rendah tepat di belakang kepala pemain (sedikit ke samping), menatap kepala lawan bicara.
-   Terasa seperti orang pertama, tetapi punggung/bahu karaktermu tetap terlihat di tepi bingkai. W.dialogShot='fps' mengembalikan orang pertama murni. */
+/* bidikan dialog 'dekat': kamera MAJU meluncur sampai sedikit di depan karakter (setinggi mata), menatap kepala lawan bicara.
+   Karakter jadi di belakang kamera (tidak terlihat) tanpa pop: sprite memudar halus saat kamera mendekat (lihat playerBB di bawah).
+   W.dialogShot='fps' = orang pertama murni (langsung ganti kamera); 'bahu' tidak ada lagi. */
 W.dialogShot='dekat';
 function dialogCamNear(npc){
   const dx=npc.x-W.pos.x,dz=npc.z-W.pos.z,s=Math.hypot(dx,dz)||1;
-  const base=Math.atan2(-dx/s,-dz/s),sg=Math.sin(cam.yaw-base)>=0?1:-1,back=2.7,fd=s*0.85;
-  cam.yawT=base+sg*0.26;
-  cam.distT=fd+back;cam.pitchT=0.14;
+  const fd=s*0.85,dist=fd-0.3;                                   /* kamera = posisi pemain + 0.3 ke arah lawan bicara */
+  cam.yawT=Math.atan2(-dx/s,-dz/s);
+  cam.distT=dist;cam.pitchT=Math.asin(clamp(0.3/dist,0,0.5));    /* tinggi kamera = tinggi mata (1.6) */
   W.camFocus={x:W.pos.x+dx/s*fd,z:W.pos.z+dz/s*fd,lift:-0.35};   /* lift negatif: bidikan naik ke kepala lawan bicara */
   st.faceX=dx/s;st.faceZ=dz/s;
 }
@@ -490,7 +491,7 @@ W.script=async function(fn,npc){
     shot();}
   document.body.classList.add('talking');
   try{
-    if(npc){await stepBackFrom(npc,fpsShot?TALK_DIST_FPS:(W.dialogShot==='dekat'?3.0:TALK_DIST));shot();sfx.greet(D.pitch);}
+    if(npc){await stepBackFrom(npc,fpsShot?TALK_DIST_FPS:(W.dialogShot==='dekat'?3.6:TALK_DIST));shot();sfx.greet(D.pitch);}
     await fn();
   }catch(e){if(e!==ABORT)console.error(e);}
   finally{
@@ -1196,7 +1197,8 @@ function update(dt){
     st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;st.sitK=(st.sitK||0)+((W.seat?1:0)-(st.sitK||0))*damp(10,dt);const sk=st.sitK;
     const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
     playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.19*sk;playerBB.mesh.position.x+=(st.sfx||0)*SIT_FWD*sk;playerBB.mesh.position.z+=(st.sfz||0)*SIT_FWD*sk;   /* badan sedikit di depan sandaran */   /* pinggul tepat di permukaan dudukan (0,6) */playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
-    playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
+    playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);{const cd=Math.hypot(camera.position.x-pos.x,camera.position.z-pos.z),fo=clamp((cd-0.5)/0.9,0,1);   /* memudar halus saat kamera mendekat/menembus badan (bukan hilang mendadak) */
+      playerBB.mat.transparent=fo<1;playerBB.mat.opacity=fo;playerBB.mesh.visible=W.started&&cam.fpK<0.5&&fo>0.02;}
   }
 
   /* ----- entitas scene ----- */
