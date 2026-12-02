@@ -492,10 +492,9 @@ async function boot(){
   /* ada checkpoint tersimpan -> tawarkan lanjut */
   {const sv=readSave();
     if(sv&&(sv.scene!=='gate'||sv.state.metSalim)){
-      resume=sv;const ci=order.indexOf(sv.scene);
-      $('goBtn').textContent='Lanjutkan · '+chNames[ci];
+      resume=sv;
       const nb=$('newBtn');nb.style.display='block';
-      nb.addEventListener('click',()=>{clearSave();resume=null;$('goBtn').textContent='Masuk ke Dunia Undangan';nb.style.display='none';});
+      nb.addEventListener('click',()=>{clearSave();resume=null;nb.style.display='none';});
     }}
   window.__ld(55,'Memuat huruf…');
   try{if(document.fonts&&document.fonts.load)await Promise.race([Promise.all([document.fonts.load('700 40px "Playfair Display"'),document.fonts.load('600 14px Poppins')]),W.sleep(1600)]);}catch(e){}

@@ -169,10 +169,11 @@ body.choosing #cineTxt{min-height:0}
 .go{border:0;border-radius:999px;background:linear-gradient(90deg,#b88a2c,#e2bf62);color:#2d2008;font:700 16px var(--ui);padding:13px 30px;box-shadow:0 5px 0 #8a6718,0 10px 22px rgba(138,103,24,.35);width:100%}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a6718}
 .go:disabled{opacity:.6}
-#backEnv{display:block;margin:10px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
+#backEnv{display:block;margin:10px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:none;padding:6px 10px}
 /* ---------- layar awal: amplop kartun ---------- */
 #start:not(.go-sc) #sc{display:none}
-#start.go-sc #env{display:none}
+#start.go-sc #env,#start.go-sc #env *{visibility:hidden!important}
+#start.go-sc #env{position:absolute;left:0;top:0;pointer-events:none}   /* disembunyikan (bukan display:none) agar animasi amplop tidak mengulang saat kembali ke surat */
 #start.go-sc #sc{animation:mPop .4s cubic-bezier(.18,.9,.32,1.15)}
 /* warna amplop & tombolnya: variabel di bawah ini diisi dari config.js (tema.amplop, lihat story.js). Bawaan = putih. */
 #env{--e-body:#eef1f5;--e-side:#f6f8fb;--e-bottom:#ffffff;--e-flap:#dde4ee;--e-seal:#d9544a;--e-p1:#ffffff;--e-p2:#dfe6f0;--e-pt:#3b2c48;--e-pts:none;--e-s1:#ffffff;--e-s2:#f0f3f7;--e-ipb:#d9544a;--e-ipf:#ffffff;--e-isb:#dfe6f0;--e-isf:#3b2c48}
@@ -223,7 +224,7 @@ body.choosing #cineTxt{min-height:0}
 @keyframes evBurst{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.1) rotate(var(--r));opacity:0}}
 @media (prefers-reduced-motion:reduce){#envBtn,#envBtn .e-seal,#env .ev-hint .tap{animation:none!important}}
 @media (max-height:620px){#env .ev-top{height:100px;padding-bottom:10px}#env .ev-hint{margin-top:14px}}
-#newBtn{display:none;margin:12px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
+#newBtn{display:none;margin:12px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:none;padding:6px 10px}
 #sc .tiny{font-size:11px;color:#85735a;margin-top:12px;line-height:1.5}
 #sc .tiny label{display:inline-flex;align-items:center;gap:6px;margin:0 6px}
 @media (max-height:640px){#sc{padding:16px 16px 14px}#sc h1{font-size:28px}#avs{margin-bottom:8px}.av canvas{width:26px;height:38px}#sc .tiny{margin-top:8px}}
@@ -405,7 +406,7 @@ setTimeout(function(){if(!document.body.classList.contains('booted'))window.__bo
   <div class="guest"><label for="guestName">Kepada Yth. Bapak/Ibu/Saudara/i</label><input id="guestName" maxlength="24" autocomplete="off" placeholder="Tulis namamu"></div>
   <div class="avlbl">Pilih penampilanmu di dunia undangan</div>
   <div id="avs"></div>
-  <button class="go" id="goBtn">Masuk ke Dunia Undangan</button>
+  <button class="go" id="goBtn">Jelajahi Dunia</button>
   <button id="newBtn">Mulai dari awal</button>
   <button id="backEnv">&larr; Kembali ke surat</button>
   <div class="tiny">Perjalanan singkat sekitar 5 menit menuju acara. Bicaralah dengan para warga, bukalah gerbang, dan temukan kejutannya.<br>
