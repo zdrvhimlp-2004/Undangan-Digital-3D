@@ -37,7 +37,7 @@ Sprite sendiri bisa **diunggah** (PNG/WebP/JPEG, maks 800 KB): satu gambar karak
 `undangan/<alamat>/assets/karakter/`. Unggah hanya tersedia untuk undangan yang sudah dibuat (bukan demo).
 Undangan yang dibuat dari versi template lama belum punya dukungan ini; buat ulang dari template terbaru.
 
-**Air Terjun (tempat bonus).** Di luar jalur empat bab ada scene `falls`: kolam di kaki air terjun yang dalam, jadi tamu
+**Air Terjun (tempat bonus).** Di luar jalur utama ada scene `falls`: kolam di kaki air terjun yang dalam, jadi tamu
 **berenang** di sana (air lebih dalam dari 0,85 = berenang; badan tenggelam sebatas bahu, kecepatan melambat, ada riak dan
 percikan). Lompat dari batu di sisi barat untuk terjun. Pintunya lewat jalan setapak di sudut timur laut Taman Kelinci
 (papan "Air Terjun"). Scene lain bisa dibuat berenang juga: cukup beri
@@ -49,7 +49,7 @@ di gerbang dan tenda, latar pelaminan, nama NPC mempelai dan orang tua, judul ta
 dialog `{pria} {wanita} {ayah_pria} {ibu_pria} {ayah_wanita} {ibu_wanita}`. Di halaman admin, buka *Undangan > Data > Kolom cepat*:
 nama lengkap, panggilan, ayah, ibu, dan teks orang tua tiap mempelai bisa diubah lalu disimpan; muat ulang undangan untuk melihatnya.
 `pria.ayah`/`pria.ibu` (dan `wanita.*`) boleh dikosongkan: nama diambil dari teks `ortu` ("Bapak X & Ibu Y"). Rupa karakter mempelai
-dan orang tua diatur di *Karakter (NPC)*. Tidak ada menu lompat bab: tamu berjalan sendiri dari satu tempat ke tempat berikutnya.
+dan orang tua diatur di *Karakter (NPC)*. Tidak ada menu lompat tempat: tamu berjalan sendiri dari satu tempat ke tempat berikutnya.
 
 Nama tamu bisa dipersonalisasi lewat tautan:
 
@@ -57,7 +57,7 @@ Nama tamu bisa dipersonalisasi lewat tautan:
 https://domainmu/index.html?to=Budi+Santoso
 ```
 
-Jam di dalam dunia adalah **simulasi menuju jam acara**: Bab 1 dimulai 3 jam sebelum acara dan Bab 4 tepat pada
+Jam di dalam dunia adalah **simulasi menuju jam acara**: Gerbang Walimah dimulai 3 jam sebelum acara dan Pelaminan tepat pada
 jam acara (jika acara sore atau malam, langitnya ikut senja atau malam dan lampu-lampu menyala).
 Hitung mundur di layar memakai tanggal asli acara.
 
@@ -76,7 +76,7 @@ Google Fonts; bila gagal, tampilan memakai font cadangan.
 
 ## Skenario
 
-| Bab | Scene | Yang terjadi |
+| Urutan | Tempat | Yang terjadi |
 |---|---|---|
 | 1 | **Gerbang Walimah** | Sinematik pembuka (jalan sudut pandang orang pertama) lalu bicara dengan Pak Salim. Kunci gerbang dibawa Dito: elus 2 kelinci, ambil kunci, buka gerbang. |
 | 2 | **Taman Kelinci** | Temui Bu Rina di kios bunga (syarat untuk lanjut). Kakek Hasan bercerita tentang mempelai, makna walimah, dan doa. Ada kolam, bebek, ikan koi, kucing, kincir angin, dan ayunan. |
@@ -85,15 +85,15 @@ Google Fonts; bila gagal, tampilan memakai font cadangan.
 
 Tombol di kanan atas tersembunyi secara bawaan (hanya jam yang selalu tampil): tekan tombol kecil **⋯** untuk memunculkan atau menyembunyikannya.
 
-Di dalam tenda (Bab 4) kamera selalu **orang pertama** (geser layar kanan untuk melihat sekeliling). Saat masuk pertama kali ada skenario pembuka: jalan menyusuri karpet lalu disambut Pak Anton, bisa dilewati dengan tombol **Lewati**.
+Di dalam tenda (Pelaminan) kamera selalu **orang pertama** (geser layar kanan untuk melihat sekeliling). Saat masuk pertama kali ada skenario pembuka: jalan menyusuri karpet lalu disambut Pak Anton, bisa dilewati dengan tombol **Lewati**.
 
-Kemajuan (bab, misi, dan pencapaian) tersimpan otomatis di `localStorage` peramban. Saat undangan dibuka lagi, tombol masuk berubah menjadi **Lanjutkan · Bab N** dan sinematik pembuka dilewati; tombol **Mulai dari awal** menghapus simpanan. Simpanan dipisah per undangan (berdasarkan alamat halaman, nama mempelai, dan tanggal acara).
+Kemajuan (tempat, misi, dan pencapaian) tersimpan otomatis di `localStorage` peramban. Saat undangan dibuka lagi, tombol masuk berubah menjadi **Lanjutkan · nama tempat** dan sinematik pembuka dilewati; tombol **Mulai dari awal** menghapus simpanan. Simpanan dipisah per undangan (berdasarkan alamat halaman, nama mempelai, dan tanggal acara).
 
 Kursi di meja tamu (halaman dan tenda) bisa **diduduki**: dekati kursi lalu tekan **Aksi/E** ("Duduk"). Saat duduk, karakter menghadap meja; geser joystick, tekan WASD/Spasi, atau tekan Aksi lagi ("Berdiri") untuk bangun. Di room tamu (server.js), satu kursi hanya bisa diduduki satu tamu: kursi yang terisi menampilkan "Kursi sedang dipakai", dan bila dua tamu menekan bersamaan, server memilih yang pertama.
 
 Ada 37 pilihan penampilan di layar awal (kakek dan nenek bertongkat, koko, sarung, jubah putih/hitam/biru dengan kopiah, songkok, atau sorban, batik, jas, baju hitam/putih, cadar hitam/biru, hijab dan gamis). Setiap tombol yang disentuh mengeluarkan suara (ikut sakelar "Efek suara").
 
-Menu (ikon ☰) memuat pilihan pindah bab yang sudah dibuka, kartu undangan, dan pengaturan suara alam, efek suara, serta kualitas.
+Menu (ikon ☰) memuat kartu undangan dan pengaturan suara alam, efek suara, serta kualitas.
 
 ## Kontrol
 

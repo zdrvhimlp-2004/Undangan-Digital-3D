@@ -392,7 +392,8 @@ const ICO={
   fs:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   hand:'<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   jump:'<path d="M6 12l6-6 6 6M6 19l6-6 6 6"/>',
-  dots:'<path d="M6 12h.01M12 12h.01M18 12h.01"/>'
+  dots:'<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.4 6.5C3.7 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'
 };
 function svg(n){return '<svg viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';}
 document.querySelectorAll('[data-ico]').forEach(el=>{el.innerHTML=svg(el.dataset.ico);});
@@ -518,7 +519,7 @@ function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
 document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('pointerdown',e=>{e.stopPropagation();});m.addEventListener('click',e=>{if(e.target===m&&m.id!=='mCard')closeModals();});});
-['bMenu','bCard','bSnd','bFs','bUI','bTop','btnAct','btnJump'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
+['bMenu','bCard','bSnd','bFs','bUI','bTop','bHud','btnAct','btnJump'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
 $('mini').addEventListener('pointerdown',e=>e.stopPropagation());
 $('prompt').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();if(W.started)interact();});
 
@@ -968,6 +969,10 @@ applySndIcon();
 $('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
 function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Buka tombol ⋯ di kanan atas lalu tekan ikon kotak untuk menampilkan lagi.',3);}
 $('bUI').addEventListener('click',toggleUI);
+/* tombol mata: tampilkan/sembunyikan peta, misi, nama tempat, dan tulisan di bawah jam (pilihan diingat) */
+function applyHud(){const off=document.body.classList.contains('hudhide'),b=$('bHud');b.innerHTML=svg(off?'eyeoff':'eye');b.classList.toggle('on',off);b.setAttribute('aria-label',off?'Tampilkan info layar':'Sembunyikan info layar');}
+document.body.classList.toggle('hudhide',LS.get('uw_hud')==='1');applyHud();
+$('bHud').addEventListener('click',()=>{const off=document.body.classList.toggle('hudhide');LS.set('uw_hud',off?'1':'0');applyHud();W.toast(off?'Peta, misi, dan nama tempat disembunyikan':'Peta, misi, dan nama tempat ditampilkan',1.8);});
 $('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');});
 /* suara untuk setiap tombol: pakai fase tangkap agar tidak terhalang stopPropagation tombol permainan */
 const CLICK_SEL='button,.btn,#prompt,[role=button],select,.chk';

@@ -3,7 +3,7 @@
    Setiap scene dibangun saat dimasuki dan dibuang (geometri, material,
    tekstur) saat ditinggalkan. Prop berulang memakai InstancedMesh dan
    semua bayangan makhluk memakai satu InstancedMesh, sehingga ringan.
-   Bab 1 Gerbang · Bab 2 Taman Kelinci · Bab 3 Halaman Walimah · Bab 4 Pelaminan
+   Gerbang Walimah · Taman Kelinci · Halaman Walimah · Pelaminan (+ Air Terjun sebagai tempat bonus)
    ===================================================================== */
 (function(){
 'use strict';
@@ -210,7 +210,7 @@ function flowerArch(S,x,z,rot,w,h,opt){
    BAB 1 — GERBANG WALIMAH
    ======================================================================= */
 W.scenes.gate={
-  chapterTitle:'Bab 1 · Gerbang Walimah',card:['Bab 1','Gerbang Walimah','Jalan menuju hari bahagia'],hourBefore:3,
+  chapterTitle:'Gerbang Walimah',card:['','Gerbang Walimah','Jalan menuju hari bahagia'],hourBefore:3,
   spawn:{x:0,z:30,yaw:0},camDist:14.5,menuOrbit:34,menuHeight:13,menuCenter:{x:0,z:-4},
   build(S){
     const rng=mulberry32(11);
@@ -315,7 +315,7 @@ W.scenes.gate={
    BAB 2 — TAMAN KELINCI
    ======================================================================= */
 W.scenes.garden={
-  chapterTitle:'Bab 2 · Taman Kelinci',card:['Bab 2','Taman Kelinci','Tempat bunga dan kelinci bermain'],hourBefore:2,
+  chapterTitle:'Taman Kelinci',card:['','Taman Kelinci','Tempat bunga dan kelinci bermain'],hourBefore:2,
   spawn:{x:0,z:54,yaw:0},camDist:14.5,menuOrbit:34,menuHeight:13,
   build(S){
     const rng=mulberry32(23);
@@ -446,7 +446,7 @@ W.scenes.garden={
    BAB 3 — HALAMAN WALIMAH
    ======================================================================= */
 W.scenes.yard={
-  chapterTitle:'Bab 3 · Halaman Walimah',card:['Bab 3','Halaman Walimah','Para tamu mulai berdatangan'],hourBefore:1,
+  chapterTitle:'Halaman Walimah',card:['','Halaman Walimah','Para tamu mulai berdatangan'],hourBefore:1,
   spawn:{x:0,z:36,yaw:0},camDist:14,menuOrbit:36,menuHeight:14,menuCenter:{x:0,z:-4},
   build(S){
     const rng=mulberry32(37);
@@ -559,7 +559,7 @@ W.scenes.yard={
    BAB 4 — PELAMINAN
    ======================================================================= */
 W.scenes.hall={
-  chapterTitle:'Bab 4 · Pelaminan',card:['Bab 4','Pelaminan',"Walimatul 'Urs {pria} & {wanita}"],hourBefore:0.3,
+  chapterTitle:'Pelaminan',card:['','Pelaminan',"Walimatul 'Urs {pria} & {wanita}"],hourBefore:0.3,
   spawn:{x:0,z:10,yaw:0},camDist:12,camPitch:0.5,menuOrbit:26,menuHeight:12,menuCenter:{x:0,z:0},
   build(S){
     const rng=mulberry32(51);
@@ -669,7 +669,7 @@ W.scenes.hall={
    Air dalam (> 0.85) membuat pemain berenang (lihat core.js: S.waterAt). Lompat dari batu di sisi barat untuk terjun.
    ======================================================================= */
 W.scenes.falls={
-  chapterTitle:'Air Terjun',card:['Bonus','Air Terjun','Kolam jernih untuk berenang'],hourAt:13,
+  chapterTitle:'Air Terjun',card:['','Air Terjun','Kolam jernih untuk berenang'],hourAt:13,
   spawn:{x:0,z:42,yaw:0},camDist:13,camPitch:0.3,menuOrbit:34,menuHeight:14,
   build(S){
     const rng=mulberry32(77);

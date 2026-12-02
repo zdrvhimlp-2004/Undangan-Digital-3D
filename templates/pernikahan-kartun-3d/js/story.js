@@ -491,7 +491,7 @@ async function boot(){
   {const sv=readSave();
     if(sv&&(sv.scene!=='gate'||sv.state.metSalim)){
       resume=sv;const ci=order.indexOf(sv.scene);
-      $('goBtn').textContent='Lanjutkan · Bab '+(ci+1)+' '+chNames[ci];
+      $('goBtn').textContent='Lanjutkan · '+chNames[ci];
       const nb=$('newBtn');nb.style.display='block';
       nb.addEventListener('click',()=>{clearSave();resume=null;$('goBtn').textContent='Masuk ke Dunia Undangan';nb.style.display='none';});
     }}
@@ -515,7 +515,7 @@ async function begin(){
     if(id!=='gate'||state.metSalim){
       const sp={gate:{x:0,z:24,yaw:0},garden:{x:0,z:54,yaw:0},yard:{x:0,z:36,yaw:0},hall:{x:0,z:10,yaw:0}}[id];
       await W.loadScene(id,sp,{noCard:true});
-      W.toast('Melanjutkan dari Bab '+(order.indexOf(id)+1)+' · '+chNames[order.indexOf(id)],3);
+      W.toast('Melanjutkan dari '+chNames[order.indexOf(id)],3);
       if(id==='hall')hallIntro();
       $('goBtn').disabled=false;return;
     }
@@ -530,7 +530,7 @@ async function intro(){
   let skipped=false,bobT=null;   /* dideklarasikan lebih awal: tombol lewati bisa ditekan sebelum jalan dimulai */
   W.cine={skip:()=>skipWalk(),onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
   document.body.classList.add('cine');
-  W.chapterCard('Bab 1','Gerbang Walimah',"Perjalanan menuju walimatul 'urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan);
+  W.chapterCard('','Gerbang Walimah',"Perjalanan menuju walimatul 'urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan);
   const start={x:0,z:22.5};W.pos.set(start.x,S.H(start.x,start.z),start.z);W.vel.set(0,0,0);
   const gx=n.x,gz=n.z+4.6,dx=gx-start.x,dz=gz-start.z,dl=Math.hypot(dx,dz);
   W.cam.yaw=W.cam.yawT=Math.atan2(-dx/dl,-dz/dl);W.st.faceX=dx/dl;W.st.faceZ=dz/dl;

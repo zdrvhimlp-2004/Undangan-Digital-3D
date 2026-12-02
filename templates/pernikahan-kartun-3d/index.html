@@ -43,7 +43,11 @@ body.playing #tc{display:flex}
 #clock{font-size:14px;display:flex;gap:7px;align-items:center}
 #clock i{font-style:normal;opacity:.75;font-weight:500;font-size:11.5px}
 #cdown{font-size:11px;font-weight:500;color:#f2e6c9;padding:3px 10px}
-#tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;gap:7px;align-items:center}
+#tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;flex-direction:column;gap:7px;align-items:flex-end}
+#trRow{display:flex;gap:7px;align-items:center}
+#bHud.on{opacity:1;background:rgba(201,162,75,.6)}
+/* tombol mata: sembunyikan peta, misi, nama tempat, dan tulisan di bawah jam */
+body.hudhide :is(#mini,#chapPill,#objPill,#itemPill,#cdown){display:none!important}
 #trMore{display:flex;gap:7px}
 body:not(.topOpen) #trMore{display:none}
 body.topOpen #trMore{animation:trIn .22s ease}
@@ -96,12 +100,12 @@ body:is(.cine,.talking) :is(#tl,#tc,#tr,#mini,#btnAct,#btnJump,#joyBase,#joyKnob
   .ib{width:34px;height:34px;border-radius:11px}#tr{gap:5px}
   #chapPill{max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:5px 10px}
   #tl{max-width:calc(100vw - 150px)}
-  #tc{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 46px);transform:none;align-items:flex-end}
+  #tc{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 86px);transform:none;align-items:flex-end}
   #clock i{display:none}
   #cdown .full{display:none}#cdown .short{display:inline}
-  #mini{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 102px)}
+  #mini{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 152px)}
 }
-@media (max-height:520px){#mini{width:76px;height:76px;top:calc(max(10px,var(--sat)) + 96px)}}
+@media (max-height:520px){#mini{width:76px;height:76px;top:calc(max(10px,var(--sat)) + 140px)}}
 #hintKeys{position:fixed;left:50%;bottom:max(10px,var(--sab));transform:translateX(-50%);z-index:3;font-size:11px;font-weight:500;opacity:.8;display:none;max-width:90vw;text-align:center;white-space:normal}
 body.playing.fine #hintKeys{display:block}
 body.uihide #hintKeys{display:none!important}
@@ -131,6 +135,7 @@ body.choosing #cineTxt{min-height:0}
 /* ---------- judul bab ---------- */
 #chap{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;opacity:0;transition:opacity .9s;font-family:var(--disp);text-shadow:0 3px 22px rgba(0,0,0,.65)}
 #chap.show{opacity:1}
+#chap small:empty{display:none}
 #chap small{font:600 13px var(--ui);letter-spacing:5px;color:var(--gold2);text-transform:uppercase}
 #chap b{font-size:min(9vw,52px);line-height:1.15;margin:8px 0 6px;font-weight:700;color:#fff}
 #chap span{font:500 14px var(--ui);color:#f0e4c8;letter-spacing:.6px}
@@ -321,6 +326,7 @@ textarea.fld{min-height:90px;resize:vertical}
   <div id="cdown" class="pill"></div>
 </div>
 <div id="tr" class="hud">
+  <div id="trRow">
   <div id="trMore">
     <button class="ib" id="bMenu" aria-label="Menu" data-ico="menu"></button>
     <button class="ib" id="bCard" aria-label="Kartu undangan" data-ico="card"></button>
@@ -329,6 +335,8 @@ textarea.fld{min-height:90px;resize:vertical}
     <button class="ib" id="bUI" aria-label="Sembunyikan tombol" data-ico="grid"></button>
   </div>
   <button class="ib sm" id="bTop" aria-label="Tampilkan tombol" aria-expanded="false" data-ico="dots"></button>
+  </div>
+  <button class="ib sm" id="bHud" aria-label="Sembunyikan info layar" data-ico="eye"></button>
 </div>
 <div id="prompt" class="pill"><span class="key">E</span><span id="ptxt"></span></div>
 <div id="toast" class="pill"></div>
