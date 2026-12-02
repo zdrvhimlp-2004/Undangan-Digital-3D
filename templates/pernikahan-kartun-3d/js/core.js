@@ -40,7 +40,7 @@ W.guest='Tamu Undangan';
 W.tpl=function(s){
   const ev=MAIN;
   return String(s).replace(/\{(\w+)\}/g,(m,k)=>({
-    tamu:W.guest,pria:CFG.pria.panggilan,wanita:CFG.wanita.panggilan,
+    tamu:W.guest,pria:CFG.pria.panggilan,wanita:CFG.wanita.panggilan,pria_depan:CFG.pria.nama.split(' ')[0],wanita_depan:CFG.wanita.nama.split(' ')[0],
     pria_lengkap:CFG.pria.nama,wanita_lengkap:CFG.wanita.nama,
     tanggal:fmtTgl(ev),jam:fmtJam(ev),tempat:ev.tempat,alamat:ev.alamat
   }[k]??m));
@@ -426,23 +426,34 @@ function updDialog(dt){
     if(D.chars>=D.full.length){D.state='wait';sfx.next();}}
 }
 let camEase=0;   /* detik tersisa: kamera bergerak lebih lambat/halus (setelah dialog selesai) */
-/* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
-function faceNpc(npc){
+/* bidikan dialog BERGANTIAN: dialog ke-1 kamera samping (kamu dan NPC sama-sama terlihat), ke-2 close-up orang pertama, ke-3 samping lagi, dst.
+   Di FPS sprite-mu disembunyikan hanya di layarmu sendiri; pemain lain tetap melihat karaktermu (posisi dikirim terlepas dari mode kamera). */
+let shotFps=false;
+function faceNpc(npc){   /* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
   const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
   cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));
 }
+/* kamera dialog samping: kamu DAN lawan bicara sama-sama terlihat */
+function dialogCam(npc){
+  const dx=npc.x-W.pos.x,dz=npc.z-W.pos.z,s=Math.hypot(dx,dz)||1;
+  const px=-dz/s,pz=dx/s,sg=(px*Math.sin(cam.yaw)+pz*Math.cos(cam.yaw))>=0?1:-1;   /* sisi yang paling dekat dengan arah kamera sekarang */
+  cam.yawT=Math.atan2(px*sg,pz*sg);
+  cam.distT=clamp(5.5+s*1.15,6.6,10);cam.pitchT=0.2;
+  W.camFocus={x:(W.pos.x+npc.x)/2,z:(W.pos.z+npc.z)/2,lift:0.7};   /* lift: bingkai agak naik supaya tidak tertutup kotak dialog */
+  st.faceX=dx/s;st.faceZ=dz/s;                                    /* kamu menghadap lawan bicara */
+}
 /* terlalu dekat dengan NPC? mundur beberapa langkah (sambil tetap menghadap NPC) ke jarak ngobrol yang nyaman */
-const TALK_DIST=2.4;
-function stepBackFrom(npc){
-  const ax=W.pos.x-npc.x,az=W.pos.z-npc.z,d=Math.hypot(ax,az);
-  if(d>=TALK_DIST-0.1)return Promise.resolve();
+const TALK_DIST=2.6,TALK_DIST_FPS=3.8;   /* close-up FPS butuh jarak lebih jauh agar NPC tidak memenuhi layar */
+function stepBackFrom(npc,TD){
+  TD=TD||TALK_DIST;const ax=W.pos.x-npc.x,az=W.pos.z-npc.z,d=Math.hypot(ax,az);
+  if(d>=TD-0.1)return Promise.resolve();
   const ux=d>0.05?ax/d:Math.sin(cam.yaw),uz=d>0.05?az/d:Math.cos(cam.yaw);   /* menjauh dari NPC */
-  const tx=npc.x+ux*TALK_DIST,tz=npc.z+uz*TALK_DIST;
+  const tx=npc.x+ux*TD,tz=npc.z+uz*TD;
   if(groundAt(tx,tz)-W.pos.y>0.5)return Promise.resolve();   /* di belakang ada tanjakan/dinding: jangan dipaksa */
   return new Promise(res=>{
     let done=false;
     const fin=()=>{if(done)return;done=true;if(W.cineMove===cm)W.cineMove=null;res();};
-    const cm={x:tx,z:tz,stop:0.12,speed:3.4,res:fin};
+    const cm={x:tx,z:tz,stop:0.12,speed:3.4,res:fin,keepFace:true};   /* mundur sambil tetap menghadap NPC */
     W.cineMove=cm;
     setTimeout(fin,1200);   /* terhalang rintangan: lanjut saja, jangan macet */
   });
@@ -450,16 +461,21 @@ function stepBackFrom(npc){
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
-  const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch;
+  const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch,prevDist=cam.distT,prevPitchT=cam.pitchT;
+  const fpsShot=!!npc&&shotFps;if(npc)shotFps=!shotFps;
+  const shot=()=>{if(fpsShot){W.fps=true;faceNpc(npc);}else{W.fps=false;dialogCam(npc);}};
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
-    faceNpc(npc);W.fps=true;}
+    shot();}
   document.body.classList.add('talking');
   try{
-    if(npc){await stepBackFrom(npc);faceNpc(npc);sfx.greet(D.pitch);}
+    if(npc){await stepBackFrom(npc,fpsShot?TALK_DIST_FPS:TALK_DIST);shot();sfx.greet(D.pitch);}
     await fn();
   }catch(e){if(e!==ABORT)console.error(e);}
   finally{
-    abortDialog();W.scripting=false;W.fps=prevFps;camEase=1.1;if(npc){npc.talking=false;if(!prevFps)cam.yawT=prevYaw;else if(!W.cine)W.fpsPitch=prevPitch;}
+    abortDialog();W.scripting=false;W.fps=prevFps;camEase=1.1;
+    if(npc){npc.talking=false;W.camFocus=null;cam.distT=prevDist;cam.pitchT=prevPitchT;
+      if(!prevFps){cam.yawT=prevYaw;W.fpsPitch=prevPitch;}
+      else{const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;cam.yawT=Math.atan2(-ax/dl,-az/dl);if(!W.cine)W.fpsPitch=prevPitch;}}   /* di tenda (selalu orang pertama): tetap menatap lawan bicara */
     document.body.classList.remove('talking');
     if(W.onScriptEnd)W.onScriptEnd();
   }
@@ -484,8 +500,9 @@ function sbarShow(el,keep){
   clearTimeout(sbarT);sbarT=setTimeout(()=>{sbar.style.opacity='0';},keep||900);
 }
 document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.matches&&el.matches(SB_SEL))sbarShow(el);},true);
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('modal')&&t.classList.contains('show'))closeModals();});   /* ketuk area gelap di luar kartu = tutup */
 W.openModal=function(id){closeModals(true);sfx[id==='mCard'?'paper':'uiOpen']();$(id).classList.add('show');W.modalOpen=id;keys.clear();
-  const card=$(id).querySelector('.mcard');if(card)setTimeout(()=>{if(W.modalOpen===id)sbarShow(card,1400);},120);};   /* kilas sekali: tanda bahwa isi bisa digulir */
+  const card=$(id).querySelector('.mcard');if(card)setTimeout(()=>{if(W.modalOpen===id)sbarShow(card,1400);},420);};   /* kilas sekali: tanda bahwa isi bisa digulir */
 function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=>m.classList.remove('show'));const was=W.modalOpen;W.modalOpen=null;if(!silent&&was&&W.onModalClose)W.onModalClose(was);}
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
@@ -612,7 +629,7 @@ function exitArrows(S){
   const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
   const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
   const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
-  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.5},items=[];   /* biru transparan: terlihat tapi tidak mengganggu */
+  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.5,lock:0xf08a78,lockOut:0xffe2dc},items=[];   /* biru transparan = bisa dipakai; salmon + gembok = masih terkunci */
   S.exits.forEach(e=>{
     if(e.arrow===false)return;
     const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=AS.col;
@@ -622,14 +639,23 @@ function exitArrows(S){
     const chev=[0,1,2].map(i=>{const m=new THREE.Mesh(chevG,tm());m.rotation.y=dir>0?Math.PI:0;m.scale.set(sc,1,sc);m.position.set(0,0.14,-dir*(r*0.55+i*1.5*sc));g.add(m);return m;});
     const am=new THREE.MeshBasicMaterial({color:col,fog:false,transparent:true,opacity:AS.alpha,depthWrite:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide,transparent:true,opacity:AS.alpha*0.7,depthWrite:false});
     const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(1.6*sc);g.add(arrow);
-    items.push({e,g,ring,chev,arrow,ph:Math.random()*6});
+    /* ikon gembok: tampil menggantikan panah selama pintu terkunci (e.locked) */
+    const lm=new THREE.MeshBasicMaterial({color:AS.lock,fog:false,transparent:true,opacity:0.85,depthWrite:false}),lockG=new THREE.Group();
+    const lb=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,0.34),lm);lb.position.y=-0.1;lockG.add(lb);
+    const ls=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.09,8,14,Math.PI),lm);ls.position.y=0.3;lockG.add(ls);
+    const lo=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,0.34),new THREE.MeshBasicMaterial({color:AS.lockOut,fog:false,side:THREE.BackSide,transparent:true,opacity:0.6,depthWrite:false}));lo.scale.set(1.2,1.2,1.4);lo.position.y=-0.1;lockG.add(lo);
+    lockG.scale.setScalar(1.7*sc);lockG.visible=false;g.add(lockG);
+    items.push({e,g,ring,chev,arrow,lockG,am,om,state:'',ph:Math.random()*6});
   });
   if(!items.length)return;
   S.ups.push((dt,S0)=>{const t=S0.t;items.forEach(it=>{
-    const on=!it.e.enabled||it.e.enabled();it.g.visible=on;if(!on)return;
+    const on=!it.e.enabled||it.e.enabled(),lk=!on&&!!it.e.locked&&it.e.locked();it.g.visible=on||lk;if(!on&&!lk)return;
+    const stt=lk?'lock':'open';
+    if(it.state!==stt){it.state=stt;const c=lk?AS.lock:AS.col;it.ring.material.color.setHex(c);it.chev.forEach(m=>m.material.color.setHex(c));it.arrow.visible=!lk;it.lockG.visible=lk;}
     it.ring.material.opacity=(0.4+0.3*Math.sin(t*3+it.ph))*0.7;it.ring.scale.setScalar(1+0.04*Math.sin(t*3+it.ph));
-    it.chev.forEach((m,i)=>{m.material.opacity=(0.25+0.75*Math.max(0,Math.sin(t*4.2-i*1.0)))*0.55;});
-    it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;
+    it.chev.forEach((m,i)=>{m.material.opacity=lk?0.22:(0.25+0.75*Math.max(0,Math.sin(t*4.2-i*1.0)))*0.55;});
+    if(lk){it.lockG.position.y=3.1+Math.sin(t*2.2+it.ph)*0.18;it.lockG.rotation.y=Math.sin(t*4.5)*0.22;}
+    else{it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;}
   });});
 }
 W.addCircle=(S,x,z,r)=>{const c={x,z,r};S.circles.push(c);return c;};
@@ -637,14 +663,29 @@ W.addOBB=function(S,cx,cz,hx,hz,rot,enabled){const o={cx,cz,hx,hz,c:Math.cos(rot
 W.addInteract=function(S,o){S.interacts.push(o);return o;};
 
 /* -------------------------------------------------------------------- NPC */
+/* karakter: config.js -> karakter[key] = {nama,peran,look,warna,sprite} menimpa bawaan (diatur lewat admin); kosong = bawaan */
+function swapNpcSprite(S,n,sheet){
+  if(W.S!==S||!S.npcs.includes(n))return;   /* scene sudah berganti: abaikan */
+  const old=n.bb,sc=n.mesh.scale.clone();
+  scene.remove(n.mesh);const nb=makeBB(sheet);nb.mesh.scale.copy(sc);scene.add(nb.mesh);
+  old.tex.dispose();old.mat.dispose();
+  n.sheet=sheet;n.bb=nb;n.mesh=nb.mesh;
+}
+const SPRITE_URL=/^assets\/karakter\/[a-z0-9]{1,24}\.(png|jpe?g|webp)(\?v=\d{1,14})?$/;
 W.addNPC=function(S,o){
-  const sheet=W.sprites.human(W.LOOKS[o.look]||o.look);
+  const ov=(CFG.karakter&&o.key&&typeof CFG.karakter[o.key]==='object'&&CFG.karakter[o.key])||{};
+  const txt=v=>typeof v==='string'&&v.trim()?W.tpl(v.trim()).slice(0,40):null;
+  o=Object.assign({},o);if(txt(ov.nama))o.name=txt(ov.nama);if(txt(ov.peran))o.role=txt(ov.peran);
+  const base=(typeof ov.look==='string'&&ov.look)?W.sprites.lookSpec(ov.look):(W.LOOKS[o.look]||o.look);
+  const sheet=W.sprites.human(W.sprites.compose(base,ov.warna));
   const bb=makeBB(sheet);bb.mesh.scale.setScalar(o.scale||1);scene.add(bb.mesh);
   const n={type:'npc',id:o.id,name:o.name,role:o.role,sheet,bb,mesh:bb.mesh,x:o.x,z:o.z,y:S.H(o.x,o.z),fx:o.fx==null?0:o.fx,fz:o.fz==null?1:o.fz,home:{x:o.x,z:o.z},wander:o.wander||0,
     scale:o.scale||1,onTalk:o.talk,talking:false,wt:Math.random()*4,viewK:0,m:0,r:1.0,pitch:o.pitch||rnd(420,700),wave:!!o.wave,tgt:null,pause:rnd(1,4),still:!!o.still,label:null,labelOn:o.label!==false,pettable:false};
   if(n.labelOn){n.label=makeLabel(o.name,o.role);n.label.visible=false;scene.add(n.label);}
+  n.key=o.key;
   S.npcs.push(n);S.ents.push(n);W.ents.push(n);
   S.circles.push(n.circle={x:n.x,z:n.z,r:0.5*(o.scale||1)});
+  if(typeof ov.sprite==='string'&&SPRITE_URL.test(ov.sprite.trim()))W.sprites.fromImage(ov.sprite.trim()).then(sh=>swapNpcSprite(S,n,sh)).catch(()=>{});   /* gambar unggahan: dimuat belakangan, sprite bawaan tampil dulu */
   n.interact={x:n.x,z:n.z,r:2.9,label:()=>'Bicara dengan '+n.name,act:()=>W.talkTo(n),npc:n};
   return n;
 };
@@ -1032,7 +1073,7 @@ function update(dt){
   if(!live)st.jumpBuf=0;
   const cm=W.cineMove;
   let tx=(rgt.x*ix+fwd.x*iy)*speed,tz=(rgt.z*ix+fwd.z*iy)*speed;
-  if(cm){const dx=cm.x-pos.x,dz=cm.z-pos.z,d=Math.hypot(dx,dz);if(d<cm.stop){const r=cm.res;W.cineMove=null;r&&r();}else{tx=dx/d*cm.speed;tz=dz/d*cm.speed;st.faceX=dx/d;st.faceZ=dz/d;}}
+  if(cm){const dx=cm.x-pos.x,dz=cm.z-pos.z,d=Math.hypot(dx,dz);if(d<cm.stop){const r=cm.res;W.cineMove=null;r&&r();}else{tx=dx/d*cm.speed;tz=dz/d*cm.speed;if(!cm.keepFace){st.faceX=dx/d;st.faceZ=dz/d;}}}
   const k=st.grounded?(mag>0.02||cm?14:20):5;
   vel.x+=(tx-vel.x)*damp(k,dt);vel.z+=(tz-vel.z)*damp(k,dt);
   st.jumpBuf-=dt;
@@ -1060,18 +1101,20 @@ function update(dt){
   if(W.fps){const cf={x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)};st.faceX=cf.x;st.faceZ=cf.z;}
   st.viewK=pickView(st.faceX,st.faceZ,rgt,fwd,st.viewK);
   let frame,row=ROWMAP[st.viewK],flip=st.viewK>4;
-  if(st.wave>0){st.wave-=dt;row=5;frame=Math.floor(W.t*3)%2;flip=false;}
+  const sitNow=!!W.seat&&(st.sitK||0)>0.5;   /* duduk di kursi: pakai sprite duduk khusus, bukan sprite berdiri yang dipendekkan */
+  if(st.wave>0&&!sitNow){st.wave-=dt;row=5;frame=Math.floor(W.t*3)%2;flip=false;}
   else if(!st.grounded){frame=st.vy>0?6:7;}
   else if(sp>0.9){
     st.walkT+=dt*(2.2+sp*0.9);const idx=Math.floor(st.walkT)%4;frame=2+idx;
     if(idx!==st.lastStep&&(idx===0||idx===2)){sfx.step(stepKindAt());const sk=stepKindAt();if(sk==='grass'&&sp>7&&Math.random()<0.6)emit(0,pos.x,pos.y+0.1,pos.z,rnd(-.6,.6),rnd(.4,.9),rnd(-.6,.6),0.5,0.4,'#d8e6c0',{a:.5,grow:1});}
     st.lastStep=idx;
   }else{st.idleT+=dt;frame=Math.floor(st.idleT/0.55)%2;st.lastStep=-1;}
+  if(sitNow){frame=2+ROWMAP[st.viewK];row=5;}
   if(playerBB){
     setFrame(playerBB.tex,playerSheet,frame,row);
     st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;st.sitK=(st.sitK||0)+((W.seat?1:0)-(st.sitK||0))*damp(10,dt);const sk=st.sitK;
-    const syy=clamp(st.sq.y,0.6,1.4)*(1-0.27*sk),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
-    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.14*sk;playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
+    const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
+    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.19*sk;   /* pinggul tepat di permukaan dudukan (0,6) */playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
     playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
   }
 
@@ -1118,14 +1161,15 @@ function update(dt){
     camera.position.set(cx0+Math.sin(cam.yaw)*R,groundAt(cx0,cz0)+(S.def.menuHeight||11),cz0+Math.cos(cam.yaw)*R);camera.lookAt(cx0,groundAt(cx0,cz0)+4,cz0);
   }else{
     camEase=Math.max(0,camEase-dt);cam.yaw+=(cam.yawT-cam.yaw)*damp(camEase>0?4:10,dt);cam.pitch+=(cam.pitchT-cam.pitch)*damp(5,dt);cam.dist+=(cam.distT-cam.dist)*damp(5,dt);
-    cam.tx+=(pos.x-cam.tx)*damp(9,dt);cam.tz+=(pos.z-cam.tz)*damp(9,dt);cam.ty+=(pos.y-cam.ty)*damp(5,dt);
+    {const f=W.camFocus,kk=damp(camEase>0?4:9,dt);cam.tx+=((f?f.x:pos.x)-cam.tx)*kk;cam.tz+=((f?f.z:pos.z)-cam.tz)*kk;cam.lift=(cam.lift||0)+((f?f.lift:0)-(cam.lift||0))*damp(5,dt);}
+    cam.ty+=(pos.y-cam.ty)*damp(5,dt);
     const cosP=Math.cos(cam.pitch);
     let cx=cam.tx+Math.sin(cam.yaw)*cosP*cam.dist,cz=cam.tz+Math.cos(cam.yaw)*cosP*cam.dist,cy=cam.ty+1.3+Math.sin(cam.pitch)*cam.dist;
     const cc=S.camClamp;if(cc){cx=clamp(cx,cc.x0,cc.x1);cz=clamp(cz,cc.z0,cc.z1);cy=Math.min(cy,cc.ymax);}
     cy=Math.max(cy,groundAt(cx,cz)+1.2);
     /* orang ketiga <-> orang pertama dicampur mulus (sinematik jalan: langsung; dialog: sekitar setengah detik) */
     cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(camEase>0?4:7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
-    const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0,lz=cam.tz;
+    const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0-(cam.lift||0),lz=cam.tz;
     if(fk>0){const ey=pos.y+1.6-0.35*(st.sitK||0)+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
       cx+=(pos.x-cx)*fk;cy+=(ey-cy)*fk;cz+=(pos.z-cz)*fk;
       lx+=(pos.x-Math.sin(cam.yaw)*cp-lx)*fk;ly+=(ey+Math.sin(W.fpsPitch)-ly)*fk;lz+=(pos.z-Math.cos(cam.yaw)*cp-lz)*fk;}

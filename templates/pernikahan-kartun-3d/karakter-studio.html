@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Karakter</title>
+<!-- Studio karakter: pratinjau + penyunting tampilan sebuah NPC. Dibenamkan di halaman admin lewat iframe
+     (admin mengirim {t:'init',...} dan menerima {t:'karakter',...}); bisa juga dibuka sendiri: ?base=salim -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#fbf6ec;color:#3b2c48;font:14px/1.4 "Poppins","Segoe UI",system-ui,sans-serif}
+body{padding:10px 12px 14px}
+.stage{display:flex;gap:6px;justify-content:center;align-items:flex-end;background:linear-gradient(#cfe9f4,#bcd7a0);border:2px solid #3b2c48;border-radius:14px;padding:12px 8px 8px;overflow:hidden}
+.stage figure{margin:0;text-align:center}
+.stage canvas{image-rendering:pixelated;display:block;margin:0 auto}
+.stage figcaption{font-size:10.5px;color:#3b2c48;opacity:.7;margin-top:3px}
+.note{font-size:12px;color:#85735a;margin:8px 0 2px}
+.lock{background:#fde7c8;color:#8a5a00;border-radius:10px;padding:7px 10px;font-size:12.5px;margin:8px 0;display:none}
+.lock.on{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
+.grid.off{opacity:.45;pointer-events:none}
+label{display:block;font-size:11.5px;font-weight:600;color:#7a6a88;margin-bottom:2px}
+select,button,input[type=color]{font:600 13px inherit;font-family:inherit}
+select{width:100%;padding:7px 8px;border-radius:9px;border:1.5px solid rgba(201,162,75,.7);background:#fff;color:#3b2c48}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.cols.off{opacity:.45;pointer-events:none}
+.cols div{text-align:center}
+.cols input[type=color]{width:100%;height:34px;padding:0;border:1.5px solid rgba(201,162,75,.7);border-radius:9px;background:#fff;cursor:pointer}
+.cols .set input[type=color]{outline:3px solid #c9a24b;outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{border:1.5px solid rgba(201,162,75,.8);background:#fff;color:#5c4710;border-radius:10px;padding:8px 12px;cursor:pointer}
+button:active{transform:translateY(1px)}
+.chk{display:flex;align-items:center;gap:8px;margin-top:2px}
+.chk input{width:18px;height:18px;accent-color:#c9a24b}
+</style>
+</head>
+<body>
+<div class="stage" id="stage" aria-label="Pratinjau karakter"></div>
+<div class="note" id="note"></div>
+<div class="lock" id="lock">Sprite unggahan sedang dipakai, jadi pengaturan tampilan di bawah tidak berlaku. Hapus sprite unggahan untuk memakai tampilan ini.</div>
+
+<div class="grid" id="grid">
+  <div style="grid-column:1/-1"><label for="base">Tampilan dasar</label><select id="base"></select></div>
+  <div><label for="kepala">Penutup kepala</label>
+    <select id="kepala"><option value="">(bawaan)</option><option value="hair">Rambut saja</option><option value="peci">Peci / songkok</option><option value="topi">Kopiah putih</option><option value="sorban">Sorban</option><option value="hijab">Hijab</option><option value="niqab">Cadar</option></select></div>
+  <div><label for="panjang">Pakaian bawah</label>
+    <select id="panjang"><option value="">(bawaan)</option><option value="0">Celana</option><option value="1">Sarung / rok</option><option value="2">Jubah / gamis panjang</option></select></div>
+  <div class="chk" style="grid-column:1/-1"><input type="checkbox" id="tongkat"><label for="tongkat" style="margin:0">Membawa tongkat</label></div>
+</div>
+
+<div class="cols" id="cols"></div>
+
+<div class="row">
+  <button type="button" id="resetWarna">Kembalikan warna bawaan</button>
+  <button type="button" id="dl">Unduh lembar sprite (PNG)</button>
+</div>
+<div class="note">Unduh lembar sprite untuk digambar ulang di aplikasi pixel art (8 kolom × 6 baris), lalu unggah kembali lewat tombol unggah di bawah studio ini.</div>
+
+<script src="vendor/three.min.js"></script>
+<script>window.W={};</script>
+<script src="js/sprites.js"></script>
+<script>
+(function(){
+'use strict';
+const W=window.W,$=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search);
+let base0=q.get('base')||'salim';   /* tampilan dasar bawaan karakter ini */
+let st={look:'',warna:{},sprite:'',key:q.get('key')||'karakter'};
+const FIELDS=[['kulit','Kulit','skin'],['rambut','Rambut','hair'],['baju','Baju','top'],['bawahan','Bawahan','bottom'],['sepatu','Sepatu','boot'],['penutup','Penutup','headC'],['jenggot','Jenggot','beard']];
+const HEX=/^#[0-9a-f]{6}$/i;
+let customSheet=null,customUrl='';
+
+/* ---- kontrol ---- */
+const baseSel=$('base');
+(function(){
+  const groups={};
+  baseSel.appendChild(new Option('(bawaan karakter ini)',''));
+  W.sprites.lookList().forEach(l=>{let g=groups[l.group];if(!g){g=groups[l.group]=document.createElement('optgroup');g.label=l.group;baseSel.appendChild(g);}g.appendChild(new Option(l.label,l.id));});
+})();
+const colsBox=$('cols'),colIn={};
+FIELDS.forEach(([k,lab])=>{
+  const d=document.createElement('div');d.innerHTML='<label>'+lab+'</label>';
+  const i=document.createElement('input');i.type='color';i.value='#888888';colIn[k]=i;d.appendChild(i);colsBox.appendChild(d);
+  i.addEventListener('input',()=>{st.warna[k]=i.value.toLowerCase();changed();});
+});
+baseSel.addEventListener('change',()=>{st.look=baseSel.value;st.warna={};changed(true);});
+$('kepala').addEventListener('change',e=>{if(e.target.value)st.warna.kepala=e.target.value;else delete st.warna.kepala;changed();});
+$('panjang').addEventListener('change',e=>{if(e.target.value!=='')st.warna.panjang=+e.target.value;else delete st.warna.panjang;changed();});
+$('tongkat').addEventListener('change',e=>{st.warna.tongkat=e.target.checked;changed();});
+$('resetWarna').addEventListener('click',()=>{st.warna={};changed(true);});
+
+function effective(){return W.sprites.compose(st.look||base0,st.warna);}
+function syncControls(){
+  const spec=effective();
+  baseSel.value=st.look||'';
+  FIELDS.forEach(([k,,f])=>{const v=spec[f];colIn[k].value=HEX.test(v||'')?v:(k==='jenggot'?'#3a2a20':'#888888');colIn[k].parentElement.classList.toggle('set',!!st.warna[k]);});
+  $('kepala').value=st.warna.kepala||'';
+  $('panjang').value=st.warna.panjang!=null?String(st.warna.panjang):'';
+  $('tongkat').checked=st.warna.tongkat!=null?!!st.warna.tongkat:spec.prop==='stick';
+  const locked=!!st.sprite;
+  $('lock').classList.toggle('on',locked);$('grid').classList.toggle('off',locked);$('cols').classList.toggle('off',locked);
+}
+function changed(resync){
+  if(resync)syncControls();else FIELDS.forEach(([k])=>colIn[k].parentElement.classList.toggle('set',!!st.warna[k]));
+  draw();
+  parent!==window&&parent.postMessage({t:'karakter',key:st.key,look:st.look,warna:st.warna},location.origin);
+}
+
+/* ---- pratinjau ---- */
+const VIEWS=[['Depan',1],['Serong',3],['Samping',0],['Belakang',2]];
+const stage=$('stage');const cvs=[];
+VIEWS.forEach(([lab])=>{const f=document.createElement('figure');const c=document.createElement('canvas');f.appendChild(c);const cap=document.createElement('figcaption');cap.textContent=lab;f.appendChild(cap);stage.appendChild(f);cvs.push(c);});
+const walk=document.createElement('figure');const wc=document.createElement('canvas');walk.appendChild(wc);const wcap=document.createElement('figcaption');wcap.textContent='Berjalan';walk.appendChild(wcap);stage.appendChild(walk);
+let sheet=null,tick=0;
+function curSheet(){return st.sprite&&customSheet?customSheet:W.sprites.human(effective());}
+function paint(c,sh,col,row,scale){
+  const fw=sh.fw,fh=sh.fh;c.width=fw*scale;c.height=fh*scale;
+  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,c.width,c.height);
+  x.drawImage(sh.cv,col*fw,row*fh,fw,fh,0,0,fw*scale,fh*scale);
+}
+const pscale=sh=>sh.fh>=100?130/sh.fh:Math.max(3,Math.floor(130/sh.fh));
+function draw(){
+  sheet=curSheet();const s=pscale(sheet);
+  VIEWS.forEach(([,row],i)=>paint(cvs[i],sheet,0,row,s));
+  paint(wc,sheet,2+(tick%4),0,s);
+  cvs.concat([wc]).forEach(c=>{c.style.width=c.width+'px';c.style.height=c.height+'px';});
+}
+setInterval(()=>{tick++;if(sheet)paint(wc,sheet,2+(tick%4),0,pscale(sheet));},160);
+
+$('dl').addEventListener('click',()=>{
+  const sh=curSheet(),k=sh.fh<100?Math.max(1,Math.round(104/sh.fh)):1;
+  const c=document.createElement('canvas');c.width=sh.cv.width*k;c.height=sh.cv.height*k;
+  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sh.cv,0,0,c.width,c.height);
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='lembar-sprite-'+st.key+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);},'image/png');
+});
+
+/* ---- pesan dari admin ---- */
+function loadSprite(url){
+  customSheet=null;customUrl=url||'';
+  if(!url){draw();return;}
+  W.sprites.fromImage(url).then(sh=>{if(customUrl===url){customSheet=sh;draw();$('note').textContent='Sprite unggahan: '+(sh.kind==='single'?'gambar tunggal (dipakai untuk semua pose)':'lembar sprite 8×6')+', '+sh.cv.width+'×'+sh.cv.height+' px.';}})
+   .catch(()=>{if(customUrl===url){$('note').textContent='Sprite unggahan tidak bisa dimuat.';draw();}});
+}
+addEventListener('message',e=>{
+  if(e.origin!==location.origin)return;
+  const m=e.data;if(!m||m.t!=='init')return;
+  base0=m.base||base0;st.key=m.key||st.key;st.look=m.look||'';st.warna=(m.warna&&typeof m.warna==='object')?JSON.parse(JSON.stringify(m.warna)):{};
+  const had=st.sprite;st.sprite=m.sprite||'';
+  syncControls();
+  if(st.sprite){if(st.sprite!==had||!customSheet)loadSprite(m.spriteUrl||st.sprite);}
+  else{customSheet=null;customUrl='';$('note').textContent='';draw();}
+});
+syncControls();draw();
+parent!==window&&parent.postMessage({t:'studio-ready',key:st.key},location.origin);
+})();
+</script>
+</body>
+</html>

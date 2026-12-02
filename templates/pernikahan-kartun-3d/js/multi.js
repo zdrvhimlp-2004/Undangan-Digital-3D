@@ -352,8 +352,8 @@
       W.setFrame(r.bb.tex, r.sheet, col, row);
       r.mesh.position.set(r.x, r.y, r.z); r.mesh.rotation.y = W.cam.yaw; r.mesh.rotation.x = -W.cam.pitch * 0.55;
       const sit = seatOf.has(r.id) && !air;
-      if (sit) { col = Math.floor(W.t / 0.55 + (r.wt | 0)) % 2; W.setFrame(r.bb.tex, r.sheet, col, row); r.mesh.position.y += 0.14; }
-      r.mesh.scale.set(flip ? -1 : 1, sit ? 0.73 : 1, 1); r.mesh.visible = true;
+      if (sit) { W.setFrame(r.bb.tex, r.sheet, 2 + W.ROWMAP[r.viewK], 5); r.mesh.position.y += 0.19; }
+      r.mesh.scale.set(flip ? -1 : 1, 1, 1); r.mesh.visible = true;
       const near = Math.hypot(r.x - W.pos.x, r.z - W.pos.z) < 16 && !W.fps && !W.cine;
       r.label.visible = near; r.label.position.set(r.x, r.y + (sit ? 2.0 : 2.45), r.z);
       if (r.bubble) {

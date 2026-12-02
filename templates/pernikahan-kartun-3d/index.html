@@ -158,7 +158,61 @@ body.choosing #cineTxt{min-height:0}
 .go{border:0;border-radius:999px;background:linear-gradient(90deg,#b88a2c,#e2bf62);color:#2d2008;font:700 16px var(--ui);padding:13px 30px;box-shadow:0 5px 0 #8a6718,0 10px 22px rgba(138,103,24,.35);width:100%}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a6718}
 .go:disabled{opacity:.6}
-#detailBtn{display:block;margin:10px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
+#backEnv{display:block;margin:10px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
+/* ---------- layar awal: amplop kartun ---------- */
+#start:not(.go-sc) #sc{display:none}
+#start.go-sc #env{display:none}
+#start.go-sc #sc{animation:mPop .4s cubic-bezier(.18,.9,.32,1.15)}
+/* warna amplop & tombolnya: variabel di bawah ini diisi dari config.js (tema.amplop, lihat story.js). Bawaan = putih. */
+#env{--e-body:#eef1f5;--e-side:#f6f8fb;--e-bottom:#ffffff;--e-flap:#dde4ee;--e-seal:#d9544a;--e-p1:#ffffff;--e-p2:#dfe6f0;--e-pt:#3b2c48;--e-pts:none;--e-s1:#ffffff;--e-s2:#f0f3f7;--e-ipb:#d9544a;--e-ipf:#ffffff;--e-isb:#dfe6f0;--e-isf:#3b2c48}
+#env .e-s{fill:var(--e-side)}#env .e-b{fill:var(--e-bottom)}#env .e-fl{fill:var(--e-flap)}
+#env{--w:min(78vw,300px);width:100%;margin:auto;display:flex;flex-direction:column;align-items:center;padding:16px 16px 24px;text-align:center;color:#fff}
+#env .ev-top{height:150px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:20px;transition:opacity .35s}
+#env .ev-top .bis{font-family:"Amiri",serif;font-size:22px;color:#f1dfa6;direction:rtl;line-height:1.4}
+#env .ev-top h2{font:700 clamp(24px,7vw,30px) var(--disp);margin:4px 0 2px;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.55)}
+#env .ev-top p{margin:0;font-size:13.5px;color:#f3ead6;min-height:1.3em}
+#env.open .ev-top{opacity:0;pointer-events:none}
+#envBtn{position:relative;display:block;width:var(--w);height:calc(var(--w)*.68);padding:0;border:0;background:none;perspective:900px;cursor:pointer;animation:envWob 3.2s ease-in-out infinite;filter:drop-shadow(0 7px 0 #3b2c48) drop-shadow(0 18px 14px rgba(0,0,0,.35))}
+#envBtn:hover,#envBtn:active{animation-play-state:paused}   /* berhenti bergoyang saat disentuh/diarahkan agar mudah diketuk */
+#env.open #envBtn{animation:none;cursor:default;filter:drop-shadow(0 7px 0 #3b2c48)}   /* terbuka: hanya bayangan keras bergaya kartun, sama dengan tombol */
+@keyframes envWob{0%,100%{transform:rotate(-2.2deg) translateY(0)}50%{transform:rotate(2.2deg) translateY(-7px)}}
+#envBtn .e-back{position:absolute;inset:0;background:var(--e-body);border:4px solid #3b2c48;border-radius:12px;box-sizing:border-box}
+#envBtn .e-letter{position:absolute;left:7%;right:7%;top:9%;height:90%;background:#fffaf0;border:4px solid #3b2c48;border-radius:8px;box-sizing:border-box;z-index:2;transition:transform .75s cubic-bezier(.3,1.25,.5,1) .5s;display:block;text-align:center}
+#envBtn .e-letter:before{content:'';position:absolute;inset:5px;border:1.5px solid rgba(201,162,75,.8);border-radius:4px;pointer-events:none}
+#env.open .e-letter{transform:translateY(-66%) rotate(-1.2deg)}
+.lt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 0;color:#3b2c48}
+.lt small{font:600 8.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#a07d2a}
+.lt b{font:700 clamp(19px,5.6vw,23px) var(--disp);line-height:1.15;margin-top:2px}
+.lt i{font:500 11px var(--ui);font-style:normal;color:#5b4a68}
+.lt em{font:italic 500 10.5px var(--ui);color:#85735a;margin-top:4px}
+#envBtn .e-front{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+#envBtn .e-flap{position:absolute;left:0;top:0;width:100%;height:59%;z-index:4;transform-origin:50% 0;pointer-events:none;overflow:visible;backface-visibility:visible}
+#env.open .e-flap{animation:envFlap .6s ease-in forwards}
+@keyframes envFlap{0%{transform:rotateX(0);z-index:4}49%{z-index:4}50%{z-index:1}100%{transform:rotateX(180deg);z-index:1}}
+#envBtn .e-seal{position:absolute;left:50%;top:49%;width:15%;aspect-ratio:1;border-radius:50%;background:var(--e-seal);border:3.5px solid #3b2c48;color:#fff;font-size:calc(var(--w)*.075);display:flex;align-items:center;justify-content:center;z-index:5;transform:translate(-50%,-50%);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);animation:sealBeat 1.6s ease-in-out infinite}
+@keyframes sealBeat{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.12)}}
+#env.open .e-seal{animation:sealOut .35s ease-in forwards}
+@keyframes sealOut{to{transform:translate(-50%,-50%) scale(0);opacity:0}}
+#env .ev-hint{margin-top:22px;font:600 13px var(--ui);color:#f1dfa6;display:flex;align-items:center;gap:8px;transition:opacity .3s;min-height:20px}
+#env .ev-hint .tap{width:10px;height:10px;border-radius:50%;background:#f1dfa6;animation:evTap 1.3s ease-out infinite}
+@keyframes evTap{0%{box-shadow:0 0 0 0 rgba(241,223,166,.7)}100%{box-shadow:0 0 0 14px rgba(241,223,166,0)}}
+#env.open .ev-hint{opacity:0;height:0;margin:0;min-height:0;overflow:hidden}
+/* tombol pilihan: gaya stiker kartun yang sama dengan amplop (garis tebal, bayangan keras, warna pink amplop); meluncur keluar dari balik amplop */
+#envBtn{z-index:2}
+#env .ev-act{position:relative;z-index:1;width:var(--w);margin-top:6px;display:flex;flex-direction:column;gap:12px;opacity:0;transform:translateY(-84px) scale(.94);pointer-events:none;visibility:hidden;transition:opacity .35s ease .9s,transform .6s cubic-bezier(.3,1.35,.5,1) .9s}
+#env.open .ev-act{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+.ev-b{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;border:4px solid #3b2c48;border-radius:16px;padding:11px 16px 11px 12px;font:800 16px var(--ui);letter-spacing:.2px;cursor:pointer;box-shadow:0 6px 0 #3b2c48,inset 0 3px 0 rgba(255,255,255,.5);transition:transform .08s,box-shadow .08s}
+.ev-b:active{transform:translateY(4px);box-shadow:0 2px 0 #3b2c48,inset 0 3px 0 rgba(255,255,255,.5)}
+.ev-b.pri{background:linear-gradient(180deg,var(--e-p1),var(--e-p2));color:var(--e-pt);text-shadow:var(--e-pts)}
+.ev-b.sec{background:linear-gradient(180deg,var(--e-s1),var(--e-s2));color:#3b2c48}
+.ev-ic{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid #3b2c48;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:3px}
+.ev-b.pri .ev-ic{background:var(--e-ipb);color:var(--e-ipf)}
+.ev-b.sec .ev-ic{background:var(--e-isb);color:var(--e-isf)}
+.ev-ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ev-heart{position:fixed;z-index:70;pointer-events:none;font-size:18px;color:#f6a3b7;text-shadow:0 2px 0 #3b2c48;animation:evBurst 1.2s ease-out forwards}
+@keyframes evBurst{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.1) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){#envBtn,#envBtn .e-seal,#env .ev-hint .tap{animation:none!important}}
+@media (max-height:620px){#env .ev-top{height:100px;padding-bottom:10px}#env .ev-hint{margin-top:14px}}
 #newBtn{display:none;margin:12px auto 0;background:none;border:0;color:#8a6b22;font:600 13px var(--ui);text-decoration:underline;padding:6px 10px}
 #sc .tiny{font-size:11px;color:#85735a;margin-top:12px;line-height:1.5}
 #sc .tiny label{display:inline-flex;align-items:center;gap:6px;margin:0 6px}
@@ -170,9 +224,15 @@ body.choosing #cineTxt{min-height:0}
 .mcard::-webkit-scrollbar,#start::-webkit-scrollbar,#gbList::-webkit-scrollbar,#avs::-webkit-scrollbar,#menuList::-webkit-scrollbar{display:none}
 #sbar{position:fixed;z-index:200;width:4px;border-radius:4px;background:rgba(201,162,75,.78);box-shadow:0 0 0 1px rgba(255,255,255,.35);pointer-events:none;opacity:0;transition:opacity .35s}
 .modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(14,8,22,.7);touch-action:pan-y}
-.modal.show{display:flex}
+.modal.show{display:flex;animation:mFade .22s ease-out}
+.modal.show .mcard{animation:mPop .36s cubic-bezier(.18,.9,.32,1.15)}
+@keyframes mFade{from{opacity:0}}
+@keyframes mPop{from{opacity:0;transform:translateY(20px) scale(.93)}}
+@keyframes cIn{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.modal.show,.modal.show .mcard,.inv .cb>*{animation:none!important}}
 .mcard{width:min(94vw,470px);max-height:92vh;overflow:auto;background:linear-gradient(180deg,var(--ivory),var(--cream));color:var(--ink);border-radius:24px;padding:22px 20px 18px;position:relative;box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 0 6px rgba(232,205,130,.18);-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}
-.mcard:before{content:'';position:absolute;inset:8px;border:1.5px solid rgba(201,162,75,.65);border-radius:17px;pointer-events:none}
+/* bingkai emas dekoratif: outline menempel pada kotak (tidak ikut tergulir seperti pseudo-element sebelumnya) */
+.mcard{outline:1.5px solid rgba(201,162,75,.65);outline-offset:-9px}
 .mcard h2{font-family:var(--disp);font-size:24px;margin:0 0 4px;text-align:center;color:#3b2c48}
 .mcard p{font-size:13.5px;line-height:1.55;color:#4a3d56;margin:6px 0}
 .mx{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(201,162,75,.8);background:rgba(255,255,255,.7);color:#6b5421;font:700 18px var(--ui);display:flex;align-items:center;justify-content:center;padding:0;z-index:2}
@@ -205,6 +265,29 @@ textarea.fld{min-height:90px;resize:vertical}
 .inv .cd b{display:block;font:700 20px var(--ui);color:var(--gold2)}
 .inv .cd small{font-size:10px;opacity:.8}
 .inv .ayat{font-size:12px;font-style:italic;text-align:center;color:#5c4d6c;margin:10px 4px 2px;line-height:1.5}
+/* ---- kartu undangan: header menempel + isi + tombol ---- */
+.mcard.inv{padding:0}
+.inv .chd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px 12px 20px;background:linear-gradient(180deg,#fdf9f0,#f6eddc);border-bottom:1px solid rgba(201,162,75,.5);box-shadow:0 8px 16px -12px rgba(70,50,20,.55);border-radius:24px 24px 0 0}
+.inv .chd-t{min-width:0}
+.inv .chd-t small{display:block;font:600 10px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#a07d2a}
+.inv .chd-t b{display:block;font:700 18px var(--disp);color:#3b2c48;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(201,162,75,.85);background:#fff;color:#6b5421;font:600 22px/1 var(--ui);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 0 rgba(160,125,42,.35)}
+.cx:active{transform:translateY(1px)}
+.inv .cb{padding:8px 20px 22px}
+.inv .cb>*{animation:cIn .5s cubic-bezier(.2,.8,.2,1) both}
+.inv .cb>*:nth-child(2){animation-delay:.04s}.inv .cb>*:nth-child(3){animation-delay:.08s}.inv .cb>*:nth-child(4){animation-delay:.12s}.inv .cb>*:nth-child(5){animation-delay:.16s}.inv .cb>*:nth-child(6){animation-delay:.2s}.inv .cb>*:nth-child(7){animation-delay:.24s}.inv .cb>*:nth-child(n+8){animation-delay:.28s}
+.inv .to{background:rgba(255,255,255,.72);border:1px solid rgba(201,162,75,.45);border-radius:14px;padding:8px 12px;margin:10px 0 0}
+.inv .evr{display:flex;gap:9px;margin-top:6px;font-size:13px;color:#4a3d56;line-height:1.45;text-align:left}
+.inv .evr i{flex:none;width:17px;height:17px;margin-top:1px;color:#a07d2a}
+.inv .ev h3{display:flex;align-items:center;gap:7px}
+.cx svg,.act svg,.cgrid svg,.inv .evr svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cx svg{width:20px;height:20px}
+.act.big{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 14px;font-size:15px}
+.act.big i{width:19px;height:19px;flex:none}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.cgrid button{border:1.5px solid rgba(201,162,75,.55);background:#fff;border-radius:14px;padding:11px 4px 9px;color:#5c4710;font:600 12px var(--ui);display:flex;flex-direction:column;align-items:center;gap:5px}
+.cgrid button:active{transform:translateY(2px)}
+.cgrid i{width:22px;height:22px;color:#a07d2a}
 .inv .ar{font-family:"Amiri",serif;font-size:18px;text-align:center;direction:rtl;color:#6b5421;line-height:1.8;margin:6px 0 0}
 #menuList button{display:flex;align-items:center;gap:10px;width:100%;border:1.5px solid rgba(201,162,75,.55);background:#fff;border-radius:13px;padding:11px 13px;margin-top:7px;font:600 14px var(--ui);color:var(--ink);text-align:left}
 #menuList button small{display:block;font-weight:500;color:#85735a;font-size:11.5px}
@@ -269,7 +352,25 @@ textarea.fld{min-height:90px;resize:vertical}
 <div id="fade"><div class="ld" id="ldTxt">Memuat…</div></div>
 
 <!-- layar awal -->
-<div id="start"><div id="sc">
+<div id="start"><div id="env">
+  <div class="ev-top">
+    <div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+    <h2>Ada surat untukmu!</h2>
+    <p id="evTo"></p>
+  </div>
+  <button type="button" id="envBtn" aria-label="Buka surat undangan">
+    <span class="e-back"></span>
+    <span class="e-letter"><span class="lt"><small>Undangan Walimatul 'Urs</small><b id="evNames"></b><i id="evDate"></i><em>Dengan penuh cinta, kami mengundangmu</em></span></span>
+    <svg class="e-front" viewBox="0 0 300 204" preserveAspectRatio="none" aria-hidden="true"><g stroke="#3b2c48" stroke-width="4" stroke-linejoin="round"><polygon points="2,2 150,112 2,202" class="e-s"/><polygon points="298,2 150,112 298,202" class="e-s"/><polygon points="2,202 150,96 298,202" class="e-b"/></g></svg>
+    <svg class="e-flap" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><polygon points="2,2 298,2 150,116" class="e-fl" stroke="#3b2c48" stroke-width="4" stroke-linejoin="round"/><path d="M26 14 150 92 274 14" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/></svg>
+    <span class="e-seal" aria-hidden="true">&#10084;</span>
+  </button>
+  <div class="ev-hint" id="evHint"><span class="tap"></span>Ketuk amplop untuk membuka</div>
+  <div class="ev-act" id="evAct">
+    <button type="button" class="ev-b pri" id="envWorld"><i class="ev-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5S9.4 5.9 12 3.5z"/></svg></i><span>Jelajahi Dunia</span></button>
+    <button type="button" class="ev-b sec" id="envLetter"><i class="ev-ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4 8 8 5.5L20 8"/></svg></i><span>Langsung Buka Surat</span></button>
+  </div>
+</div><div id="sc">
   <div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
   <div class="lbl">Undangan Walimatul 'Urs</div>
   <h1 id="stNames"></h1>
@@ -279,7 +380,7 @@ textarea.fld{min-height:90px;resize:vertical}
   <div id="avs"></div>
   <button class="go" id="goBtn">Masuk ke Dunia Undangan</button>
   <button id="newBtn">Mulai dari awal</button>
-  <button id="detailBtn">Lihat detail acara saja (tanpa bermain)</button>
+  <button id="backEnv">&larr; Kembali ke surat</button>
   <div class="tiny">Perjalanan singkat sekitar 5 menit menuju acara. Bicaralah dengan para warga, bukalah gerbang, dan temukan kejutannya.<br>
     <label><input type="checkbox" id="lowQ"> Mode ringan (hemat baterai)</label>
   </div>
@@ -335,6 +436,7 @@ textarea.fld{min-height:90px;resize:vertical}
 <script src="js/core.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/scenes.js"></script>
+<script src="js/dialog.js"></script>
 <script src="js/story.js"></script>
 <script src="js/multi.js"></script>
 </body>

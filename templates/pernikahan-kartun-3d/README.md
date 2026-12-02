@@ -17,6 +17,26 @@ Tanpa dependensi dan tanpa langkah build: cukup file statis.
 tautan peta, nomor WhatsApp, kisah, hidangan, dan susunan acara semuanya dibaca dari sana. Data di dalamnya
 hanyalah contoh.
 
+**Warna amplop pembuka.** Layar awal berupa amplop yang diketuk untuk dibuka. Warnanya diatur lewat `tema.amplop`
+di `config.js` (bawaan **putih**): `'putih'`, `'biru'` (biru muda), `'pink'`, `'hijau'`, `'krem'`, `'lavender'`, atau
+kode warna sendiri seperti `'#cfe8ff'` (palet tombolnya dibuat otomatis). Di halaman admin, pilih lewat bulatan warna
+pada kolom cepat **Warna amplop pembuka** saat membuat atau mengedit undangan.
+
+**Percakapan NPC.** Semua ucapan NPC (89 kalimat di 20 NPC, termasuk teks pilihan jawaban) bisa diubah. Di halaman admin:
+*Undangan > Data > Percakapan NPC*, lalu ubah teks tiap kalimat (ada tombol *Kembalikan bawaan* dan pencarian).
+Isinya disimpan di `config.js` pada `dialog[npc].baris[].teks`. Kapan sebuah kalimat muncul (alur misi) tetap diatur
+`js/story.js`; teks bawaan ada di `js/dialog.js`, jadi kalimat yang dikosongkan atau tidak ada di `config.js` memakai
+teks bawaan. Variabel di dalam teks: `{tamu} {pria} {wanita} {tanggal} {jam} {tempat} {alamat}`.
+
+**Karakter (NPC).** Nama, keterangan, tampilan, warna pakaian, dan sprite 25 NPC bisa diganti. Di halaman admin:
+*Undangan > Data > Karakter (NPC)*; buka sebuah karakter untuk memakai **studio pratinjau** (`karakter-studio.html`):
+pilih tampilan dasar (59 pilihan), ubah warna kulit/rambut/baju/bawahan/sepatu/penutup/jenggot, jenis penutup kepala,
+panjang pakaian, dan tongkat. Hasilnya disimpan di `config.js` pada `karakter[id]`.
+Sprite sendiri bisa **diunggah** (PNG/WebP/JPEG, maks 800 KB): satu gambar karakter untuk semua pose, atau lembar sprite
+8 kolom × 6 baris berbingkai 18:26 (mis. 288×312 piksel; unduh lembar contoh dari studio). Berkasnya disimpan di
+`undangan/<alamat>/assets/karakter/`. Unggah hanya tersedia untuk undangan yang sudah dibuat (bukan demo).
+Undangan yang dibuat dari versi template lama belum punya dukungan ini; buat ulang dari template terbaru.
+
 Nama tamu bisa dipersonalisasi lewat tautan:
 
 ```
