@@ -335,7 +335,7 @@ W.sprites={
 function finish(sh){
   const t=new THREE.CanvasTexture(sh.cv);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;
   t.repeat.set(1/sh.cols,1/sh.rows);sh.tex=t;
-  sh.geo=new THREE.PlaneGeometry(sh.fw*sh.px,sh.fh*sh.px).translate(0,sh.fh*sh.px/2-(sh.kind==='human'?2:1)*sh.px,0);
+  sh.geo=new THREE.PlaneGeometry(sh.fw*sh.px,sh.fh*sh.px).translate(0,sh.fh*sh.px/2-(sh.kind==='human'?2:sh.kind==='single'?0:1)*sh.px,0);
   return sh;
 }
 
@@ -423,5 +423,69 @@ W.LOOKS={
   tamu1:{top:'#6a8fa8',topD:'#4f7186',bottom:'#e5dcc6',bottomD:'#c9bd9d',long:0,head:'peci',headC:'#1f1c24',headD:'#0f0d12',hair:'#2b2018',skin:'#d9a97c'},
   tamu2:{top:'#b86a5a',topD:'#935044',head:'hijab',headC:'#f1ddd6',headD:'#d3bab0',long:2,trim:'#f4d9a6',skin:'#e6b894',fold:'#e1c8bf'},
   tamu3:{top:'#58705a',topD:'#415543',head:'hijab',headC:'#d9e2d4',headD:'#b3c0ad',long:2,trim:'#c9a24b',skin:'#ecc49c',fold:'#c6d3c0'}
+};
+/* ------------------------------------------------------------------ */
+/*  KOMPOSISI TAMPILAN & GAMBAR UNGGAHAN (dipakai game dan studio)      */
+/* ------------------------------------------------------------------ */
+/* id tampilan: kunci W.LOOKS (mis. 'salim') atau 'p0'..'pN' (W.PLAYER_LOOKS) */
+const ALL_LOOKS={};
+Object.keys(W.LOOKS).forEach(k=>{ALL_LOOKS[k]=W.LOOKS[k];});
+W.PLAYER_LOOKS.forEach((sp,i)=>{ALL_LOOKS['p'+i]=sp;});
+const HEX=/^#[0-9a-f]{6}$/i;
+function hexRgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
+function mixHex(a,b,t){const A=hexRgb(a),B=hexRgb(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+W.sprites.lookList=function(){
+  const out=[];
+  Object.keys(W.LOOKS).forEach(k=>out.push({id:k,label:'Warga · '+k,group:'Karakter bawaan cerita'}));
+  W.PLAYER_LOOKS.forEach((sp,i)=>out.push({id:'p'+i,label:sp.name||('Tamu '+(i+1)),group:'Pilihan penampilan tamu'}));
+  return out;
+};
+W.sprites.lookSpec=id=>Object.assign({},ALL_LOOKS[id]||W.LOOKS.salim);
+/* warna: {kulit,rambut,baju,bawahan,sepatu,penutup,jenggot,kepala,panjang,tongkat}; bayangan (topD, dst.) diturunkan otomatis */
+W.sprites.compose=function(base,o){
+  const spec=typeof base==='object'&&base?Object.assign({},base):W.sprites.lookSpec(base);
+  if(!o||typeof o!=='object')return spec;
+  const ok=v=>typeof v==='string'&&HEX.test(v);
+  if(ok(o.kulit))spec.skin=o.kulit;
+  if(ok(o.rambut)){spec.hair=o.rambut;spec.hairL=mixHex(o.rambut,'#ffffff',.2);}
+  if(ok(o.baju)){spec.top=o.baju;spec.topD=mixHex(o.baju,'#000000',.2);}
+  if(ok(o.bawahan)){spec.bottom=o.bawahan;spec.bottomD=mixHex(o.bawahan,'#000000',.2);}
+  if(ok(o.sepatu))spec.boot=o.sepatu;
+  if(ok(o.penutup)){spec.headC=o.penutup;spec.headD=mixHex(o.penutup,'#000000',.18);}
+  if(ok(o.jenggot)){spec.beard=o.jenggot;if(!spec.beardStyle)spec.beardStyle='sedang';}
+  if(['hair','peci','topi','sorban','hijab','niqab'].includes(o.kepala))spec.head=o.kepala;
+  if(o.panjang===0||o.panjang===1||o.panjang===2||o.panjang==='0'||o.panjang==='1'||o.panjang==='2')spec.long=+o.panjang;
+  if(o.tongkat===true)spec.prop='stick';else if(o.tongkat===false&&spec.prop==='stick')spec.prop=null;
+  return spec;
+};
+/* gambar unggahan -> lembar sprite. Dua mode:
+   - LEMBAR: 8 kolom x 6 baris dengan bingkai berbanding 18:26 (mis. 144x156, 288x312); baris/kolom sama seperti lembar bawaan.
+   - GAMBAR TUNGGAL: gambar apa saja (PNG/WebP transparan), dipakai untuk semua pose. */
+const imgCache={};
+W.sprites.fromImage=function(url){
+  return imgCache[url]||(imgCache[url]=new Promise((res,rej)=>{
+    const im=new Image();im.crossOrigin='anonymous';
+    im.onerror=()=>{delete imgCache[url];rej(new Error('gambar tidak bisa dimuat'));};
+    im.onload=()=>{
+      try{
+        const w=im.naturalWidth,h=im.naturalHeight;
+        if(!w||!h||w>4096||h>4096)throw new Error('ukuran gambar tidak valid');
+        const sheetMode=w%8===0&&h%6===0&&Math.abs(((w/8)/(h/6))/(CW/CH)-1)<0.04&&w/8>=12;
+        let cv,fw,fh,px,kind;
+        if(sheetMode){
+          cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0);
+          fw=w/8;fh=h/6;px=PX*CW/fw;kind='human';
+        }else{
+          let sc=Math.min(1,104/h,104/w);fh=Math.max(8,Math.round(h*sc));fw=Math.max(8,Math.round(w*sc));
+          cv=document.createElement('canvas');cv.width=fw*NF;cv.height=fh*NROW;
+          const cx=cv.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+          for(let r=0;r<NROW;r++)for(let c=0;c<NF;c++)cx.drawImage(im,c*fw,r*fh,fw,fh);
+          px=PX*CH/fh;kind='single';   /* tinggi dunia sama dengan karakter standar */
+        }
+        res(finish({cv,cols:NF,rows:NROW,fw,fh,px,kind}));
+      }catch(e){delete imgCache[url];rej(e);}
+    };
+    im.src=url;
+  }));
 };
 })();

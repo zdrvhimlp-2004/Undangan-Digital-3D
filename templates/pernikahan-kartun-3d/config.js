@@ -676,6 +676,342 @@ window.UNDANGAN = {
     }
   },
 
+  /* ---------- karakter (NPC) ----------
+     Kosong = memakai tampilan bawaan (kolom "bawaan" hanya keterangan). Lebih mudah lewat halaman admin:
+     Undangan > Data > Karakter (NPC), lengkap dengan studio pratinjau dan unggah sprite.
+       nama, peran : mengganti nama dan keterangan di atas kepala NPC (boleh memakai {pria} {wanita}).
+       look        : id tampilan dasar (mis. 'salim', 'rina', 'p3'); kosong = tampilan bawaan karakter itu.
+       warna       : {kulit, rambut, baju, bawahan, sepatu, penutup, jenggot} kode warna #rrggbb,
+                     {kepala: hair|peci|topi|sorban|hijab|niqab, panjang: 0|1|2, tongkat: true|false}.
+       sprite      : gambar unggahan (assets/karakter/<id>.png); menggantikan tampilan di atas. */
+  karakter: {
+    "salim": {
+      "bab": 1,
+      "bawaan": {
+        "nama": "Pak Salim",
+        "peran": "Penjaga Gerbang",
+        "look": "salim"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "dito": {
+      "bab": 1,
+      "bawaan": {
+        "nama": "Dito",
+        "peran": "Anak Pak Salim",
+        "look": "dito"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "wati": {
+      "bab": 1,
+      "bawaan": {
+        "nama": "Bu Wati",
+        "peran": "Tamu",
+        "look": "tamu2"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "hasan": {
+      "bab": 2,
+      "bawaan": {
+        "nama": "Kakek Hasan",
+        "peran": "Pencerita",
+        "look": "hasan"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "rina": {
+      "bab": 2,
+      "bawaan": {
+        "nama": "Bu Rina",
+        "peran": "Penjual Bunga",
+        "look": "rina"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "bayu": {
+      "bab": 2,
+      "bawaan": {
+        "nama": "Mas Bayu",
+        "peran": "Tukang Kebun",
+        "look": "bayu"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "rani": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Mbak Rani",
+        "peran": "Penerima Tamu",
+        "look": "rani"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "siti": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Bu Siti",
+        "peran": "Seksi Konsumsi",
+        "look": "siti"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "umar": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Pak Haji Umar",
+        "peran": "Tamu Kehormatan",
+        "look": "umar"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "dodi": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Pak Dodi",
+        "peran": "Tamu",
+        "look": "tamu1"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "dimas": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Mas Dimas",
+        "peran": "Panitia",
+        "look": "foto"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "lia": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Bu Lia",
+        "peran": "Tamu",
+        "look": "tamu3"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "salsa": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Salsa",
+        "peran": "Anak Tamu",
+        "look": "anak2"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "fikri": {
+      "bab": 3,
+      "bawaan": {
+        "nama": "Fikri",
+        "peran": "Anak Tamu",
+        "look": "anak1"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "groom": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "{pria}",
+        "peran": "Mempelai Pria",
+        "look": "groom"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "bride": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "{wanita}",
+        "peran": "Mempelai Wanita",
+        "look": "bride"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "bapakP": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Bapak {pria_depan}",
+        "peran": "Ayah Mempelai Pria",
+        "look": "bapakP"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "ibuP": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Ibu {pria_depan}",
+        "peran": "Ibu Mempelai Pria",
+        "look": "ibuP"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "bapakW": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Bapak {wanita_depan}",
+        "peran": "Ayah Mempelai Wanita",
+        "look": "bapakW"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "ibuW": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Ibu {wanita_depan}",
+        "peran": "Ibu Mempelai Wanita",
+        "look": "ibuW"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "mc": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Pak Anton",
+        "peran": "Pembawa Acara",
+        "look": "anton"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "foto": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Mas Rama",
+        "peran": "Fotografer",
+        "look": "foto"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "g1": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Pak Dodi",
+        "peran": "Tamu",
+        "look": "tamu1"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "g2": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Bu Wati",
+        "peran": "Tamu",
+        "look": "tamu2"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    },
+    "g3": {
+      "bab": 4,
+      "bawaan": {
+        "nama": "Bu Lia",
+        "peran": "Tamu",
+        "look": "tamu3"
+      },
+      "nama": "",
+      "peran": "",
+      "look": "",
+      "warna": {},
+      "sprite": ""
+    }
+  },
+
   /* ---------- kisah (diceritakan Kakek Hasan di taman) ---------- */
   kisah: [
     'Mereka berdua pertama kali bertemu di sebuah majelis ilmu, bukan di tempat yang ramai, melainkan di antara barisan orang yang sama-sama ingin belajar.',

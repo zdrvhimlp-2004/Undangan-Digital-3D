@@ -40,7 +40,7 @@ W.guest='Tamu Undangan';
 W.tpl=function(s){
   const ev=MAIN;
   return String(s).replace(/\{(\w+)\}/g,(m,k)=>({
-    tamu:W.guest,pria:CFG.pria.panggilan,wanita:CFG.wanita.panggilan,
+    tamu:W.guest,pria:CFG.pria.panggilan,wanita:CFG.wanita.panggilan,pria_depan:CFG.pria.nama.split(' ')[0],wanita_depan:CFG.wanita.nama.split(' ')[0],
     pria_lengkap:CFG.pria.nama,wanita_lengkap:CFG.wanita.nama,
     tanggal:fmtTgl(ev),jam:fmtJam(ev),tempat:ev.tempat,alamat:ev.alamat
   }[k]??m));
@@ -663,14 +663,29 @@ W.addOBB=function(S,cx,cz,hx,hz,rot,enabled){const o={cx,cz,hx,hz,c:Math.cos(rot
 W.addInteract=function(S,o){S.interacts.push(o);return o;};
 
 /* -------------------------------------------------------------------- NPC */
+/* karakter: config.js -> karakter[key] = {nama,peran,look,warna,sprite} menimpa bawaan (diatur lewat admin); kosong = bawaan */
+function swapNpcSprite(S,n,sheet){
+  if(W.S!==S||!S.npcs.includes(n))return;   /* scene sudah berganti: abaikan */
+  const old=n.bb,sc=n.mesh.scale.clone();
+  scene.remove(n.mesh);const nb=makeBB(sheet);nb.mesh.scale.copy(sc);scene.add(nb.mesh);
+  old.tex.dispose();old.mat.dispose();
+  n.sheet=sheet;n.bb=nb;n.mesh=nb.mesh;
+}
+const SPRITE_URL=/^assets\/karakter\/[a-z0-9]{1,24}\.(png|jpe?g|webp)(\?v=\d{1,14})?$/;
 W.addNPC=function(S,o){
-  const sheet=W.sprites.human(W.LOOKS[o.look]||o.look);
+  const ov=(CFG.karakter&&o.key&&typeof CFG.karakter[o.key]==='object'&&CFG.karakter[o.key])||{};
+  const txt=v=>typeof v==='string'&&v.trim()?W.tpl(v.trim()).slice(0,40):null;
+  o=Object.assign({},o);if(txt(ov.nama))o.name=txt(ov.nama);if(txt(ov.peran))o.role=txt(ov.peran);
+  const base=(typeof ov.look==='string'&&ov.look)?W.sprites.lookSpec(ov.look):(W.LOOKS[o.look]||o.look);
+  const sheet=W.sprites.human(W.sprites.compose(base,ov.warna));
   const bb=makeBB(sheet);bb.mesh.scale.setScalar(o.scale||1);scene.add(bb.mesh);
   const n={type:'npc',id:o.id,name:o.name,role:o.role,sheet,bb,mesh:bb.mesh,x:o.x,z:o.z,y:S.H(o.x,o.z),fx:o.fx==null?0:o.fx,fz:o.fz==null?1:o.fz,home:{x:o.x,z:o.z},wander:o.wander||0,
     scale:o.scale||1,onTalk:o.talk,talking:false,wt:Math.random()*4,viewK:0,m:0,r:1.0,pitch:o.pitch||rnd(420,700),wave:!!o.wave,tgt:null,pause:rnd(1,4),still:!!o.still,label:null,labelOn:o.label!==false,pettable:false};
   if(n.labelOn){n.label=makeLabel(o.name,o.role);n.label.visible=false;scene.add(n.label);}
+  n.key=o.key;
   S.npcs.push(n);S.ents.push(n);W.ents.push(n);
   S.circles.push(n.circle={x:n.x,z:n.z,r:0.5*(o.scale||1)});
+  if(typeof ov.sprite==='string'&&SPRITE_URL.test(ov.sprite.trim()))W.sprites.fromImage(ov.sprite.trim()).then(sh=>swapNpcSprite(S,n,sh)).catch(()=>{});   /* gambar unggahan: dimuat belakangan, sprite bawaan tampil dulu */
   n.interact={x:n.x,z:n.z,r:2.9,label:()=>'Bicara dengan '+n.name,act:()=>W.talkTo(n),npc:n};
   return n;
 };

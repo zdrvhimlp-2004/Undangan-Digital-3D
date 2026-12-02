@@ -39,6 +39,7 @@ const TEMPLATES_DIR = path.resolve(process.env.TEMPLATES_DIR || path.join(ROOT, 
 const INVITES_DIR = path.resolve(process.env.INVITES_DIR || path.join(ROOT, 'undangan'));
 const MAX_UPLOAD = (parseInt(process.env.MAX_UPLOAD_MB, 10) || 60) * 1024 * 1024;
 const MAX_UNZIPPED = 300 * 1024 * 1024;
+const MAX_SPRITE = 800 * 1024;   // sprite karakter unggahan
 const MAX_ZIP_FILES = 4000;
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const MAX_CONN_PER_IP = parseInt(process.env.MAX_CONN_PER_IP, 10) || 30;
@@ -989,6 +990,31 @@ async function apiAdmin(req, res, u) {
       if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) throw httpErr(400, 'Data tidak valid.');
       fs.writeFileSync(path.join(dir, 'config.js'), configJs(b.data, inv.title));
       return json(res, 200, { ok: true });
+    }
+  }
+
+  /* ---------- sprite karakter unggahan: undangan/<slug>/assets/karakter/<nama>.<png|jpg|webp> ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/assets$/))) {
+    const inv = mustInv(m[1]);
+    if (inv.demo) throw httpErr(400, 'Undangan demo tidak bisa diunggahi berkas. Buat undangan dari template dulu.');
+    const key = String(u.searchParams.get('name') || '').toLowerCase();
+    if (!/^[a-z0-9]{1,24}$/.test(key)) throw httpErr(400, 'Nama berkas tidak valid.');
+    const dir = path.join(inviteDir(inv.slug), 'assets', 'karakter');
+    const clear = () => ['png', 'jpg', 'webp'].forEach(x => { try { fs.unlinkSync(path.join(dir, key + '.' + x)); } catch (e) { } });
+    if (method === 'DELETE') { clear(); return json(res, 200, { ok: true }); }
+    if (method === 'POST') {
+      const buf = await readBody(req, MAX_SPRITE);
+      let ext = null;
+      if (buf.length > 24 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+        ext = 'png';
+        if (buf.readUInt32BE(16) > 4096 || buf.readUInt32BE(20) > 4096) throw httpErr(400, 'Ukuran gambar maksimal 4096 x 4096 piksel.');
+      } else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') ext = 'webp';
+      else if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ext = 'jpg';
+      if (!ext) throw httpErr(400, 'Hanya gambar PNG, WebP, atau JPEG yang diterima.');
+      fs.mkdirSync(dir, { recursive: true });
+      clear();
+      fs.writeFileSync(path.join(dir, key + '.' + ext), buf);
+      return json(res, 200, { ok: true, path: 'assets/karakter/' + key + '.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length });
     }
   }
 

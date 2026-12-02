@@ -56,22 +56,22 @@ function refreshObjective(){
   W.setItems(items.map(i=>'• '+i));
   let text='',sub='',tgt=null;
   if(S.id==='gate'){
-    if(!s.metSalim){text='Bicara dengan Pak Salim di dekat gerbang';tgt=npcPos(S.salim);}
+    if(!s.metSalim){text='Bicara dengan '+S.salim.name+' di dekat gerbang';tgt=npcPos(S.salim);}
     else if(!s.hasKey){
-      if(!s.metDito){text='Temui Dito di padang rumput (barat daya)';tgt=npcPos(S.dito);}
+      if(!s.metDito){text='Temui '+S.dito.name+' di padang rumput (barat daya)';tgt=npcPos(S.dito);}
       else if(s.pets<2){text='Elus 2 kelinci di padang rumput';sub='Kelinci dielus: '+s.pets+'/2. Dekati pelan lalu tekan Aksi.';tgt=npcPos(S.dito);}
-      else{text='Kembali ke Dito untuk mengambil kunci';tgt=npcPos(S.dito);}
+      else{text='Kembali ke '+S.dito.name+' untuk mengambil kunci';tgt=npcPos(S.dito);}
     }else if(!s.gateOpen){text='Buka gerbang dengan kunci';tgt={x:0,z:-15.5,y:0,h:3.6};}
     else{text='Masuk lewat gerbang menuju taman';tgt={x:0,z:-23,y:0,h:3.2};}
   }else if(S.id==='garden'){
-    if(!s.metRina){text='Temui Bu Rina di kios bunga';tgt=npcPos(S.rina);}
+    if(!s.metRina){text='Temui '+S.rina.name+' di kios bunga';tgt=npcPos(S.rina);}
     else{text='Lanjut ke Halaman Walimah (utara)';tgt={x:0,z:-55,y:0,h:3.4};}
   }else if(S.id==='yard'){
-    if(!s.metRani){text='Sapa Mbak Rani, penerima tamu';tgt=npcPos(S.rani);}
+    if(!s.metRani){text='Sapa '+S.rani.name+', penerima tamu';tgt=npcPos(S.rani);}
     else{text='Masuk ke tenda walimah (utara)';sub='Isi buku tamu atau konfirmasi kehadiran bila mau.';tgt={x:0,z:-24,y:0,h:3.6};}
   }else if(S.id==='hall'){
     if(!s.finale){const left=[];if(!s.groom)left.push(S.groom);if(!s.bride)left.push(S.bride);if(!s.mc)left.push(S.mc);
-      const n=3-left.length;text='Sapa mempelai dan pembawa acara ('+n+'/3)';sub='Bicaralah dengan '+CFG.pria.panggilan+', '+CFG.wanita.panggilan+', dan Pak Anton.';tgt=left.length?npcPos(left[0]):null;}
+      const n=3-left.length;text='Sapa mempelai dan pembawa acara ('+n+'/3)';sub='Bicaralah dengan '+S.groom.name+', '+S.bride.name+', dan '+S.mc.name+'.';tgt=left.length?npcPos(left[0]):null;}
     else{text='Perjalananmu selesai. Jelajahi pelaminan atau buka kartu undangan';tgt=null;}
   }
   W.setObjective(text,sub,tgt);
@@ -115,14 +115,14 @@ T.wati=async function(n){
 };
 story.onPetRabbit=function(m){
   const s=state;
-  if(!s.hasKey&&s.metDito){s.petSet.add(m);s.pets=s.petSet.size;if(s.pets>=2){W.sfx.chime();W.toast('Dua kelinci sudah dielus! Kembali ke Dito.',2.6);}else W.toast('Kelinci dielus: '+s.pets+'/2',1.8);refreshObjective();}
+  if(!s.hasKey&&s.metDito){s.petSet.add(m);s.pets=s.petSet.size;if(s.pets>=2){W.sfx.chime();W.toast('Dua kelinci sudah dielus! Kembali ke '+(W.S&&W.S.dito?W.S.dito.name:'Dito')+'.',2.6);}else W.toast('Kelinci dielus: '+s.pets+'/2',1.8);refreshObjective();}
   else W.toast(pick(['Kelincinya senang!','Lembut sekali bulunya.','Kelincinya menggoyang telinga.']),1.5);
 };
 story.gateLabel=()=>state.gateOpen?'Gerbang terbuka':(state.hasKey?'Buka gerbang dengan kunci':'Gerbang (terkunci)');
 story.act.gate=function(){
   const s=state;
   if(s.gateOpen){W.toast('Gerbang sudah terbuka. Silakan masuk.');return;}
-  if(!s.hasKey){W.sfx.door();W.toast('Gerbang terkunci. Kuncinya dibawa Dito.',2.4);return;}
+  if(!s.hasKey){W.sfx.door();W.toast('Gerbang terkunci. Kuncinya dibawa '+(W.S&&W.S.dito?W.S.dito.name:'Dito')+'.',2.4);return;}
   s.gateOpen=true;W.S.gate.target=1;W.sfx.gateOpen();
   for(let i=0;i<14;i++)W.emit(2,rnd(-3,3),rnd(5,8),-18,rnd(-1,1),-rnd(.3,1),rnd(.3,1.6),rnd(3,5),0.4,pick(['#fbd5df','#ffffff','#f7b8c9']),{sw:0.8});
   W.sfx.chime();W.toast('Gerbang terbuka!',2.4);refreshObjective();
@@ -216,8 +216,8 @@ story.act.photo=function(){
 };
 story.denyExit=function(which){
   const now=performance.now();if(story._denyT&&now-story._denyT<2500)return;story._denyT=now;
-  if(which==='garden'){W.toast('Sapa Bu Rina dulu di kios bunga sebelum melanjutkan.',2.8);W.pos.z+=3.2;}
-  else{W.toast('Sapa Mbak Rani dulu di meja buku tamu sebelum masuk tenda.',2.8);W.pos.z+=3.2;}
+  if(which==='garden'){W.toast('Sapa '+(W.S&&W.S.rina?W.S.rina.name:'Bu Rina')+' dulu di kios bunga sebelum melanjutkan.',2.8);W.pos.z+=3.2;}
+  else{W.toast('Sapa '+(W.S&&W.S.rani?W.S.rani.name:'Mbak Rani')+' dulu di meja buku tamu sebelum masuk tenda.',2.8);W.pos.z+=3.2;}
   W.vel.set(0,0,0);
 };
 
