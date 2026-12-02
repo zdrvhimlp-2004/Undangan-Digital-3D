@@ -623,22 +623,22 @@ W.finishScene=function(S){
   }
   exitArrows(S);
 };
-/* penanda pintu pindah scene: cincin berdenyut + chevron mengalir searah perjalanan + panah emas melayang.
+/* penanda pintu pindah scene: cincin tipis berdenyut + panah kecil transparan melayang (tanpa chevron penunjuk arah).
    Hanya tampil selama pintunya bisa dipakai; menyentuh area itu memindahkan ke scene berikutnya. */
 function exitArrows(S){
   const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
   const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
   const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
-  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.5,lock:0xf08a78,lockOut:0xffe2dc},items=[];   /* biru transparan = bisa dipakai; salmon + gembok = masih terkunci */
+  const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.2,lock:0xf08a78,lockOut:0xffe2dc},items=[];   /* biru transparan = bisa dipakai; salmon + gembok = masih terkunci */
   S.exits.forEach(e=>{
     if(e.arrow===false)return;
     const back=!!e.back,dir=e.dir!=null?e.dir:(e.z<0?-1:1),r=e.r||2.8,sc=r/2.8*(back?0.85:1),col=AS.col;
     const g=new THREE.Group();g.userData.dyn=true;g.position.set(e.x,S.H(e.x,e.z),e.z);S.g.add(g);
     const tm=()=>new THREE.MeshBasicMaterial({color:col,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12});
     const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.8,r*0.92,40).rotateX(-Math.PI/2),tm());ring.position.y=0.13;g.add(ring);
-    const chev=[0,1,2].map(i=>{const m=new THREE.Mesh(chevG,tm());m.rotation.y=dir>0?Math.PI:0;m.scale.set(sc,1,sc);m.position.set(0,0.14,-dir*(r*0.55+i*1.5*sc));g.add(m);return m;});
-    const am=new THREE.MeshBasicMaterial({color:col,fog:false,transparent:true,opacity:AS.alpha,depthWrite:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide,transparent:true,opacity:AS.alpha*0.7,depthWrite:false});
-    const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(1.6*sc);g.add(arrow);
+    const chev=[];   /* chevron penunjuk arah dihapus: cukup cincin + panah */
+    const am=new THREE.MeshBasicMaterial({color:col,fog:false,transparent:true,opacity:AS.alpha,depthWrite:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide,transparent:true,opacity:AS.alpha*0.6,depthWrite:false});
+    const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(0.65*sc);g.add(arrow);
     /* ikon gembok: tampil menggantikan panah selama pintu terkunci (e.locked) */
     const lm=new THREE.MeshBasicMaterial({color:AS.lock,fog:false,transparent:true,opacity:0.85,depthWrite:false}),lockG=new THREE.Group();
     const lb=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,0.34),lm);lb.position.y=-0.1;lockG.add(lb);
@@ -652,10 +652,10 @@ function exitArrows(S){
     const on=!it.e.enabled||it.e.enabled(),lk=!on&&!!it.e.locked&&it.e.locked();it.g.visible=on||lk;if(!on&&!lk)return;
     const stt=lk?'lock':'open';
     if(it.state!==stt){it.state=stt;const c=lk?AS.lock:AS.col;it.ring.material.color.setHex(c);it.chev.forEach(m=>m.material.color.setHex(c));it.arrow.visible=!lk;it.lockG.visible=lk;}
-    it.ring.material.opacity=(0.4+0.3*Math.sin(t*3+it.ph))*0.7;it.ring.scale.setScalar(1+0.04*Math.sin(t*3+it.ph));
+    it.ring.material.opacity=(0.17+0.1*Math.sin(t*3+it.ph))*0.6;it.ring.scale.setScalar(1+0.04*Math.sin(t*3+it.ph));
     it.chev.forEach((m,i)=>{m.material.opacity=lk?0.22:(0.25+0.75*Math.max(0,Math.sin(t*4.2-i*1.0)))*0.55;});
     if(lk){it.lockG.position.y=3.1+Math.sin(t*2.2+it.ph)*0.18;it.lockG.rotation.y=Math.sin(t*4.5)*0.22;}
-    else{it.arrow.position.y=3.3+Math.sin(t*2.6+it.ph)*0.35;it.arrow.rotation.y=t*1.2;}
+    else{it.arrow.position.y=1.9+Math.sin(t*2.6+it.ph)*0.18;it.arrow.rotation.y=t*1.2;}
   });});
 }
 W.addCircle=(S,x,z,r)=>{const c={x,z,r};S.circles.push(c);return c;};
