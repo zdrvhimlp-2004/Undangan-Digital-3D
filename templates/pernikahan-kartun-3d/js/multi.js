@@ -52,7 +52,7 @@
   function injectUI() {
     const css = el('style');
     css.textContent =
-      '#roomPill{font-size:12px;color:#f2e6c9;display:none;border-left:3px solid var(--sage,#7a9a7e)}' +
+      '#roomPill{font-size:12px;color:#f2e6c9;display:none;border-left:3px solid var(--sage,#7a9a7e);margin-top:-3px}'   /* rapatkan ke pil Misi di atasnya (jarak 6px jadi 3px) */ +
       '#roomPill.wait{border-left-color:var(--gold,#c9a24b);color:var(--gold2,#e8cd82)}' +
       'body.playing #roomPill.on{display:block}' +
       '#bChat{position:relative}' +
