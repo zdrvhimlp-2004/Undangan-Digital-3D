@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin Undangan</title>
+<link rel="icon" href="assets/logo-karakter.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -24,11 +25,13 @@ h1,h2,h3{margin:0}
 /* masuk */
 #login{min-height:100vh;display:grid;place-items:center;padding:16px}
 #login form{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 24px;box-shadow:0 14px 40px rgba(0,0,0,.12)}
+.lg{display:block;width:56px;height:56px;border-radius:14px;margin:0 0 12px}
+header.top .brand .lg{width:30px;height:30px;border-radius:8px;margin:0;flex:none}
 #login h1{font-family:var(--disp);font-size:26px;margin-bottom:4px}
 #login p{margin:0 0 16px;color:var(--mute)}
 /* kerangka */
 header.top{position:sticky;top:0;z-index:20;background:var(--plum);color:#f6ebd0;display:flex;align-items:center;gap:6px;padding:0 16px;min-height:54px;flex-wrap:wrap}
-header.top .brand{font-family:var(--disp);font-weight:700;font-size:18px;margin-right:14px;color:var(--gold2)}
+header.top .brand{display:inline-flex;align-items:center;gap:9px;font-family:var(--disp);font-weight:700;font-size:18px;margin-right:14px;color:var(--gold2)}
 header.top nav{display:flex;gap:2px;flex:1;flex-wrap:wrap}
 header.top nav button{background:rgba(255,255,255,.1);border:0;color:#e6dac6;margin:9px 0;padding:8px 14px;border-radius:9px;font:600 13.5px var(--ui)}
 header.top nav button:hover{background:rgba(255,255,255,.18)}
@@ -201,6 +204,7 @@ html.lock{overflow:hidden}
 
 <div id="login" class="hide">
   <form id="loginForm">
+    <img class="lg" src="assets/logo-karakter.svg" alt="" width="56" height="56">
     <h1>Admin Undangan</h1>
     <p>Masuk untuk mengelola template, undangan, dan room.</p>
     <label class="f" for="lu">Pengguna</label><input id="lu" type="text" value="admin" autocomplete="username">
@@ -209,6 +213,7 @@ html.lock{overflow:hidden}
     <button class="btn gold" style="width:100%;margin-top:14px;padding:11px" type="submit">Masuk</button>
   </form>
   <form id="setupForm" class="hide">
+    <img class="lg" src="assets/logo-karakter.svg" alt="" width="56" height="56">
     <h1>Selamat datang</h1>
     <p>Pertama kali membuka admin. Buat password baru untuk akun <b>admin</b>.</p>
     <label class="f" for="sp">Password baru (min. 8 karakter)</label><input id="sp" type="password" autocomplete="new-password">
@@ -220,7 +225,7 @@ html.lock{overflow:hidden}
 
 <div id="app" class="hide">
   <header class="top">
-    <span class="brand">Undangan · Admin</span>
+    <span class="brand"><img class="lg" src="assets/logo-karakter.svg" alt="" width="30" height="30">Undangan · Admin</span>
     <nav id="nav">
       <button data-t="inv" class="on">Undangan</button>
       <button data-t="tpl">Template</button>
