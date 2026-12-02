@@ -438,18 +438,23 @@ function updDialog(dt){
     if(D.chars>=D.full.length){D.state='wait';sfx.next();}}
 }
 let camEase=0;   /* detik tersisa: kamera bergerak lebih lambat/halus (setelah dialog selesai) */
-/* bidikan dialog: kamera dekat di belakang bahu pemain, menatap lawan bicara. Pemain tetap terlihat di depan kamera (tidak disembunyikan),
-   NPC terlihat di bagian tengah. Sisi bahu dipilih yang paling dekat dengan arah kamera sekarang agar perpindahannya halus. */
+/* bidikan dialog SELALU close-up orang pertama (menatap lawan bicara). Di FPS sprite-mu disembunyikan hanya di layarmu sendiri;
+   pemain lain tetap melihat karaktermu (posisi dikirim terlepas dari mode kamera). */
+function faceNpc(npc){   /* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
+  const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
+  cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));
+}
+/* kamera dialog samping: kamu DAN lawan bicara sama-sama terlihat */
 function dialogCam(npc){
   const dx=npc.x-W.pos.x,dz=npc.z-W.pos.z,s=Math.hypot(dx,dz)||1;
-  const base=Math.atan2(-dx/s,-dz/s),sg=Math.sin(cam.yaw-base)>=0?1:-1;
-  cam.yawT=base+sg*0.5;
-  cam.distT=clamp(4.4+s*0.6,5.4,7);cam.pitchT=0.2;
-  W.camFocus={x:W.pos.x+dx*0.55,z:W.pos.z+dz*0.55,lift:0.85};   /* titik bidik condong ke NPC; lift: bingkai naik supaya tidak tertutup kotak dialog */
-  st.faceX=dx/s;st.faceZ=dz/s;                                  /* kamu menghadap lawan bicara */
+  const px=-dz/s,pz=dx/s,sg=(px*Math.sin(cam.yaw)+pz*Math.cos(cam.yaw))>=0?1:-1;   /* sisi yang paling dekat dengan arah kamera sekarang */
+  cam.yawT=Math.atan2(px*sg,pz*sg);
+  cam.distT=clamp(5.5+s*1.15,6.6,10);cam.pitchT=0.2;
+  W.camFocus={x:(W.pos.x+npc.x)/2,z:(W.pos.z+npc.z)/2,lift:0.7};   /* lift: bingkai agak naik supaya tidak tertutup kotak dialog */
+  st.faceX=dx/s;st.faceZ=dz/s;                                    /* kamu menghadap lawan bicara */
 }
 /* terlalu dekat dengan NPC? mundur beberapa langkah (sambil tetap menghadap NPC) ke jarak ngobrol yang nyaman */
-const TALK_DIST=2.6;
+const TALK_DIST=2.6,TALK_DIST_FPS=3.8;   /* close-up FPS butuh jarak lebih jauh agar NPC tidak memenuhi layar */
 function stepBackFrom(npc,TD){
   TD=TD||TALK_DIST;const ax=W.pos.x-npc.x,az=W.pos.z-npc.z,d=Math.hypot(ax,az);
   if(d>=TD-0.1)return Promise.resolve();
@@ -468,12 +473,13 @@ function stepBackFrom(npc,TD){
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
   const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch,prevDist=cam.distT,prevPitchT=cam.pitchT;
-  const shot=()=>{W.fps=false;dialogCam(npc);};
+  const fpsShot=!!npc;
+  const shot=()=>{if(fpsShot){W.fps=true;faceNpc(npc);}else{W.fps=false;dialogCam(npc);}};
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
     shot();}
   document.body.classList.add('talking');
   try{
-    if(npc){await stepBackFrom(npc,TALK_DIST);shot();sfx.greet(D.pitch);}
+    if(npc){await stepBackFrom(npc,fpsShot?TALK_DIST_FPS:TALK_DIST);shot();sfx.greet(D.pitch);}
     await fn();
   }catch(e){if(e!==ABORT)console.error(e);}
   finally{
