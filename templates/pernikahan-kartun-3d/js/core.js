@@ -37,11 +37,20 @@ function fmtJam(ev){const a=ev.mulai.replace(':','.'),b=ev.selesai?ev.selesai.re
 const MAIN=CFG.acara.find(a=>a.utama)||CFG.acara[CFG.acara.length-1];
 W.EV={main:MAIN,date:evDate(MAIN),end:evEnd(MAIN),fmtTgl,fmtJam,evDate,evEnd,BULAN,HARI};
 W.guest='Tamu Undangan';
+/* nama orang tua mempelai: dari config pria.ayah / pria.ibu / wanita.ayah / wanita.ibu; bila kosong, diambil dari teks ortu
+   ("Putra dari Bapak H. Abdullah & Ibu Hj. Fatimah" -> ayah "H. Abdullah", ibu "Hj. Fatimah"). Kosong semua = ''. */
+W.parentName=function(sisi,peran){
+  const c=CFG[sisi]||{},v=String(c[peran]||'').trim();if(v)return v;
+  const o=String(c.ortu||''),m=o.match(peran==='ayah'?/Bapak\s+(.+?)(?:\s*(?:&|dan)\s*Ibu\b|$)/i:/Ibu\s+(.+?)\s*$/i);
+  return m?m[1].trim():'';
+};
+W.parentLabel=function(sisi,peran){const n=W.parentName(sisi,peran);return (peran==='ayah'?'Bapak ':'Ibu ')+(n||'('+CFG[sisi].panggilan+')');};
 W.tpl=function(s){
   const ev=MAIN;
   return String(s).replace(/\{(\w+)\}/g,(m,k)=>({
     tamu:W.guest,pria:CFG.pria.panggilan,wanita:CFG.wanita.panggilan,pria_depan:CFG.pria.nama.split(' ')[0],wanita_depan:CFG.wanita.nama.split(' ')[0],
     pria_lengkap:CFG.pria.nama,wanita_lengkap:CFG.wanita.nama,
+    ayah_pria:W.parentName('pria','ayah'),ibu_pria:W.parentName('pria','ibu'),ayah_wanita:W.parentName('wanita','ayah'),ibu_wanita:W.parentName('wanita','ibu'),
     tanggal:fmtTgl(ev),jam:fmtJam(ev),tempat:ev.tempat,alamat:ev.alamat
   }[k]??m));
 };

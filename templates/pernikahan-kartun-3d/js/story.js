@@ -383,14 +383,6 @@ $('rsvSend').addEventListener('click',()=>{if(!rsvVal){W.toast('Pilih salah satu
 $('rsvCopy').addEventListener('click',async()=>{if(!rsvVal){W.toast('Pilih salah satu konfirmasi dulu',1.8);return;}try{await navigator.clipboard.writeText(rsvText());W.toast('Pesan disalin',1.8);}catch(e){W.toast(rsvText(),5);}});
 
 /* -------------------------------------------------------------------- menu */
-function maxChapter(){return clamp(parseInt(LS.get('uw_ch')||'1',10)||1,1,4);}
-function setProgress(n){if(n>maxChapter())LS.set('uw_ch',String(n));}
-function prep(n){
-  const s=state;
-  if(n>=2){s.metSalim=s.metDito=s.hasKey=s.gateOpen=true;s.pets=2;}
-  if(n>=3){s.metRina=true;}
-  if(n>=4){s.metRani=true;}
-}
 story.exit=async function(name){
   const map={gate:['garden',{x:0,z:54,yaw:0}],gardenBack:['gate',{x:0,z:-21,yaw:Math.PI}],garden:['yard',{x:0,z:36,yaw:0}],
     yardBack:['garden',{x:0,z:-51,yaw:Math.PI}],yard:['hall',{x:0,z:10,yaw:0}],hallBack:['yard',{x:0,z:-21,yaw:Math.PI}],
@@ -399,23 +391,8 @@ story.exit=async function(name){
   await W.loadScene(m[0],m[1]);
   if(m[0]==='hall')hallIntro();
 };
-story.jump=async function(n){
-  W.closeModals();prep(n);
-  const sp={gate:{x:0,z:24,yaw:0},garden:{x:0,z:54,yaw:0},yard:{x:0,z:36,yaw:0},hall:{x:0,z:10,yaw:0}}[order[n-1]];
-  await W.loadScene(order[n-1],sp);
-  if(order[n-1]==='hall')hallIntro();
-};
-story.goFalls=async function(){W.closeModals();await W.loadScene('falls',{x:0,z:42,yaw:0});};
 W.openMenu=function(){
-  const mx=maxChapter(),list=$('menuList');list.innerHTML='';
-  order.forEach((id,i)=>{
-    const b=document.createElement('button');const locked=i+1>mx;if(locked)b.className='lock';
-    b.innerHTML='<b class="n">'+(i+1)+'</b><span>'+chNames[i]+'<small>'+(locked?'Terkunci. Selesaikan bab sebelumnya.':(W.S&&W.S.id===id?'Kamu di sini':'Pindah ke bab ini'))+'</small></span>';
-    b.addEventListener('click',()=>{if(locked){W.toast('Selesaikan bab sebelumnya dulu',1.8);return;}if(W.S&&W.S.id===id){W.closeModals();return;}story.jump(i+1);});list.appendChild(b);
-  });
-  {const lk=mx<2,here=W.S&&W.S.id==='falls',b=document.createElement('button');if(lk)b.className='lock';
-    b.innerHTML='<b class="n">≈</b><span>Air Terjun<small>'+(lk?'Terkunci. Capai Taman Kelinci dulu.':(here?'Kamu di sini':'Tempat berenang di luar jalur bab'))+'</small></span>';
-    b.addEventListener('click',()=>{if(lk){W.toast('Capai Taman Kelinci dulu',1.8);return;}if(here){W.closeModals();return;}story.goFalls();});list.appendChild(b);}
+  const list=$('menuList');list.innerHTML='';   /* tidak ada lompat bab: pemain berjalan sendiri dari satu tempat ke tempat berikutnya */
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
   const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>story.reset());list.appendChild(r);
   {const v=W.volumes();$('volVoice').value=Math.round(v.voice*100);$('volSfx').value=Math.round(v.sfx*100);$('volNat').value=Math.round(v.nat*100);}
@@ -434,7 +411,6 @@ $('optQ').addEventListener('change',e=>{W.applyQuality(e.target.value);W.toast('
 
 /* ------------------------------------------------------- scene siap & intro */
 W.onSceneReady=function(S,opts){
-  setProgress(order.indexOf(S.id)+1);
   if(S.id==='gate'&&state.gateOpen){S.gate.target=1;S.gate.leaves.forEach(l=>{l.ang=l.sd*-1*1.45;l.vel=0;l.piv.rotation.y=l.ang;});}
   if(S.id==='hall'){W.env.run=!state.finale;if(state.finale)W.setHour(W.eventHour,true);}
   /* di tenda (pelaminan) kamera selalu orang pertama */
@@ -474,6 +450,7 @@ function readGuest(){try{const p=new URLSearchParams(location.search).get('to')|
 let selLook=clamp(parseInt(LS.get('uw_look')||'0',10)||0,0,W.PLAYER_LOOKS.length-1);
 async function boot(){
   $('stNames').innerHTML=esc(CFG.pria.nama)+'<em>&amp;</em>'+esc(CFG.wanita.nama);
+  document.title='Undangan '+CFG.pria.panggilan+' & '+CFG.wanita.panggilan;{const md=document.querySelector('meta[name=description]');if(md)md.content='Undangan walimatul \'urs '+CFG.pria.panggilan+' & '+CFG.wanita.panggilan+': dunia 2.5D yang bisa dijelajahi.';}   /* judul tab dan pratinjau tautan ikut nama mempelai */
   $('stWhen').textContent=fmtWhen();
   $('guestName').value=readGuest()||LS.get('uw_name')||'';
   $('lowQ').checked=W.quality()==='lo';

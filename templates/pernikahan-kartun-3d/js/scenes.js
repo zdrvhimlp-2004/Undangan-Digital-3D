@@ -649,10 +649,10 @@ W.scenes.hall={
     S.groom=W.addNPC(S,{id:31,key:'groom',name:CFG.pria.panggilan,role:'Mempelai Pria',look:'groom',x:-2.3,z:-8.2,fx:0.05,fz:1,still:true,pitch:400,talk:n=>W.story.talk.groom(n)});S.groom.y=Y;
     S.amb=[{name:'murmur',x:0,z:2,R:30,every:[2.5,5]},{name:'shutter',x:5.6,z:-1.6,R:28,every:[7,14]}];   /* gumaman tamu & fotografer di aula */
     S.bride=W.addNPC(S,{id:32,key:'bride',name:CFG.wanita.panggilan,role:'Mempelai Wanita',look:'bride',x:2.3,z:-8.2,fx:-0.05,fz:1,still:true,pitch:680,talk:n=>W.story.talk.bride(n)});S.bride.y=Y;
-    S.bapakP=W.addNPC(S,{id:33,key:'bapakP',name:'Bapak '+CFG.pria.nama.split(' ')[0],role:'Ayah Mempelai Pria',look:'bapakP',x:-5.7,z:-8.6,fx:0.4,fz:1,still:true,pitch:360,talk:n=>W.story.talk.ortu(n,'pria','ayah')});S.bapakP.y=Y;
-    S.ibuP=W.addNPC(S,{id:34,key:'ibuP',name:'Ibu '+CFG.pria.nama.split(' ')[0],role:'Ibu Mempelai Pria',look:'ibuP',x:-4.5,z:-7.2,fx:0.4,fz:1,still:true,pitch:600,talk:n=>W.story.talk.ortu(n,'pria','ibu')});S.ibuP.y=Y;
-    S.bapakW=W.addNPC(S,{id:35,key:'bapakW',name:'Bapak '+CFG.wanita.nama.split(' ')[0],role:'Ayah Mempelai Wanita',look:'bapakW',x:5.7,z:-8.6,fx:-0.4,fz:1,still:true,pitch:370,talk:n=>W.story.talk.ortu(n,'wanita','ayah')});S.bapakW.y=Y;
-    S.ibuW=W.addNPC(S,{id:36,key:'ibuW',name:'Ibu '+CFG.wanita.nama.split(' ')[0],role:'Ibu Mempelai Wanita',look:'ibuW',x:4.5,z:-7.2,fx:-0.4,fz:1,still:true,pitch:620,talk:n=>W.story.talk.ortu(n,'wanita','ibu')});S.ibuW.y=Y;
+    S.bapakP=W.addNPC(S,{id:33,key:'bapakP',name:W.parentLabel('pria','ayah'),role:'Ayah Mempelai Pria',look:'bapakP',x:-5.7,z:-8.6,fx:0.4,fz:1,still:true,pitch:360,talk:n=>W.story.talk.ortu(n,'pria','ayah')});S.bapakP.y=Y;
+    S.ibuP=W.addNPC(S,{id:34,key:'ibuP',name:W.parentLabel('pria','ibu'),role:'Ibu Mempelai Pria',look:'ibuP',x:-4.5,z:-7.2,fx:0.4,fz:1,still:true,pitch:600,talk:n=>W.story.talk.ortu(n,'pria','ibu')});S.ibuP.y=Y;
+    S.bapakW=W.addNPC(S,{id:35,key:'bapakW',name:W.parentLabel('wanita','ayah'),role:'Ayah Mempelai Wanita',look:'bapakW',x:5.7,z:-8.6,fx:-0.4,fz:1,still:true,pitch:370,talk:n=>W.story.talk.ortu(n,'wanita','ayah')});S.bapakW.y=Y;
+    S.ibuW=W.addNPC(S,{id:36,key:'ibuW',name:W.parentLabel('wanita','ibu'),role:'Ibu Mempelai Wanita',look:'ibuW',x:4.5,z:-7.2,fx:-0.4,fz:1,still:true,pitch:620,talk:n=>W.story.talk.ortu(n,'wanita','ibu')});S.ibuW.y=Y;
     S.mc=W.addNPC(S,{id:37,key:'mc',name:'Pak Anton',role:'Pembawa Acara',look:'anton',x:-6.4,z:-3.6,fx:0.7,fz:0.7,still:true,pitch:420,talk:n=>W.story.talk.mc(n)});
     S.foto=W.addNPC(S,{id:38,key:'foto',name:'Mas Rama',role:'Fotografer',look:'foto',x:5.6,z:-1.6,fx:-0.5,fz:-0.8,still:true,pitch:500,talk:n=>W.story.talk.foto(n)});
     S.g1=W.addNPC(S,{id:39,key:'g1',name:'Pak Dodi',role:'Tamu',look:'tamu1',x:-9.6,z:3.3,fx:0.3,fz:-0.9,still:true,wave:false,pitch:440,talk:n=>W.story.talk.hallGuest(n,0)});

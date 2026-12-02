@@ -40,9 +40,16 @@ Undangan yang dibuat dari versi template lama belum punya dukungan ini; buat ula
 **Air Terjun (tempat bonus).** Di luar jalur empat bab ada scene `falls`: kolam di kaki air terjun yang dalam, jadi tamu
 **berenang** di sana (air lebih dalam dari 0,85 = berenang; badan tenggelam sebatas bahu, kecepatan melambat, ada riak dan
 percikan). Lompat dari batu di sisi barat untuk terjun. Pintunya lewat jalan setapak di sudut timur laut Taman Kelinci
-(papan "Air Terjun"), atau dari menu setelah Bab 2 tercapai. Scene lain bisa dibuat berenang juga: cukup beri
+(papan "Air Terjun"). Scene lain bisa dibuat berenang juga: cukup beri
 `S.waterAt=(x,z)=>tinggiAir|null` di scene itu (lihat `js/scenes.js`, `W.scenes.falls`). Titik simpan memperlakukan Air Terjun
 sebagai Taman Kelinci.
+
+**Nama mempelai & orang tua.** Semua yang tampil di dunia 3D mengikuti `config.js` (tidak ada nama yang tertanam di kode): papan
+di gerbang dan tenda, latar pelaminan, nama NPC mempelai dan orang tua, judul tab, kartu undangan, pesan WhatsApp, dan variabel
+dialog `{pria} {wanita} {ayah_pria} {ibu_pria} {ayah_wanita} {ibu_wanita}`. Di halaman admin, buka *Undangan > Data > Kolom cepat*:
+nama lengkap, panggilan, ayah, ibu, dan teks orang tua tiap mempelai bisa diubah lalu disimpan; muat ulang undangan untuk melihatnya.
+`pria.ayah`/`pria.ibu` (dan `wanita.*`) boleh dikosongkan: nama diambil dari teks `ortu` ("Bapak X & Ibu Y"). Rupa karakter mempelai
+dan orang tua diatur di *Karakter (NPC)*. Tidak ada menu lompat bab: tamu berjalan sendiri dari satu tempat ke tempat berikutnya.
 
 Nama tamu bisa dipersonalisasi lewat tautan:
 

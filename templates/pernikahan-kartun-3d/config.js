@@ -21,11 +21,15 @@ window.UNDANGAN = {
   pria: {
     nama: 'Ahmad Fauzi',
     panggilan: 'Fauzi',
+    ayah: 'H. Abdullah',      // nama ayah (tampil sebagai NPC "Bapak H. Abdullah" di pelaminan); kosong = diambil dari teks ortu
+    ibu: 'Hj. Fatimah',
     ortu: 'Putra dari Bapak H. Abdullah & Ibu Hj. Fatimah'
   },
   wanita: {
     nama: 'Aisyah Nur Azizah',
     panggilan: 'Aisyah',
+    ayah: 'Muhammad Yusuf',
+    ibu: 'Khadijah',
     ortu: 'Putri dari Bapak Muhammad Yusuf & Ibu Khadijah'
   },
 
