@@ -438,9 +438,8 @@ function updDialog(dt){
     if(D.chars>=D.full.length){D.state='wait';sfx.next();}}
 }
 let camEase=0;   /* detik tersisa: kamera bergerak lebih lambat/halus (setelah dialog selesai) */
-/* bidikan dialog BERGANTIAN: dialog ke-1 kamera samping (kamu dan NPC sama-sama terlihat), ke-2 close-up orang pertama, ke-3 samping lagi, dst.
-   Di FPS sprite-mu disembunyikan hanya di layarmu sendiri; pemain lain tetap melihat karaktermu (posisi dikirim terlepas dari mode kamera). */
-let shotFps=false;
+/* bidikan dialog SELALU close-up orang pertama (menatap lawan bicara). Di FPS sprite-mu disembunyikan hanya di layarmu sendiri;
+   pemain lain tetap melihat karaktermu (posisi dikirim terlepas dari mode kamera). */
 function faceNpc(npc){   /* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
   const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
   cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));
@@ -474,7 +473,7 @@ function stepBackFrom(npc,TD){
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
   const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch,prevDist=cam.distT,prevPitchT=cam.pitchT;
-  const fpsShot=!!npc&&shotFps;if(npc)shotFps=!shotFps;
+  const fpsShot=!!npc;
   const shot=()=>{if(fpsShot){W.fps=true;faceNpc(npc);}else{W.fps=false;dialogCam(npc);}};
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
     shot();}
