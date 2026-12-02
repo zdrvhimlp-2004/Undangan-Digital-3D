@@ -291,6 +291,27 @@ W.scenes.gate={
     {const bx=roadX(36)+5.5,g=new THREE.Group();g.position.set(bx,S.H(bx,36),36);g.rotation.y=-0.35;S.g.add(g);
       hangBoard(g,{w:2.8,h:1.3,y:2.0,tex:signTex(280,130,'Selamat Datang','Menuju Walimah  ➜',{}),postM:woodM,bottom:-0.1,top:3.0});
       W.addCircle(S,bx,36,0.9);}
+    /* palang iklan di dekat titik awal. Bawaan: hanya tampil di halaman DEMO (alamat /templates/...), tidak di undangan pelanggan.
+       Bisa dipaksa lewat config.js -> iklan: { tampil: true|false, judul: '...', ikuti: '...' } */
+    {const IK=Object.assign({judul:'Darul Istifadah Wal Ifadah',ikuti:'Follow us'},CFG.iklan||{});
+      const demo=/\/templates\//.test(location.pathname),on=typeof IK.tampil==='boolean'?IK.tampil:demo;
+      if(on){
+        const tex=canvasTex(1040,600,(x,w,h)=>{
+          x.fillStyle='#ffffff';x.fillRect(0,0,w,h);
+          x.strokeStyle='#1f64d6';x.lineWidth=14;x.strokeRect(16,16,w-32,h-32);x.lineWidth=3;x.strokeRect(36,36,w-72,h-72);
+          x.textAlign='center';x.textBaseline='middle';x.fillStyle='#1f64d6';
+          const words=String(IK.judul).trim().split(/\s+/),half=Math.ceil(words.length/2);   /* judul dipecah dua baris agar hurufnya besar */
+          const l1=words.slice(0,half).join(' '),l2=words.slice(half).join(' ');
+          textFit(x,l1,w/2,l2?h*0.25:h*0.36,w*0.84,'700 {s}px "Poppins","Segoe UI",Arial,sans-serif',h*0.27);
+          if(l2)textFit(x,l2,w/2,h*0.50,w*0.84,'700 {s}px "Poppins","Segoe UI",Arial,sans-serif',h*0.27);
+          x.fillStyle='#c9a24b';x.fillRect(w*0.3,h*0.69,w*0.4,5);
+          x.fillStyle='#3b2c48';textFit(x,IK.ikuti,w/2,h*0.82,w*0.6,'600 {s}px "Poppins","Segoe UI",Arial,sans-serif',h*0.12);
+        });
+        /* palang melintang tinggi di atas jalan: pemain lewat di bawahnya, tulisan terlihat sejak awal perjalanan */
+        const ax=1.5,az=10,g=new THREE.Group();g.position.set(ax,S.H(ax,az),az);S.g.add(g);
+        hangBoard(g,{w:6.2,h:3.2,y:5.8,tex,postM:woodM,bottom:-0.1,top:7.8});
+        [-1,1].forEach(sg=>W.addCircle(S,ax+sg*3.27,az,0.3));
+      }}
     /* tumpukan jerami dan kereta untuk suasana desa */
     {const hs=[[-30,6],[-33,9],[-27,10]];hs.forEach(([x,z])=>{const h=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.15,1.1,8),mat('#e2c26a'));h.position.set(x,S.H(x,z)+0.55,z);S.g.add(h);W.addCircle(S,x,z,1.1);});}
 

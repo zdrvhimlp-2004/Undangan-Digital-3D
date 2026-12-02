@@ -68,6 +68,12 @@ window.UNDANGAN = {
      atau kode warna sendiri, misalnya '#cfe8ff'. */
   tema: { amplop: 'putih' },
 
+  /* ---------- palang iklan (opsional) ----------
+     Palang biru besar melintang di jalan awal. Bawaan: tampil HANYA di halaman demo (alamat /templates/...),
+     tidak di undangan pelanggan. Hapus komentar di bawah untuk memaksa tampil (true) atau sembunyi (false),
+     atau mengganti tulisannya. */
+  // iklan: { tampil: true, judul: 'Darul Istifadah Wal Ifadah', ikuti: 'Follow us' },
+
   /* ---------- percakapan NPC ----------
      Tiap NPC punya daftar kalimat (baris). Ubah "teks" untuk mengganti ucapannya; "id" dan "konteks" jangan diubah.
      Lebih mudah lewat halaman admin: Undangan > Data > Percakapan NPC. Kalimat yang dihapus/dikosongkan memakai teks bawaan.
