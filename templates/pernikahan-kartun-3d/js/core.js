@@ -238,6 +238,7 @@ const sfx={
   wind(){noiseHit(1.8,0.05,rnd(400,700),0,'bandpass',0.6);},
   lap(){noiseHit(0.8,0.05,900,0,'bandpass',0.9);},
   fountain(){noiseHit(0.6,0.04,3000,0,'highpass');},
+  fall(){noiseHit(1.3,0.11,1500,0,'bandpass',0.35);noiseHit(1.3,0.08,420,0,'lowpass',0.5);noiseHit(1.0,0.05,5200,0.1,'highpass');},   /* air terjun: desir panjang bertumpuk (diputar tiap ~1 detik) */
   applause(){for(let i=0;i<24;i++)noiseHit(0.05,0.1,rnd(1500,4000),i*0.07+rnd(0,.04),'bandpass',0.8);},
   /* --- dialog: suara "bicara" per huruf (nada khas tiap NPC), sapaan, dan tanda baris selesai --- */
   type(p){const f=p||520;tone(f,f*1.08,0.055,'triangle',0.11);tone(f*1.5,f*1.52,0.04,'square',0.02);},
@@ -304,6 +305,7 @@ const cam={yaw:0,yawT:0,pitch:0.55,pitchT:0.55,dist:13,distT:13,tx:0,ty:0,tz:0,b
 W.cam=cam;W.st=st;
 W.S=null;W.busy=true;W.started=false;W.fps=false;W.fpsPitch=0;W.cine=null;
 const SPEED_WALK=5.6,SPEED_RUN=9,GRAV=30,JUMPV=12.5,PR=0.4;
+const SWIM_DEPTH=0.85,SWIM_SINK=0.95,SWIM_SPEED=0.6;   /* berenang: air lebih dalam dari SWIM_DEPTH; badan tenggelam SWIM_SINK di bawah permukaan; kecepatan x SWIM_SPEED */
 const keys=new Set();
 let jumpHeld=false,bobP=0;
 
@@ -552,10 +554,11 @@ W.loadScene=async function(id,spawn,opts){
   scene.add(S.g);
   try{renderer.compile(scene,camera);}catch(e){}   /* siapkan shader di balik layar fade supaya tidak tersendat saat pertama tampil */
   const sp=spawn||def.spawn||{x:0,z:0,yaw:0};
-  pos.set(sp.x,S.H(sp.x,sp.z),sp.z);vel.set(0,0,0);st.vy=0;st.grounded=true;
+  pos.set(sp.x,S.H(sp.x,sp.z),sp.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.swim=false;st.exitT=0;
   cam.yaw=cam.yawT=sp.yaw||0;cam.tx=pos.x;cam.tz=pos.z;cam.ty=pos.y;cam.distT=cam.dist=def.camDist||13;cam.pitchT=cam.pitch=def.camPitch||0.55;
   st.faceX=-Math.sin(cam.yaw);st.faceZ=-Math.cos(cam.yaw);
-  if(def.hourBefore!=null){const hh=clamp(W.eventHour-def.hourBefore,0,23.9);if(opts.first)W.setHour(hh);else W.setHour(hh,true);}
+  if(def.hourAt!=null){if(opts.first)W.setHour(def.hourAt);else W.setHour(def.hourAt,true);}
+  else if(def.hourBefore!=null){const hh=clamp(W.eventHour-def.hourBefore,0,23.9);if(opts.first)W.setHour(hh);else W.setHour(hh,true);}
   W.setChapterPill(def.chapterTitle||'');
   resize();
   if(W.onSceneReady)W.onSceneReady(S,opts);
@@ -684,7 +687,7 @@ W.addNPC=function(S,o){
   if(n.labelOn){n.label=makeLabel(o.name,o.role);n.label.visible=false;scene.add(n.label);}
   n.key=o.key;
   S.npcs.push(n);S.ents.push(n);W.ents.push(n);
-  S.circles.push(n.circle={x:n.x,z:n.z,r:0.5*(o.scale||1)});
+  S.circles.push(n.circle={x:n.x,z:n.z,r:0.5*(o.scale||1),npc:true});
   if(typeof ov.sprite==='string'&&SPRITE_URL.test(ov.sprite.trim()))W.sprites.fromImage(ov.sprite.trim()).then(sh=>swapNpcSprite(S,n,sh)).catch(()=>{});   /* gambar unggahan: dimuat belakangan, sprite bawaan tampil dulu */
   n.interact={x:n.x,z:n.z,r:2.9,label:()=>'Bicara dengan '+n.name,act:()=>W.talkTo(n),npc:n};
   return n;
@@ -705,6 +708,16 @@ function greetNPC(n,dp,dt){
     if(n.fx0!=null&&!n.m){const k=damp(4,dt);n.fx+=(n.fx0-n.fx)*k;n.fz+=(n.fz0-n.fz)*k;const m=Math.hypot(n.fx,n.fz)||1;n.fx/=m;n.fz/=m;if(Math.abs(n.fx-n.fx0)+Math.abs(n.fz-n.fz0)<0.02){n.fx=n.fx0;n.fz=n.fz0;n.fx0=null;}}
   }
 }
+/* NPC yang berkeliaran tidak boleh menempel/menembus kursi, meja, atau benda lain: tolak tujuan (dan jalur lurus ke sana) yang dekat rintangan */
+function npcPathBlocked(S,n,x0,z0,x1,z1){
+  for(let i=1;i<=6;i++){
+    const x=x0+(x1-x0)*i/6,z=z0+(z1-z0)*i/6;
+    for(const q of (S.seats||[]))if(Math.hypot(q.x-x,q.z-z)<0.95)return true;
+    for(const c of S.circles)if(!c.npc&&Math.hypot(c.x-x,c.z-z)<c.r+0.45)return true;
+    for(const o of S.obbs){if(o.enabled===false)continue;const dx=x-o.cx,dz=z-o.cz,lx=dx*o.c+dz*o.s,lz=-dx*o.s+dz*o.c;if(Math.abs(lx)<o.hx+0.45&&Math.abs(lz)<o.hz+0.45)return true;}
+  }
+  return false;
+}
 function updNPC(n,dt,rgt,fwd){
   const S=W.S;
   if(n.wander&&!n.talking&&!n.still){
@@ -712,7 +725,7 @@ function updNPC(n,dt,rgt,fwd){
       const dx=n.tgt.x-n.x,dz=n.tgt.z-n.z,d=Math.hypot(dx,dz);
       if(d<0.15){n.tgt=null;n.pause=rnd(2,6);n.m=0;}
       else{const sp=1.3*dt;const nx=n.x+dx/d*sp,nz=n.z+dz/d*sp;n.fx=dx/d;n.fz=dz/d;n.x=nx;n.z=nz;n.m=1;}
-    }else{n.m=0;n.pause-=dt;if(n.pause<=0){const a=rnd(0,6.283),r=rnd(0.3,1)*n.wander;n.tgt={x:n.home.x+Math.cos(a)*r,z:n.home.z+Math.sin(a)*r};}}
+    }else{n.m=0;n.pause-=dt;if(n.pause<=0){for(let k=0;k<10&&!n.tgt;k++){const a=rnd(0,6.283),r=rnd(0.3,1)*n.wander,tx=n.home.x+Math.cos(a)*r,tz=n.home.z+Math.sin(a)*r;if(!npcPathBlocked(S,n,n.x,n.z,tx,tz))n.tgt={x:tx,z:tz};}if(!n.tgt)n.pause=rnd(1,3);}}
     n.circle.x=n.x;n.circle.z=n.z;
   }else n.m=0;
   n.y=S.H(n.x,n.z);
@@ -847,9 +860,11 @@ function updMob(m,dt){
   if(m.interact){m.interact.x=m.x;m.interact.z=m.z;}
 }
 
+/* percikan air (masuk air, terjun): suara + butiran air */
+W.splashAt=function(x,y,z,k){sfx.splash();const n=Math.round(14*(k||1));for(let i=0;i<n;i++){const a=rnd(0,6.283),r=rnd(0.2,1.2)*(k||1);emit(0,x+Math.cos(a)*0.3,y+0.05,z+Math.sin(a)*0.3,Math.cos(a)*r,rnd(2.5,5.5)*(k||1),Math.sin(a)*r,rnd(0.5,0.9),rnd(0.35,0.7),'#e8f6ff',{a:.85,g:11,grow:0.6});}};
 /* --------------------------------------------------------------- fisika */
 function groundAt(x,z){return W.S.H(x,z);}
-function canMove(nx,nz,step){const g=groundAt(nx,nz),rise=g-pos.y,maxRise=st.grounded?Math.max(0.9*step+0.03,0.42):0.35;return rise<=maxRise;}
+function canMove(nx,nz,step){const g=groundAt(nx,nz),rise=g-(st.swim?pos.y+SWIM_SINK:pos.y),maxRise=st.grounded?Math.max(0.9*step+0.03,0.42):0.35;return rise<=maxRise;}
 function resolve(){
   const S=W.S,B=S.bounds;
   for(const c of S.circles){const dx=pos.x-c.x,dz=pos.z-c.z,rr=c.r+PR,d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||0.001;pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}}
@@ -976,11 +991,12 @@ function pickAction(){
 }
 /* ----------------------------------------------------------- duduk di kursi */
 W.seat=null;
+const SIT_FWD=W.SIT_FWD=0.12;
 W.seatOcc=new Map();   /* kursi -> {id,name} tamu lain yang sedang duduk (dikelola multi.js) */
 W.sit=function(s){
   if(W.seat||inputLocked())return;
   const o=W.seatOcc.get(s.id);if(o){W.toast('Kursi ini sedang dipakai '+(o.name||'tamu lain'),2.2);return;}
-  W.seat=s;pos.set(s.x,s.y,s.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.faceX=s.fx;st.faceZ=s.fz;
+  W.seat=s;st.sfx=s.fx;st.sfz=s.fz;pos.set(s.x,s.y,s.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.faceX=s.fx;st.faceZ=s.fz;
   cam.yawT=Math.atan2(-s.fx,-s.fz);if(W.fps)W.fpsPitch=0.04;
   sfx.sit();W.toast('Kamu duduk. Geser joystick atau tekan Aksi untuk berdiri.',2.4);
   if(W.onSeat)W.onSeat(s);
@@ -1070,6 +1086,7 @@ function update(dt){
   if(joy.id!==null&&mag>0.02)speed=mag<0.7?SPEED_WALK*mag/0.7:SPEED_WALK+(SPEED_RUN-SPEED_WALK)*clamp((mag-0.7)/0.25,0,1);   /* kurva mulus: pelan -> jalan -> lari */
   else speed=run?SPEED_RUN:SPEED_WALK;
   if(!live)speed=0;
+  if(st.swim)speed*=SWIM_SPEED;
   if(!live)st.jumpBuf=0;
   const cm=W.cineMove;
   let tx=(rgt.x*ix+fwd.x*iy)*speed,tz=(rgt.z*ix+fwd.z*iy)*speed;
@@ -1078,7 +1095,7 @@ function update(dt){
   vel.x+=(tx-vel.x)*damp(k,dt);vel.z+=(tz-vel.z)*damp(k,dt);
   st.jumpBuf-=dt;
   if(st.grounded)st.coyote=0.1;else st.coyote-=dt;
-  if(st.jumpBuf>0&&st.coyote>0&&live){st.vy=JUMPV;st.grounded=false;st.coyote=0;st.jumpBuf=0;st.jumping=true;st.sq.y=1.25;st.sq.v=0;sfx.jump();}
+  if(st.jumpBuf>0&&st.coyote>0&&live&&!st.swim){st.vy=JUMPV;st.grounded=false;st.coyote=0;st.jumpBuf=0;st.jumping=true;st.sq.y=1.25;st.sq.v=0;sfx.jump();}
   if(st.jumping&&!jumpHeld&&st.vy>0){st.vy*=0.55;st.jumping=false;}
   if(!st.grounded)st.vy-=GRAV*dt;
   pos.y+=st.vy*dt;
@@ -1090,7 +1107,18 @@ function update(dt){
     resolve();
   }
   const g=groundAt(pos.x,pos.z);
-  if(st.grounded&&st.vy<=0&&pos.y-g<0.35){pos.y=g;}
+  /* ----- berenang: scene boleh punya S.waterAt(x,z) -> tinggi permukaan air (atau null). Air dalam = berenang. ----- */
+  const wy=S.waterAt?S.waterAt(pos.x,pos.z):null,sw=wy!=null&&wy-g>SWIM_DEPTH&&(st.swim||pos.y<=wy+0.05);
+  if(st.exitT>0)st.exitT-=dt;
+  if(sw){
+    if(!st.swim){st.swim=true;if(st.vy<-3)W.splashAt(pos.x,wy,pos.z,Math.min(1.6,-st.vy/9));if(!st.swamOnce){st.swamOnce=true;W.toast('Kamu berenang! Gerakkan karakter seperti biasa; naik ke tepi kolam untuk keluar.',3.2);}}
+    st.vy=0;st.grounded=true;st.jumping=false;st.wy=wy;
+    pos.y+=(wy-SWIM_SINK+Math.sin(W.t*2.2)*0.05-pos.y)*damp(8,dt);
+  }else{
+    if(st.swim){st.swim=false;st.exitT=0.45;}
+  }
+  if(sw){/* sedang berenang: ketinggian sudah diatur di atas */}
+  else if(st.grounded&&st.vy<=0&&pos.y-g<0.35){if(st.exitT>0&&pos.y<g-0.02)pos.y+=(g-pos.y)*damp(12,dt);else pos.y=g;}   /* keluar dari air: naik ke tepi dengan mulus */
   else if(pos.y<=g){if(st.vy<-5){st.sq.y=0.7;st.sq.v=0;sfx.land();}pos.y=g;st.vy=0;st.grounded=true;st.jumping=false;}
   else st.grounded=false;
   {const wn=W.started&&st.grounded&&stepKindAt()==='water';if(wn&&!wasWater)sfx.splash();wasWater=wn;}
@@ -1098,6 +1126,7 @@ function update(dt){
   /* ----- animasi sprite pemain ----- */
   const sp=Math.hypot(vel.x,vel.z);
   if(sp>0.7&&!W.cineMove){st.faceX=vel.x/sp;st.faceZ=vel.z/sp;}
+  if(st.swim&&sp>0.9&&Math.random()<dt*14)emit(0,pos.x+rnd(-.5,.5),st.wy+0.06,pos.z+rnd(-.5,.5),rnd(-.4,.4),rnd(.6,1.4),rnd(-.4,.4),0.55,rnd(.28,.5),'#e8f6ff',{a:.7,g:4,grow:.5});
   if(W.fps){const cf={x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)};st.faceX=cf.x;st.faceZ=cf.z;}
   st.viewK=pickView(st.faceX,st.faceZ,rgt,fwd,st.viewK);
   let frame,row=ROWMAP[st.viewK],flip=st.viewK>4;
@@ -1114,7 +1143,7 @@ function update(dt){
     setFrame(playerBB.tex,playerSheet,frame,row);
     st.sq.v+=(-140*(st.sq.y-1)-13*st.sq.v)*dt;st.sq.y+=st.sq.v*dt;st.sitK=(st.sitK||0)+((W.seat?1:0)-(st.sitK||0))*damp(10,dt);const sk=st.sitK;
     const syy=clamp(st.sq.y,0.6,1.4),sxx=1/Math.pow(clamp(st.sq.y,0.6,1.4),0.6);
-    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.19*sk;   /* pinggul tepat di permukaan dudukan (0,6) */playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
+    playerBB.mesh.position.copy(pos);playerBB.mesh.position.y+=0.19*sk;playerBB.mesh.position.x+=(st.sfx||0)*SIT_FWD*sk;playerBB.mesh.position.z+=(st.sfz||0)*SIT_FWD*sk;   /* badan sedikit di depan sandaran */   /* pinggul tepat di permukaan dudukan (0,6) */playerBB.mesh.rotation.y=cam.yaw;playerBB.mesh.rotation.x=-cam.pitch*0.55;
     playerBB.mesh.scale.set(sxx*(flip?-1:1),syy,1);playerBB.mesh.visible=W.started&&cam.fpK<0.5&&!!playerBB.mesh;
   }
 
@@ -1126,7 +1155,7 @@ function update(dt){
   /* bayangan */
   let sc=0;
   const put=(x,y,z,r)=>{if(sc>=SH_MAX)return;dummy.position.set(x,y+0.07,z);dummy.scale.setScalar(r);dummy.updateMatrix();shadowMesh.setMatrixAt(sc++,dummy.matrix);};
-  if(W.started&&cam.fpK<0.5)put(pos.x,Math.max(groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-groundAt(pos.x,pos.z))*0.1,0.35,1)*1.1);
+  if(W.started&&cam.fpK<0.5&&!st.swim)put(pos.x,Math.max(groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-groundAt(pos.x,pos.z))*0.1,0.35,1)*1.1);
   W.ents.forEach(e=>{if(e.mesh.visible&&!(e.kind==='butterfly')&&!(e.kind==='bird'&&e.fly)){const gy=groundAt(e.x,e.z);put(e.x,e.type==='mob'&&e.water!=null?e.water:gy,e.z,(e.type==='npc'?1.0*e.scale:e.sr*1.4)*(e.type==='mob'?clamp(1-(e.y-gy)*0.5,0.4,1):1));}});
   W.extraEnts.forEach(e=>{if(e.mesh.visible)put(e.x,groundAt(e.x,e.z),e.z,1.0);});
   shadowMesh.count=sc;shadowMesh.instanceMatrix.needsUpdate=true;

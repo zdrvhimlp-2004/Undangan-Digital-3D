@@ -30,7 +30,7 @@ const saveSig=()=>[location.pathname.replace(/index\.html$/,''),CFG.pria.nama,CF
 function saveGame(){
   if(!W.started||!W.S||!W.S.id)return;
   const s={};Object.keys(state).forEach(k=>{if(k!=='petSet')s[k]=state[k];});
-  LS.set(SAVE_KEY,JSON.stringify({v:1,sig:saveSig(),scene:W.S.id,state:s,t:Date.now()}));
+  LS.set(SAVE_KEY,JSON.stringify({v:1,sig:saveSig(),scene:W.S.id==='falls'?'garden':W.S.id,state:s,t:Date.now()}));
 }
 function readSave(){
   try{const d=JSON.parse(LS.get(SAVE_KEY)||'null');
@@ -69,6 +69,8 @@ function refreshObjective(){
   }else if(S.id==='yard'){
     if(!s.metRani){text='Sapa '+S.rani.name+', penerima tamu';tgt=npcPos(S.rani);}
     else{text='Masuk ke tenda walimah (utara)';sub='Isi buku tamu atau konfirmasi kehadiran bila mau.';tgt={x:0,z:-24,y:0,h:3.6};}
+  }else if(S.id==='falls'){
+    text='Bersantai di Air Terjun';sub='Masuk ke air yang dalam untuk berenang. Lompatlah dari batu di sisi barat kolam.';
   }else if(S.id==='hall'){
     if(!s.finale){const left=[];if(!s.groom)left.push(S.groom);if(!s.bride)left.push(S.bride);if(!s.mc)left.push(S.mc);
       const n=3-left.length;text='Sapa mempelai dan pembawa acara ('+n+'/3)';sub='Bicaralah dengan '+S.groom.name+', '+S.bride.name+', dan '+S.mc.name+'.';tgt=left.length?npcPos(left[0]):null;}
@@ -301,7 +303,7 @@ let cdTimer=null;
 function cdHtml(){
   const ms=W.EV.date-Date.now();if(ms<=0)return '';
   const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4),s=Math.floor(ms%6e4/1e3);
-  return '<div class="cd"><div><b>'+d+'</b><small>hari</small></div><div><b>'+pad2(h)+'</b><small>jam</small></div><div><b>'+pad2(m)+'</b><small>menit</small></div><div><b>'+pad2(s)+'</b><small>detik</small></div></div>';
+  return 'Menuju hari bahagia<br><b>'+d+'</b> hari <b>'+pad2(h)+'</b> jam <b>'+pad2(m)+'</b> menit <b>'+pad2(s)+'</b> detik';
 }
 function icsFor(ev){
   const f=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,'');
@@ -313,28 +315,31 @@ function downloadText(name,txt,type){const u=URL.createObjectURL(new Blob([txt],
 function shareLink(){return location.href.split('?')[0]+'?to='+encodeURIComponent('');}
 story.openCard=function(fromFinale){
   const box=$('cardBox');
-  const ic=n=>'<i><svg viewBox="0 0 24 24">'+({cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',pin:'<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',map:'<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/>',check:'<circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.4"/>',wa:'<path d="M4 20l1.3-4.2A8 8 0 1 1 8.3 18.8L4 20z"/><path d="M9 9.2c.2 2.6 2.7 5 5.3 5.4l1.2-1.3-1.9-1-.9.6c-.8-.4-1.6-1.2-2-2l.6-.9-1-1.9L9 9.2z"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'})[n]+'</svg></i>';
-  const evs=CFG.acara.map(a=>'<div class="ev'+(a.utama?' main':'')+'"><h3>'+esc(a.nama)+'</h3>'
-    +'<div class="evr">'+ic('cal')+'<span>'+esc(W.EV.fmtTgl(a))+'</span></div>'
-    +'<div class="evr">'+ic('clock')+'<span>Pukul '+esc(W.EV.fmtJam(a))+'</span></div>'
-    +'<div class="evr">'+ic('pin')+'<span><b>'+esc(a.tempat||CFG.acara[0].tempat)+'</b>'+(a.alamat?'<br>'+esc(a.alamat):'')+'</span></div></div>').join('');
-  box.innerHTML='<div class="chd"><div class="chd-t"><small>Undangan Walimatul \'Urs</small><b>'+esc(CFG.pria.panggilan)+' &amp; '+esc(CFG.wanita.panggilan)+'</b></div><button class="cx" id="cardX" aria-label="Tutup">'+ic('x').replace(/<\/?i>/g,'')+'</button></div><div class="cb">'
+  const ev=a=>'<section class="ev"><h3>'+esc(a.nama)+'</h3><dl>'
+    +'<div><dt>Hari</dt><dd>'+esc(W.EV.fmtTgl(a))+'</dd></div>'
+    +'<div><dt>Waktu</dt><dd>'+esc(W.EV.fmtJam(a))+'</dd></div>'
+    +'<div><dt>Tempat</dt><dd><b>'+esc(a.tempat||CFG.acara[0].tempat)+'</b>'+(a.alamat?'<br>'+esc(a.alamat):'')+'</dd></div></dl></section>';
+  const cd=cdHtml();
+  box.innerHTML='<div class="xw"><button class="cx" id="cardX" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><article class="sheet">'
     +'<div class="bis">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>'
-    +'<p class="to">Kepada Yth. Bapak/Ibu/Saudara/i<b>'+esc(W.guest)+'</b></p>'
-    +'<p style="text-align:center;font-size:12.5px;margin:8px 0 0">Dengan memohon rahmat dan ridha Allah ﷻ, kami mengundang Anda untuk hadir di walimatul \'urs</p>'
-    +'<div class="nm">'+esc(CFG.pria.nama)+'<em>&amp;</em>'+esc(CFG.wanita.nama)+'</div>'
-    +'<div class="par">'+esc(CFG.pria.ortu)+'<br>'+esc(CFG.wanita.ortu)+'</div>'
-    +'<div id="cdBox">'+cdHtml()+'</div>'
-    +evs
-    +(CFG.dresscode?'<p style="text-align:center;font-size:12.5px">Tema busana: '+esc(CFG.dresscode)+'</p>':'')
+    +'<p class="kick">Undangan Walimatul \'Urs</p>'
+    +'<h1 class="nm">'+esc(CFG.pria.nama)+'<i>&amp;</i>'+esc(CFG.wanita.nama)+'</h1>'
+    +'<p class="par">'+esc(CFG.pria.ortu)+'<br>'+esc(CFG.wanita.ortu)+'</p>'
+    +'<div class="rule"></div>'
+    +'<p class="to">Kepada Yth.<b>'+esc(W.guest)+'</b>Bapak/Ibu/Saudara/i</p>'
+    +'<p class="lead">Assalamu\'alaikum warahmatullahi wabarakatuh.<br>Dengan memohon rahmat dan ridha Allah ﷻ, kami mengundang Anda untuk hadir di acara walimatul \'urs kami.</p>'
+    +CFG.acara.map(ev).join('')
+    +'<p class="cd" id="cdBox">'+cd+'</p>'
+    +(CFG.dresscode?'<p class="dc">Tema busana: '+esc(CFG.dresscode)+'</p>':'')
+    +'<div class="rule"></div>'
     +'<div class="ar">وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً</div>'
-    +'<div class="ayat">"Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri, agar kamu cenderung dan merasa tenteram kepadanya, dan Dia menjadikan di antara kamu rasa kasih dan sayang." (QS. Ar-Rum: 21)</div>'
-    +'<div class="sep"></div>'
-    +(CFG.mapsUrl?'<a class="act pri big" target="_blank" rel="noopener" href="'+esc(CFG.mapsUrl)+'">'+ic('map')+'Buka Peta Lokasi</a>':'')
-    +'<button class="act gold big" id="cRsvp">'+ic('check')+'Konfirmasi Kehadiran</button>'
-    +'<div class="cgrid"><button id="cIcs">'+ic('cal')+'<span>Kalender</span></button><button id="cWa">'+ic('wa')+'<span>WhatsApp</span></button><button id="cShare">'+ic('link')+'<span>Bagikan</span></button></div>'
-    +(fromFinale?'<button class="act soft" id="cClose">Lanjut menjelajah pelaminan</button>':'<button class="act soft" id="cClose">Tutup</button>')
-    +'<p style="text-align:center;font-size:11.5px;color:#85735a;margin-top:10px">Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir dan memberikan doa restu.<br>Jazakumullahu khairan.</p></div>';
+    +'<p class="ayat">"Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri, agar kamu cenderung dan merasa tenteram kepadanya, dan Dia menjadikan di antara kamu rasa kasih dan sayang." (QS. Ar-Rum: 21)</p>'
+    +'<p class="thx">Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir dan memberikan doa restu. Jazakumullahu khairan.<b>'+esc(CFG.pria.panggilan)+' &amp; '+esc(CFG.wanita.panggilan)+'</b></p>'
+    +'<div class="acts">'
+    +(CFG.mapsUrl?'<a class="b fill" target="_blank" rel="noopener" href="'+esc(CFG.mapsUrl)+'">Buka Peta Lokasi</a>':'')
+    +'<button class="b '+(CFG.mapsUrl?'line':'fill')+'" id="cRsvp">Konfirmasi Kehadiran</button>'
+    +'<div class="links"><button id="cIcs">Kalender</button><button id="cWa">WhatsApp</button><button id="cShare">Bagikan</button></div>'
+    +'<button class="quiet" id="cClose">'+(fromFinale?'Lanjut menjelajah pelaminan':'Tutup')+'</button></div></article>';
   $('cardX').onclick=$('cClose').onclick=()=>W.closeModals();
   $('cRsvp').onclick=()=>W.openModal('mRsvp');
   $('cIcs').onclick=()=>{const ev=W.EV.main;downloadText('walimah-'+ev.tanggal+'.ics',icsFor(ev),'text/calendar');W.toast('File kalender diunduh',2);};
@@ -388,7 +393,8 @@ function prep(n){
 }
 story.exit=async function(name){
   const map={gate:['garden',{x:0,z:54,yaw:0}],gardenBack:['gate',{x:0,z:-21,yaw:Math.PI}],garden:['yard',{x:0,z:36,yaw:0}],
-    yardBack:['garden',{x:0,z:-51,yaw:Math.PI}],yard:['hall',{x:0,z:10,yaw:0}],hallBack:['yard',{x:0,z:-21,yaw:Math.PI}]};
+    yardBack:['garden',{x:0,z:-51,yaw:Math.PI}],yard:['hall',{x:0,z:10,yaw:0}],hallBack:['yard',{x:0,z:-21,yaw:Math.PI}],
+    falls:['falls',{x:0,z:42,yaw:0}],fallsBack:['garden',{x:39,z:-33,yaw:2.36}]};   /* Air Terjun: tempat bonus di luar jalur bab */
   const m=map[name];if(!m)return;
   await W.loadScene(m[0],m[1]);
   if(m[0]==='hall')hallIntro();
@@ -399,6 +405,7 @@ story.jump=async function(n){
   await W.loadScene(order[n-1],sp);
   if(order[n-1]==='hall')hallIntro();
 };
+story.goFalls=async function(){W.closeModals();await W.loadScene('falls',{x:0,z:42,yaw:0});};
 W.openMenu=function(){
   const mx=maxChapter(),list=$('menuList');list.innerHTML='';
   order.forEach((id,i)=>{
@@ -406,6 +413,9 @@ W.openMenu=function(){
     b.innerHTML='<b class="n">'+(i+1)+'</b><span>'+chNames[i]+'<small>'+(locked?'Terkunci. Selesaikan bab sebelumnya.':(W.S&&W.S.id===id?'Kamu di sini':'Pindah ke bab ini'))+'</small></span>';
     b.addEventListener('click',()=>{if(locked){W.toast('Selesaikan bab sebelumnya dulu',1.8);return;}if(W.S&&W.S.id===id){W.closeModals();return;}story.jump(i+1);});list.appendChild(b);
   });
+  {const lk=mx<2,here=W.S&&W.S.id==='falls',b=document.createElement('button');if(lk)b.className='lock';
+    b.innerHTML='<b class="n">≈</b><span>Air Terjun<small>'+(lk?'Terkunci. Capai Taman Kelinci dulu.':(here?'Kamu di sini':'Tempat berenang di luar jalur bab'))+'</small></span>';
+    b.addEventListener('click',()=>{if(lk){W.toast('Capai Taman Kelinci dulu',1.8);return;}if(here){W.closeModals();return;}story.goFalls();});list.appendChild(b);}
   const c=document.createElement('button');c.innerHTML='<b class="n">✉</b><span>Kartu Undangan<small>Tanggal, tempat, dan konfirmasi</small></span>';c.addEventListener('click',()=>story.openCard(false));list.appendChild(c);
   const r=document.createElement('button');r.innerHTML='<b class="n">↺</b><span>Mulai dari awal<small>Muat ulang perjalanan</small></span>';r.addEventListener('click',()=>story.reset());list.appendChild(r);
   {const v=W.volumes();$('volVoice').value=Math.round(v.voice*100);$('volSfx').value=Math.round(v.sfx*100);$('volNat').value=Math.round(v.nat*100);}
@@ -435,7 +445,7 @@ W.onSceneReady=function(S,opts){
 /* ------------------------------------------------------- warna amplop pembuka */
 /* config.js: tema:{amplop:'putih'}  (bawaan putih). Isi bisa nama preset di bawah ATAU kode warna sendiri, mis. '#cfe8ff'. */
 const ENV_THEMES={
-  putih:{body:'#eef1f5',side:'#f6f8fb',bottom:'#ffffff',flap:'#dde4ee',seal:'#d9544a',p1:'#ffffff',p2:'#dfe6f0',pt:'#3b2c48',pts:'none',s1:'#ffffff',s2:'#f0f3f7',ipb:'#d9544a',ipf:'#ffffff',isb:'#dfe6f0',isf:'#3b2c48'},
+  putih:{body:'#eef1f5',side:'#f6f8fb',bottom:'#ffffff',flap:'#dde4ee',seal:'#d9544a',p1:'#ffffff',p2:'#dfe6f0',pt:'#3b2c48',pts:'none',s1:'#ffffff',s2:'#f0f3f7',ipb:'#f4f6fa',ipf:'#3b2c48',isb:'#dfe6f0',isf:'#3b2c48'},
   biru:{body:'#bfe0f5',side:'#d3ecfb',bottom:'#e6f5fe',flap:'#8ec9ee',seal:'#3d82c4',p1:'#86c6ef',p2:'#4aa3dd',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#f0f9ff',s2:'#cfe9fa',ipb:'#ffffff',ipf:'#3d82c4',isb:'#6fb8e8',isf:'#ffffff'},
   pink:{body:'#f4b9c8',side:'#f9cdd8',bottom:'#fbdde5',flap:'#f08aa6',seal:'#d9544a',p1:'#f7a1b8',p2:'#ee7f9c',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#fff0f4',s2:'#f9d3de',ipb:'#ffffff',ipf:'#e8688a',isb:'#f08aa6',isf:'#ffffff'},
   hijau:{body:'#bcd6bf',side:'#cfe3d1',bottom:'#e0eee1',flap:'#8fb894',seal:'#4f7355',p1:'#9cc7a1',p2:'#6fa676',pt:'#ffffff',pts:'0 2px 0 rgba(59,44,72,.55)',s1:'#f0f8f1',s2:'#d3e6d5',ipb:'#ffffff',ipf:'#4f7355',isb:'#6fa676',isf:'#ffffff'},

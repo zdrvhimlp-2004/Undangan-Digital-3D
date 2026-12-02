@@ -37,6 +37,13 @@ Sprite sendiri bisa **diunggah** (PNG/WebP/JPEG, maks 800 KB): satu gambar karak
 `undangan/<alamat>/assets/karakter/`. Unggah hanya tersedia untuk undangan yang sudah dibuat (bukan demo).
 Undangan yang dibuat dari versi template lama belum punya dukungan ini; buat ulang dari template terbaru.
 
+**Air Terjun (tempat bonus).** Di luar jalur empat bab ada scene `falls`: kolam di kaki air terjun yang dalam, jadi tamu
+**berenang** di sana (air lebih dalam dari 0,85 = berenang; badan tenggelam sebatas bahu, kecepatan melambat, ada riak dan
+percikan). Lompat dari batu di sisi barat untuk terjun. Pintunya lewat jalan setapak di sudut timur laut Taman Kelinci
+(papan "Air Terjun"), atau dari menu setelah Bab 2 tercapai. Scene lain bisa dibuat berenang juga: cukup beri
+`S.waterAt=(x,z)=>tinggiAir|null` di scene itu (lihat `js/scenes.js`, `W.scenes.falls`). Titik simpan memperlakukan Air Terjun
+sebagai Taman Kelinci.
+
 Nama tamu bisa dipersonalisasi lewat tautan:
 
 ```
