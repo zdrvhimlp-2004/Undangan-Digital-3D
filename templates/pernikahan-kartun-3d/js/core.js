@@ -984,6 +984,13 @@ $('bUI').addEventListener('click',toggleUI);
 /* tombol mata: tampilkan/sembunyikan peta, misi, nama tempat, dan tulisan di bawah jam (pilihan diingat) */
 function applyHud(){const off=document.body.classList.contains('hudhide'),b=$('bHud');b.innerHTML=svg(off?'eyeoff':'eye');b.classList.toggle('on',off);b.setAttribute('aria-label',off?'Tampilkan info layar':'Sembunyikan info layar');}
 document.body.classList.toggle('hudhide',LS.get('uw_hud')==='1');applyHud();
+/* ketuk Misi / Ruang Tamu / peta: langsung disembunyikan. Tombol mata (bHud) memunculkannya lagi. */
+const HUD_DIS=['objPill','roomPill','mini'];
+const hudDismiss=(e,id)=>{e.stopPropagation();document.body.classList.add('dis-'+id);sfx.click&&sfx.click();};
+$('tl').addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#objPill,#roomPill');if(t)hudDismiss(e,t.id);});   /* delegasi: #roomPill dibuat belakangan oleh multi.js */
+$('mini').addEventListener('click',e=>hudDismiss(e,'mini'));
+$('tl').addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#objPill,#roomPill'))e.stopPropagation();});
+$('bHud').addEventListener('click',()=>{HUD_DIS.forEach(id=>document.body.classList.remove('dis-'+id));});
 $('bHud').addEventListener('click',()=>{const off=document.body.classList.toggle('hudhide');LS.set('uw_hud',off?'1':'0');applyHud();W.toast(off?'Peta, misi, dan nama tempat disembunyikan':'Peta, misi, dan nama tempat ditampilkan',1.8);});
 function setTopOpen(on){document.body.classList.toggle('topOpen',on);$('bTop').setAttribute('aria-expanded',on?'true':'false');}
 $('bTop').addEventListener('click',()=>setTopOpen(!document.body.classList.contains('topOpen')));

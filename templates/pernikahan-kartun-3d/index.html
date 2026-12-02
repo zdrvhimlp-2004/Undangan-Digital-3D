@@ -96,6 +96,9 @@ body.playing .btn.show{display:flex}
 #btnJump{width:58px;height:58px;right:calc(max(16px,var(--sar)) + 94px);bottom:calc(max(22px,var(--sab)) + 24px)}
 #btnJump svg{width:28px;height:28px}
 #tl,#tc{pointer-events:none}
+/* ketuk pil Misi / Ruang Tamu / peta = sembunyikan (display none) sampai tombol mata ditekan */
+#objPill,#roomPill{pointer-events:auto;cursor:pointer}
+body.dis-objPill #objPill,body.dis-roomPill #roomPill,body.dis-mini #mini{display:none!important}
 body.uihide :is(#tl,#tc,#mini,#btnJump,#joyBase,#joyKnob,#joyHint,#tr .ib:not(#bUI):not(#bTop)){display:none!important}
 body.uihide #btnAct{opacity:.9}
 @media (pointer:fine){#btnJump,#btnAct,#joyHint{display:none!important}}
