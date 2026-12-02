@@ -426,13 +426,17 @@ function updDialog(dt){
     if(D.chars>=D.full.length){D.state='wait';sfx.next();}}
 }
 let camEase=0;   /* detik tersisa: kamera bergerak lebih lambat/halus (setelah dialog selesai) */
-/* kamera orang pertama menatap lawan bicara (yaw + pitch ke arah kepala NPC) */
-function faceNpc(npc){
-  const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;
-  cam.yawT=Math.atan2(-ax/dl,-az/dl);W.fpsPitch=Math.max(-0.35,Math.min(0.35,Math.atan2((npc.y||0)+1.45-(W.pos.y+1.6),dl)));
+/* kamera dialog: tampak samping, kamu DAN lawan bicara sama-sama terlihat (sebelumnya kamera masuk orang pertama dan karaktermu hilang) */
+function dialogCam(npc){
+  const dx=npc.x-W.pos.x,dz=npc.z-W.pos.z,s=Math.hypot(dx,dz)||1;
+  const px=-dz/s,pz=dx/s,sg=(px*Math.sin(cam.yaw)+pz*Math.cos(cam.yaw))>=0?1:-1;   /* sisi yang paling dekat dengan arah kamera sekarang */
+  cam.yawT=Math.atan2(px*sg,pz*sg);
+  cam.distT=clamp(5.5+s*1.15,6.6,10);cam.pitchT=0.2;
+  W.camFocus={x:(W.pos.x+npc.x)/2,z:(W.pos.z+npc.z)/2,lift:0.7};   /* lift: bingkai agak naik supaya tidak tertutup kotak dialog */
+  st.faceX=dx/s;st.faceZ=dz/s;                                    /* kamu menghadap lawan bicara */
 }
 /* terlalu dekat dengan NPC? mundur beberapa langkah (sambil tetap menghadap NPC) ke jarak ngobrol yang nyaman */
-const TALK_DIST=2.4;
+const TALK_DIST=2.6;
 function stepBackFrom(npc){
   const ax=W.pos.x-npc.x,az=W.pos.z-npc.z,d=Math.hypot(ax,az);
   if(d>=TALK_DIST-0.1)return Promise.resolve();
@@ -442,7 +446,7 @@ function stepBackFrom(npc){
   return new Promise(res=>{
     let done=false;
     const fin=()=>{if(done)return;done=true;if(W.cineMove===cm)W.cineMove=null;res();};
-    const cm={x:tx,z:tz,stop:0.12,speed:3.4,res:fin};
+    const cm={x:tx,z:tz,stop:0.12,speed:3.4,res:fin,keepFace:true};   /* mundur sambil tetap menghadap NPC */
     W.cineMove=cm;
     setTimeout(fin,1200);   /* terhalang rintangan: lanjut saja, jangan macet */
   });
@@ -450,16 +454,19 @@ function stepBackFrom(npc){
 /* jalankan skrip dialog (async). Mengembalikan ketika selesai/dilewati. */
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
-  const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch;
+  const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch,prevDist=cam.distT,prevPitchT=cam.pitchT;
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
-    faceNpc(npc);W.fps=true;}
+    W.fps=false;dialogCam(npc);}
   document.body.classList.add('talking');
   try{
-    if(npc){await stepBackFrom(npc);faceNpc(npc);sfx.greet(D.pitch);}
+    if(npc){await stepBackFrom(npc);dialogCam(npc);sfx.greet(D.pitch);}
     await fn();
   }catch(e){if(e!==ABORT)console.error(e);}
   finally{
-    abortDialog();W.scripting=false;W.fps=prevFps;camEase=1.1;if(npc){npc.talking=false;if(!prevFps)cam.yawT=prevYaw;else if(!W.cine)W.fpsPitch=prevPitch;}
+    abortDialog();W.scripting=false;W.fps=prevFps;camEase=1.1;
+    if(npc){npc.talking=false;W.camFocus=null;cam.distT=prevDist;cam.pitchT=prevPitchT;
+      if(!prevFps)cam.yawT=prevYaw;
+      else{const ax=npc.x-W.pos.x,az=npc.z-W.pos.z,dl=Math.hypot(ax,az)||1;cam.yawT=Math.atan2(-ax/dl,-az/dl);if(!W.cine)W.fpsPitch=prevPitch;}}   /* di tenda (selalu orang pertama): tetap menatap lawan bicara */
     document.body.classList.remove('talking');
     if(W.onScriptEnd)W.onScriptEnd();
   }
@@ -1042,7 +1049,7 @@ function update(dt){
   if(!live)st.jumpBuf=0;
   const cm=W.cineMove;
   let tx=(rgt.x*ix+fwd.x*iy)*speed,tz=(rgt.z*ix+fwd.z*iy)*speed;
-  if(cm){const dx=cm.x-pos.x,dz=cm.z-pos.z,d=Math.hypot(dx,dz);if(d<cm.stop){const r=cm.res;W.cineMove=null;r&&r();}else{tx=dx/d*cm.speed;tz=dz/d*cm.speed;st.faceX=dx/d;st.faceZ=dz/d;}}
+  if(cm){const dx=cm.x-pos.x,dz=cm.z-pos.z,d=Math.hypot(dx,dz);if(d<cm.stop){const r=cm.res;W.cineMove=null;r&&r();}else{tx=dx/d*cm.speed;tz=dz/d*cm.speed;if(!cm.keepFace){st.faceX=dx/d;st.faceZ=dz/d;}}}
   const k=st.grounded?(mag>0.02||cm?14:20):5;
   vel.x+=(tx-vel.x)*damp(k,dt);vel.z+=(tz-vel.z)*damp(k,dt);
   st.jumpBuf-=dt;
@@ -1130,14 +1137,15 @@ function update(dt){
     camera.position.set(cx0+Math.sin(cam.yaw)*R,groundAt(cx0,cz0)+(S.def.menuHeight||11),cz0+Math.cos(cam.yaw)*R);camera.lookAt(cx0,groundAt(cx0,cz0)+4,cz0);
   }else{
     camEase=Math.max(0,camEase-dt);cam.yaw+=(cam.yawT-cam.yaw)*damp(camEase>0?4:10,dt);cam.pitch+=(cam.pitchT-cam.pitch)*damp(5,dt);cam.dist+=(cam.distT-cam.dist)*damp(5,dt);
-    cam.tx+=(pos.x-cam.tx)*damp(9,dt);cam.tz+=(pos.z-cam.tz)*damp(9,dt);cam.ty+=(pos.y-cam.ty)*damp(5,dt);
+    {const f=W.camFocus,kk=damp(camEase>0?4:9,dt);cam.tx+=((f?f.x:pos.x)-cam.tx)*kk;cam.tz+=((f?f.z:pos.z)-cam.tz)*kk;cam.lift=(cam.lift||0)+((f?f.lift:0)-(cam.lift||0))*damp(5,dt);}
+    cam.ty+=(pos.y-cam.ty)*damp(5,dt);
     const cosP=Math.cos(cam.pitch);
     let cx=cam.tx+Math.sin(cam.yaw)*cosP*cam.dist,cz=cam.tz+Math.cos(cam.yaw)*cosP*cam.dist,cy=cam.ty+1.3+Math.sin(cam.pitch)*cam.dist;
     const cc=S.camClamp;if(cc){cx=clamp(cx,cc.x0,cc.x1);cz=clamp(cz,cc.z0,cc.z1);cy=Math.min(cy,cc.ymax);}
     cy=Math.max(cy,groundAt(cx,cz)+1.2);
     /* orang ketiga <-> orang pertama dicampur mulus (sinematik jalan: langsung; dialog: sekitar setengah detik) */
     cam.fpK+=((W.fps?1:0)-cam.fpK)*(W.cine?1:damp(camEase>0?4:7,dt));if(Math.abs((W.fps?1:0)-cam.fpK)<0.002)cam.fpK=W.fps?1:0;
-    const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0,lz=cam.tz;
+    const fk=cam.fpK;let lx=cam.tx,ly=cam.ty+1.0-(cam.lift||0),lz=cam.tz;
     if(fk>0){const ey=pos.y+1.6-0.35*(st.sitK||0)+(W.fpsBob||0),cp=Math.cos(W.fpsPitch);
       cx+=(pos.x-cx)*fk;cy+=(ey-cy)*fk;cz+=(pos.z-cz)*fk;
       lx+=(pos.x-Math.sin(cam.yaw)*cp-lx)*fk;ly+=(ey+Math.sin(W.fpsPitch)-ly)*fk;lz+=(pos.z-Math.cos(cam.yaw)*cp-lz)*fk;}
