@@ -449,6 +449,8 @@ function fmtWhen(){return W.EV.fmtTgl(W.EV.main)+' · '+W.EV.fmtJam(W.EV.main);}
 function readGuest(){try{const p=new URLSearchParams(location.search).get('to')||'';return p.replace(/[<>]/g,'').trim().slice(0,24);}catch(e){return '';}}
 let selLook=clamp(parseInt(LS.get('uw_look')||'0',10)||0,0,W.PLAYER_LOOKS.length-1);
 async function boot(){
+  window.__ld(35,'Menyiapkan dunia…');
+  $('bootNames').innerHTML=esc(CFG.pria.panggilan)+' &amp; '+esc(CFG.wanita.panggilan);
   $('stNames').innerHTML=esc(CFG.pria.nama)+'<em>&amp;</em>'+esc(CFG.wanita.nama);
   document.title='Undangan '+CFG.pria.panggilan+' & '+CFG.wanita.panggilan;{const md=document.querySelector('meta[name=description]');if(md)md.content='Undangan walimatul \'urs '+CFG.pria.panggilan+' & '+CFG.wanita.panggilan+': dunia 2.5D yang bisa dijelajahi.';}   /* judul tab dan pratinjau tautan ikut nama mempelai */
   $('stWhen').textContent=fmtWhen();
@@ -495,9 +497,17 @@ async function boot(){
       const nb=$('newBtn');nb.style.display='block';
       nb.addEventListener('click',()=>{clearSave();resume=null;$('goBtn').textContent='Masuk ke Dunia Undangan';nb.style.display='none';});
     }}
+  window.__ld(55,'Memuat huruf…');
   try{if(document.fonts&&document.fonts.load)await Promise.race([Promise.all([document.fonts.load('700 40px "Playfair Display"'),document.fonts.load('600 14px Poppins')]),W.sleep(1600)]);}catch(e){}
+  window.__ld(70,'Membangun pemandangan…');
   W.startLoop();
-  await W.loadScene('gate',null,{first:true,noCard:true});
+  try{await W.loadScene('gate',null,{first:true,noCard:true});}
+  finally{
+    window.__ld(100,'Siap');
+    /* tunggu beberapa frame supaya latar 3D benar-benar sudah tergambar sebelum layar loading dibuka */
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    window.__bootDone();
+  }
   window.__ready=true;
 }
 let resume=null;

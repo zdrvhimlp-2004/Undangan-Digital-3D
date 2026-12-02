@@ -315,9 +315,24 @@ textarea.fld{min-height:90px;resize:vertical}
 #gbList{margin-top:8px;max-height:30vh;overflow:auto}
 #gbList div{background:rgba(255,255,255,.7);border-radius:11px;padding:8px 11px;margin-top:6px;font-size:12.5px;line-height:1.45}
 #gbList b{color:#3b2c48}
+/* layar loading awal: tampil sejak cat pertama, menutupi amplop dan latar 3D sampai dunia siap */
+#boot{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 30%,#3a2b47,#1b1426 72%);color:#fff;transition:opacity .6s ease,visibility .6s}
+#boot.off{opacity:0;visibility:hidden;pointer-events:none}
+#boot img{width:64px;height:64px;border-radius:16px;box-shadow:0 8px 26px rgba(0,0,0,.45);animation:bootPulse 1.8s ease-in-out infinite}
+#boot .bn{font:600 22px/1.3 var(--disp);color:var(--gold2);min-height:29px}
+#boot .bt{font:500 13px var(--ui);color:rgba(255,255,255,.7);letter-spacing:.02em}
+#boot .bb{width:min(220px,60vw);height:5px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}
+#boot .bb i{display:block;height:100%;width:8%;border-radius:5px;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .5s ease}
+@keyframes bootPulse{50%{transform:scale(1.06)}}
+body:not(.booted) #start{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#boot img{animation:none}}
 </style>
 </head>
 <body>
+<div id="boot" role="status" aria-live="polite"><img src="logo.svg" alt="" width="64" height="64"><div class="bn" id="bootNames"></div><div class="bt" id="bootTxt">Memuat undangan…</div><div class="bb"><i id="bootBar"></i></div></div>
+<script>window.__ld=function(p,t){var b=document.getElementById('bootBar');if(b)b.style.width=p+'%';if(t){var x=document.getElementById('bootTxt');if(x)x.textContent=t;}};
+window.__bootDone=function(){document.body.classList.add('booted');var e=document.getElementById('boot');if(e){e.classList.add('off');setTimeout(function(){e.remove();},900);}};
+setTimeout(function(){if(!document.body.classList.contains('booted'))window.__bootDone();},25000);</script>
 <canvas id="c" tabindex="0"></canvas>
 <div id="vig"></div>
 
