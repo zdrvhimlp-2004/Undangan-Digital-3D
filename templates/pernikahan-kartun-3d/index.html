@@ -100,12 +100,12 @@ body:is(.cine,.talking) :is(#tl,#tc,#tr,#mini,#btnAct,#btnJump,#joyBase,#joyKnob
   .ib{width:34px;height:34px;border-radius:11px}#tr{gap:5px}
   #chapPill{max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:5px 10px}
   #tl{max-width:calc(100vw - 150px)}
-  #tc{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 86px);transform:none;align-items:flex-end}
+  #objPill{margin-top:28px}   /* jam di tengah atas: pill misi turun supaya tidak menutupi tulisan Hari-H */
   #clock i{display:none}
   #cdown .full{display:none}#cdown .short{display:inline}
-  #mini{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 152px)}
+  #mini{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 90px)}
 }
-@media (max-height:520px){#mini{width:76px;height:76px;top:calc(max(10px,var(--sat)) + 140px)}}
+@media (max-height:520px){#mini{width:76px;height:76px;top:calc(max(10px,var(--sat)) + 90px)}}
 #hintKeys{position:fixed;left:50%;bottom:max(10px,var(--sab));transform:translateX(-50%);z-index:3;font-size:11px;font-weight:500;opacity:.8;display:none;max-width:90vw;text-align:center;white-space:normal}
 body.playing.fine #hintKeys{display:block}
 body.uihide #hintKeys{display:none!important}
