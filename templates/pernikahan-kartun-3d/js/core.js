@@ -973,7 +973,12 @@ $('bUI').addEventListener('click',toggleUI);
 function applyHud(){const off=document.body.classList.contains('hudhide'),b=$('bHud');b.innerHTML=svg(off?'eyeoff':'eye');b.classList.toggle('on',off);b.setAttribute('aria-label',off?'Tampilkan info layar':'Sembunyikan info layar');}
 document.body.classList.toggle('hudhide',LS.get('uw_hud')==='1');applyHud();
 $('bHud').addEventListener('click',()=>{const off=document.body.classList.toggle('hudhide');LS.set('uw_hud',off?'1':'0');applyHud();W.toast(off?'Peta, misi, dan nama tempat disembunyikan':'Peta, misi, dan nama tempat ditampilkan',1.8);});
-$('bTop').addEventListener('click',()=>{const on=document.body.classList.toggle('topOpen');$('bTop').setAttribute('aria-expanded',on?'true':'false');});
+function setTopOpen(on){document.body.classList.toggle('topOpen',on);$('bTop').setAttribute('aria-expanded',on?'true':'false');}
+$('bTop').addEventListener('click',()=>setTopOpen(!document.body.classList.contains('topOpen')));
+/* popup ⋯ menutup: ketuk di luar, tekan Esc, atau memilih menu/kartu/layar penuh */
+document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('topOpen')&&!e.target.closest('#tr'))setTopOpen(false);},true);
+addEventListener('keydown',e=>{if(e.code==='Escape'&&document.body.classList.contains('topOpen'))setTopOpen(false);});
+['bMenu','bCard','bFs'].forEach(id=>$(id).addEventListener('click',()=>setTopOpen(false)));
 /* suara untuk setiap tombol: pakai fase tangkap agar tidak terhalang stopPropagation tombol permainan */
 const CLICK_SEL='button,.btn,#prompt,[role=button],select,.chk';
 function clickKind(el){

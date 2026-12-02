@@ -48,13 +48,18 @@ body.playing #tc{display:flex}
 #bHud.on{opacity:1;background:rgba(201,162,75,.6)}
 /* tombol mata: sembunyikan peta, misi, nama tempat, dan tulisan di bawah jam */
 body.hudhide :is(#mini,#chapPill,#objPill,#itemPill,#cdown){display:none!important}
-#trMore{display:flex;gap:7px}
+/* tombol ⋯ membuka popup melayang berisi tombol-tombol (ikon + nama), muncul di bawah tombol ⋯ dan tombol mata */
+#trMore{position:absolute;right:0;top:calc(100% + 8px);min-width:218px;display:flex;flex-direction:column;gap:2px;padding:7px;border-radius:18px;background:rgba(30,21,40,.92);border:1px solid rgba(232,205,130,.45);box-shadow:0 12px 34px rgba(0,0,0,.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transform-origin:top right}
+#trMore:before{content:'';position:absolute;right:11px;top:-6px;width:11px;height:11px;background:inherit;border-left:1px solid rgba(232,205,130,.45);border-top:1px solid rgba(232,205,130,.45);transform:rotate(45deg)}
 body:not(.topOpen) #trMore{display:none}
-body.topOpen #trMore{animation:trIn .22s ease}
-@keyframes trIn{from{opacity:0;transform:translateX(12px)}}
+body.topOpen #trMore{animation:trIn .18s ease}
+@keyframes trIn{from{opacity:0;transform:translateY(-6px) scale(.96)}}
+#trMore .ib{width:100%;height:42px;border-radius:12px;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;justify-content:flex-start;gap:12px;padding:0 12px;text-align:left}
+#trMore .ib:active,#trMore .ib:hover{background:rgba(232,205,130,.2)}
+#trMore .ib::after{content:attr(data-lbl);font:600 13.5px var(--ui);letter-spacing:.1px;white-space:nowrap}
 .ib.sm{width:32px;height:32px;border-radius:50%;opacity:.75;transition:opacity .2s,background .2s}
 .ib.sm svg{width:18px;height:18px;stroke-width:3.2}
-body.topOpen .ib.sm{opacity:1;background:rgba(201,162,75,.6)}
+body.topOpen #bTop{opacity:1;background:rgba(201,162,75,.6)}
 body.playing #tr{display:flex}
 .ib{width:38px;height:38px;border-radius:12px;border:0;background:rgba(36,26,46,.58);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .ib:active{background:rgba(201,162,75,.7)}
@@ -327,16 +332,16 @@ textarea.fld{min-height:90px;resize:vertical}
 </div>
 <div id="tr" class="hud">
   <div id="trRow">
-  <div id="trMore">
-    <button class="ib" id="bMenu" aria-label="Menu" data-ico="menu"></button>
-    <button class="ib" id="bCard" aria-label="Kartu undangan" data-ico="card"></button>
-    <button class="ib" id="bSnd" aria-label="Suara" data-ico="spk"></button>
-    <button class="ib" id="bFs" aria-label="Layar penuh" data-ico="fs"></button>
-    <button class="ib" id="bUI" aria-label="Sembunyikan tombol" data-ico="grid"></button>
-  </div>
   <button class="ib sm" id="bTop" aria-label="Tampilkan tombol" aria-expanded="false" data-ico="dots"></button>
   </div>
   <button class="ib sm" id="bHud" aria-label="Sembunyikan info layar" data-ico="eye"></button>
+  <div id="trMore">
+    <button class="ib" id="bMenu" data-lbl="Menu" aria-label="Menu" data-ico="menu"></button>
+    <button class="ib" id="bCard" data-lbl="Kartu undangan" aria-label="Kartu undangan" data-ico="card"></button>
+    <button class="ib" id="bSnd" data-lbl="Suara" aria-label="Suara" data-ico="spk"></button>
+    <button class="ib" id="bFs" data-lbl="Layar penuh" aria-label="Layar penuh" data-ico="fs"></button>
+    <button class="ib" id="bUI" data-lbl="Sembunyikan tombol" aria-label="Sembunyikan tombol" data-ico="grid"></button>
+  </div>
 </div>
 <div id="prompt" class="pill"><span class="key">E</span><span id="ptxt"></span></div>
 <div id="toast" class="pill"></div>
