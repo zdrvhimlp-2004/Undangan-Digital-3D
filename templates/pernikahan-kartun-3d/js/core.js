@@ -453,6 +453,17 @@ function dialogCam(npc){
   W.camFocus={x:(W.pos.x+npc.x)/2,z:(W.pos.z+npc.z)/2,lift:0.7};   /* lift: bingkai agak naik supaya tidak tertutup kotak dialog */
   st.faceX=dx/s;st.faceZ=dz/s;                                    /* kamu menghadap lawan bicara */
 }
+/* bidikan dialog 'dekat': kamera rendah tepat di belakang kepala pemain (sedikit ke samping), menatap kepala lawan bicara.
+   Terasa seperti orang pertama, tetapi punggung/bahu karaktermu tetap terlihat di tepi bingkai. W.dialogShot='fps' mengembalikan orang pertama murni. */
+W.dialogShot='dekat';
+function dialogCamNear(npc){
+  const dx=npc.x-W.pos.x,dz=npc.z-W.pos.z,s=Math.hypot(dx,dz)||1;
+  const base=Math.atan2(-dx/s,-dz/s),sg=Math.sin(cam.yaw-base)>=0?1:-1,back=2.7,fd=s*0.85;
+  cam.yawT=base+sg*0.26;
+  cam.distT=fd+back;cam.pitchT=0.14;
+  W.camFocus={x:W.pos.x+dx/s*fd,z:W.pos.z+dz/s*fd,lift:-0.35};   /* lift negatif: bidikan naik ke kepala lawan bicara */
+  st.faceX=dx/s;st.faceZ=dz/s;
+}
 /* terlalu dekat dengan NPC? mundur beberapa langkah (sambil tetap menghadap NPC) ke jarak ngobrol yang nyaman */
 const TALK_DIST=2.6,TALK_DIST_FPS=3.8;   /* close-up FPS butuh jarak lebih jauh agar NPC tidak memenuhi layar */
 function stepBackFrom(npc,TD){
@@ -473,13 +484,13 @@ function stepBackFrom(npc,TD){
 W.script=async function(fn,npc){
   if(W.scripting)return;W.scripting=true;
   const prevFps=W.fps,prevYaw=cam.yawT,prevPitch=W.fpsPitch,prevDist=cam.distT,prevPitchT=cam.pitchT;
-  const fpsShot=!!npc;
-  const shot=()=>{if(fpsShot){W.fps=true;faceNpc(npc);}else{W.fps=false;dialogCam(npc);}};
+  const fpsShot=!!npc&&W.dialogShot==='fps';
+  const shot=()=>{if(fpsShot){W.fps=true;faceNpc(npc);}else{W.fps=false;(W.dialogShot==='dekat'?dialogCamNear:dialogCam)(npc);}};
   if(npc){npc.talking=true;npc.fx=W.pos.x-npc.x;npc.fz=W.pos.z-npc.z;const l=Math.hypot(npc.fx,npc.fz)||1;npc.fx/=l;npc.fz/=l;D.pitch=npc.pitch||520;
     shot();}
   document.body.classList.add('talking');
   try{
-    if(npc){await stepBackFrom(npc,fpsShot?TALK_DIST_FPS:TALK_DIST);shot();sfx.greet(D.pitch);}
+    if(npc){await stepBackFrom(npc,fpsShot?TALK_DIST_FPS:(W.dialogShot==='dekat'?3.0:TALK_DIST));shot();sfx.greet(D.pitch);}
     await fn();
   }catch(e){if(e!==ABORT)console.error(e);}
   finally{
