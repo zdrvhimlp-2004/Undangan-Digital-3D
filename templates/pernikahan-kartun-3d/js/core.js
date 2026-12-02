@@ -640,7 +640,8 @@ W.finishScene=function(S){
 function exitArrows(S){
   const shape=new THREE.Shape();[[-1.1,-0.25],[0,0.65],[1.1,-0.25],[1.1,-0.75],[0,0.15],[-1.1,-0.75]].forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
   const chevG=new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2);
-  const shaftG=new THREE.CylinderGeometry(0.2,0.2,0.9,8).translate(0,1.35,0),headG=new THREE.ConeGeometry(0.62,0.95,8).rotateX(Math.PI).translate(0,0.475,0);
+  /* panah = SATU permukaan putar (ujung kerucut di bawah, batang di atas) supaya tidak ada bagian silinder/kerucut yang saling menumpuk saat transparan */
+  const arrowG=new THREE.LatheGeometry([[0,0],[0.62,0.95],[0.2,0.95],[0.2,1.8],[0,1.8]].map(q=>new THREE.Vector2(q[0],q[1])),8);
   const AS=W.arrowStyle||{col:0x6fc3ff,out:0xe6f6ff,alpha:0.2,lock:0xf08a78,lockOut:0xffe2dc},items=[];   /* biru transparan = bisa dipakai; salmon + gembok = masih terkunci */
   S.exits.forEach(e=>{
     if(e.arrow===false)return;
@@ -650,7 +651,7 @@ function exitArrows(S){
     const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.8,r*0.92,40).rotateX(-Math.PI/2),tm());ring.position.y=0.13;g.add(ring);
     const chev=[];   /* chevron penunjuk arah dihapus: cukup cincin + panah */
     const am=new THREE.MeshBasicMaterial({color:col,fog:false,transparent:true,opacity:AS.alpha,depthWrite:false}),om=new THREE.MeshBasicMaterial({color:AS.out,fog:false,side:THREE.BackSide,transparent:true,opacity:AS.alpha*0.6,depthWrite:false});
-    const arrow=new THREE.Group();[shaftG,headG].forEach(gm=>{arrow.add(new THREE.Mesh(gm,am));const o=new THREE.Mesh(gm,om);o.scale.set(1.18,1.06,1.18);arrow.add(o);});arrow.scale.setScalar(0.65*sc);g.add(arrow);
+    const arrow=new THREE.Group();arrow.add(new THREE.Mesh(arrowG,am));{const o=new THREE.Mesh(arrowG,om);o.scale.setScalar(1.15);o.position.y=0.9-1.15*0.9;arrow.add(o);}arrow.scale.setScalar(0.65*sc);g.add(arrow);
     /* ikon gembok: tampil menggantikan panah selama pintu terkunci (e.locked) */
     const lm=new THREE.MeshBasicMaterial({color:AS.lock,fog:false,transparent:true,opacity:0.85,depthWrite:false}),lockG=new THREE.Group();
     const lb=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,0.34),lm);lb.position.y=-0.1;lockG.add(lb);
