@@ -483,7 +483,7 @@ async function boot(){
        document.body.appendChild(h);setTimeout(()=>h.remove(),1500);}};
    $('envBtn').addEventListener('click',()=>{
      if(env.classList.contains('open'))return;
-     W.initAudio();env.classList.add('open');W.sfx.paper();burst();setTimeout(()=>W.sfx.chime(),750);
+     W.initAudio();W.enterFs&&W.enterFs();env.classList.add('open');W.sfx.paper();burst();setTimeout(()=>W.sfx.chime(),750);
    });
    $('envWorld').addEventListener('click',()=>{stt.classList.add('go-sc');});
    $('envLetter').addEventListener('click',()=>{W.initAudio();if(gname)W.guest=gname.replace(/[<>]/g,'').slice(0,24);story.openCard(false);});

@@ -965,6 +965,18 @@ $('bCard').addEventListener('click',()=>{W.openCard&&W.openCard();});
 function applySndIcon(){$('bSnd').innerHTML=svg(natureOn||sfxOn?'spk':'spkoff');}
 $('bSnd').addEventListener('click',()=>{initAudio();const on=!(natureOn||sfxOn);W.setNature(on);W.setSfx(on);applySndIcon();});
 applySndIcon();
+/* layar penuh + kunci potret (dipanggil dari ketukan pengguna, mis. membuka amplop). Gagal diam-diam bila tidak didukung (mis. iPhone Safari). */
+W.enterFs=function(){
+  try{
+    const el=document.documentElement,r=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(r&&!document.fullscreenElement&&!document.webkitFullscreenElement){
+      const p=r.call(el);
+      const lock=()=>{try{if(matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock){const q=screen.orientation.lock('portrait');if(q&&q.catch)q.catch(()=>{});}}catch(_){}};
+      if(p&&p.then)p.then(lock,()=>{});else lock();
+    }
+  }catch(_){}
+  setTimeout(resize,250);
+};
 $('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
 function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Buka tombol ⋯ di kanan atas lalu tekan ikon kotak untuk menampilkan lagi.',3);}
 $('bUI').addEventListener('click',toggleUI);
