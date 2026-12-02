@@ -22,6 +22,12 @@ di `config.js` (bawaan **putih**): `'putih'`, `'biru'` (biru muda), `'pink'`, `'
 kode warna sendiri seperti `'#cfe8ff'` (palet tombolnya dibuat otomatis). Di halaman admin, pilih lewat bulatan warna
 pada kolom cepat **Warna amplop pembuka** saat membuat atau mengedit undangan.
 
+**Percakapan NPC.** Semua ucapan NPC (89 kalimat di 20 NPC, termasuk teks pilihan jawaban) bisa diubah. Di halaman admin:
+*Undangan > Data > Percakapan NPC*, lalu ubah teks tiap kalimat (ada tombol *Kembalikan bawaan* dan pencarian).
+Isinya disimpan di `config.js` pada `dialog[npc].baris[].teks`. Kapan sebuah kalimat muncul (alur misi) tetap diatur
+`js/story.js`; teks bawaan ada di `js/dialog.js`, jadi kalimat yang dikosongkan atau tidak ada di `config.js` memakai
+teks bawaan. Variabel di dalam teks: `{tamu} {pria} {wanita} {tanggal} {jam} {tempat} {alamat}`.
+
 Nama tamu bisa dipersonalisasi lewat tautan:
 
 ```

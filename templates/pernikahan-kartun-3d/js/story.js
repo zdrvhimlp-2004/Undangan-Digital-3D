@@ -13,6 +13,16 @@ const state={metSalim:false,metDito:false,petSet:new Set(),pets:0,hasKey:false,g
 const story=W.story={state,talk:{},act:{}};
 const T=story.talk;
 const say=(n,t)=>W.say(n.name,t,n.role);
+/* ---- teks percakapan: config.js -> dialog[npc].baris[].teks (bisa diedit di admin); bila tidak ada, pakai bawaan dari dialog.js ---- */
+const DLG_DEF={},DLG_CFG={};
+(window.DIALOG_DEFAULT||[]).forEach(d=>{const m=DLG_DEF[d.id]={};d.baris.forEach(b=>{m[b.id]=b.teks;});});
+if(CFG.dialog&&typeof CFG.dialog==='object')Object.keys(CFG.dialog).forEach(k=>{const d=CFG.dialog[k],m=DLG_CFG[k]={};if(d&&Array.isArray(d.baris))d.baris.forEach(b=>{if(b&&typeof b.id==='string'&&typeof b.teks==='string'&&b.teks.trim())m[b.id]=b.teks;});});
+function L(npc,id,vars){
+  let t=(DLG_CFG[npc]&&DLG_CFG[npc][id])||(DLG_DEF[npc]&&DLG_DEF[npc][id])||'';
+  if(vars)t=t.replace(/\{(\w+)\}/g,(m,k)=>k in vars?String(vars[k]):m);
+  return t;
+}
+const sayL=(n,npc,id,vars)=>say(n,L(npc,id,vars));
 const order=['gate','garden','yard','hall'];
 /* ---------------------------------------------------- checkpoint (localStorage) */
 const SAVE_KEY='uw_save_v1';
@@ -72,36 +82,36 @@ story.refresh=refreshObjective;
 /* ---------------------------------------------------------- BAB 1: gerbang */
 T.salim=async function(n){
   const s=state;
-  if(s.gateOpen){await say(n,'Silakan masuk, {tamu}. Semoga hari ini penuh berkah untukmu.');return;}
-  if(s.hasKey){await say(n,'Kuncinya sudah di tanganmu, bagus! Dekati pintu gerbang, lalu tekan Aksi untuk membukanya.');return;}
-  if(s.metSalim){await say(n,'Kuncinya dibawa Dito, anak saya. Biasanya ia bermain bersama kelinci di padang rumput, di sebelah barat daya sana.');return;}
+  if(s.gateOpen){await sayL(n,'salim','gerbangTerbuka');return;}
+  if(s.hasKey){await sayL(n,'salim','punyaKunci');return;}
+  if(s.metSalim){await sayL(n,'salim','ulang');return;}
   s.metSalim=true;refreshObjective();
-  await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh. Selamat datang, {tamu}!");
-  await say(n,"Saya Pak Salim, penjaga gerbang. Hari ini seluruh desa bersuka cita: {pria} dan {wanita} akan melangsungkan walimatul 'urs.");
-  const c=await W.choose(['Kapan dan di mana acaranya?','Bagaimana caranya masuk?']);
-  if(c===0)await say(n,'{tanggal}, pukul {jam}, bertempat di {tempat}. {alamat}.');
-  await say(n,'Gerbang ini hanya bisa dibuka dengan kuncinya, dan kunci itu dibawa anak saya, Dito, yang sedang bermain dengan kelinci di padang rumput.');
-  await say(n,'Tolong temui Dito, ya. Setelah kuncinya ada di tanganmu, bukalah gerbang ini sendiri.');
+  await sayL(n,'salim','sapa1');
+  await sayL(n,'salim','sapa2');
+  const c=await W.choose([L('salim','pil1'),L('salim','pil2')]);
+  if(c===0)await sayL(n,'salim','jawabAcara');
+  await sayL(n,'salim','kunci1');
+  await sayL(n,'salim','kunci2');
 };
 T.dito=async function(n){
   const s=state;
-  if(!s.metSalim){await say(n,'Eh, kakak siapa? Kalau mau lewat gerbang, bicara dulu dengan Ayahku di sana, ya!');return;}
-  if(s.hasKey){await say(n,'Kakak sudah bawa kuncinya? Jangan sampai hilang, ya!');return;}
+  if(!s.metSalim){await sayL(n,'dito','belumSalim');return;}
+  if(s.hasKey){await sayL(n,'dito','punyaKunci');return;}
   if(!s.metDito){
     s.metDito=true;refreshObjective();
-    await say(n,'Hehe, kakak cari kunci gerbang, ya? Ada di kantongku!');
-    await say(n,'Tapi kelinci-kelinciku lagi malu-malu. Kalau kakak bisa mengelus dua kelinci, kuncinya boleh kakak bawa!');
-    await say(n,'Dekati pelan-pelan, jangan berlari, lalu tekan tombol Aksi.');
+    await sayL(n,'dito','pertama1');
+    await sayL(n,'dito','pertama2');
+    await sayL(n,'dito','pertama3');
     return;
   }
-  if(s.pets<2){await say(n,'Baru '+s.pets+' kelinci yang kakak elus. Dua, ya, Kak! Mereka suka kalau didekati pelan-pelan.');return;}
-  await say(n,'Yeay, kelincinya senang sekali! Ini kuncinya, Kak.');
+  if(s.pets<2){await sayL(n,'dito','kelinciKurang',{n:s.pets});return;}
+  await sayL(n,'dito','kunciDiberi1');
   s.hasKey=true;W.sfx.done();W.toast('Kamu mendapat Kunci Gerbang',2.6);refreshObjective();
-  await say(n,'Gerbangnya ada di dekat Ayah. Sampai ketemu di walimah, ya!');
+  await sayL(n,'dito','kunciDiberi2');
 };
 T.wati=async function(n){
-  if(state.gateOpen){await say(n,'Gerbangnya sudah terbuka! Ayo masuk, {tamu}.');return;}
-  await say(n,"Assalamu'alaikum, {tamu}. Aku juga tamu undangan. Katanya kunci gerbang dibawa seorang anak kecil yang suka bermain dengan kelinci. Hihi, lucu ya.");
+  if(state.gateOpen){await sayL(n,'wati','gerbangTerbuka');return;}
+  await sayL(n,'wati','sapa');
 };
 story.onPetRabbit=function(m){
   const s=state;
@@ -121,32 +131,32 @@ story.act.gate=function(){
 /* ---------------------------------------------------------- BAB 2: taman */
 T.bayu=async function(n){
   const s=state;
-  if(!s.metRina){await say(n,"Assalamu'alaikum! Hati-hati, kelinci-kelinci itu suka makan tulip saya. Tapi ya, memang lucu sih.");await say(n,'Kalau mau lanjut ke halaman walimah, temui dulu Bu Rina di kios bunga. Beliau ramah sekali.');return;}
-  await say(n,'Taman ini selalu ramai kalau ada walimah. Ayo, jangan lupa lewat terowongan mawar di utara, indah sekali.');
+  if(!s.metRina){await sayL(n,'bayu','belumRina1');await sayL(n,'bayu','belumRina2');return;}
+  await sayL(n,'bayu','sudahRina');
 };
 T.rina=async function(n){
   const s=state;
   if(!s.metRina){
     s.metRina=true;refreshObjective();
-    await say(n,"Alhamdulillah, ada yang datang! Aku Bu Rina, penjaga kios bunga. Semua bunga di taman ini dirangkai untuk hari bahagia {pria} dan {wanita}.");
-    await say(n,'Silakan menikmati taman, ya. Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Hati-hati, kelincinya suka usil!');
+    await sayL(n,'rina','pertama1');
+    await sayL(n,'rina','pertama2');
     return;
   }
-  await say(n,'Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Selamat menikmati taman, {tamu}!');
+  await sayL(n,'rina','ulang');
 };
 T.hasan=async function(n){
   const s=state;s.hasanVisits++;
-  await say(n,s.hasanVisits===1?"Wa'alaikumussalam, Nak. Duduklah sebentar di saung tua ini. Mau dengar cerita?":'Mau dengar cerita yang mana, Nak?');
+  await sayL(n,'hasan',s.hasanVisits===1?'awal1':'awalUlang');
   for(;;){
-    const c=await W.choose(['Ceritakan kisah kedua mempelai','Apa makna walimah?','Doa untuk pengantin','Terima kasih, Kek']);
+    const c=await W.choose([L('hasan','pil1'),L('hasan','pil2'),L('hasan','pil3'),L('hasan','pil4')]);
     if(c===0){for(const l of CFG.kisah)await say(n,l);}
     else if(c===1){
-      await say(n,"Walimah itu jamuan syukur atas pernikahan, Nak. Berbagi makanan dan doa bersama keluarga, tetangga, dan sahabat.");
-      await say(n,'Rasulullah ﷺ bersabda kepada Abdurrahman bin Auf: "Adakanlah walimah, walaupun hanya dengan seekor kambing." (HR. Bukhari dan Muslim)');
+      await sayL(n,'hasan','makna1');
+      await sayL(n,'hasan','makna2');
     }else if(c===2){
-      await say(n,'Doa yang diajarkan untuk mempelai:\nبَارَكَ اللَّهُ لَكَ وَبَارَكَ عَلَيْكَ وَجَمَعَ بَيْنَكُمَا فِي خَيْرٍ');
-      await say(n,'"Semoga Allah memberkahimu, melimpahkan keberkahan atasmu, dan mempersatukan kalian berdua dalam kebaikan." Ucapkan itu nanti pada {pria} dan {wanita}.');
-    }else{await say(n,'Sama-sama, Nak. Hati-hati di jalan, ya.');break;}
+      await sayL(n,'hasan','doa1');
+      await sayL(n,'hasan','doa2');
+    }else{await sayL(n,'hasan','pamit');break;}
   }
 };
 
@@ -156,36 +166,36 @@ T.rani=async function(n){
   const s=state;
   if(!s.metRani){
     s.metRani=true;refreshObjective();
-    await say(n,"Assalamu'alaikum, {tamu}! Selamat datang di halaman walimah. Aku Rani, penerima tamu.");
-    await say(n,'Terima kasih sudah menempuh perjalanan sejauh ini. {pria} dan {wanita} pasti senang sekali.');
-  }else await say(n,'Ada yang bisa Rani bantu, {tamu}?');
+    await sayL(n,'rani','pertama1');
+    await sayL(n,'rani','pertama2');
+  }else await sayL(n,'rani','ulang');
   for(;;){
-    const c=await W.choose(['Kapan dan di mana acaranya?','Tulis di buku tamu','Konfirmasi kehadiran','Aku mau masuk ke tenda']);
-    if(c===0){await say(n,detailEvents());if(CFG.dresscode)await say(n,'Tema busana: '+CFG.dresscode);}
-    else if(c===1){later(()=>story.act.guestbook());await say(n,'Silakan, buku tamunya di meja ini. Tulis doa dan ucapanmu, ya.');return;}
-    else if(c===2){later(()=>story.act.rsvp());await say(n,'Baik, silakan isi konfirmasinya. Panitia akan menerimanya lewat WhatsApp.');return;}
-    else{await say(n,'Silakan, tenda ada di utara. Pengantin sudah menunggu di pelaminan. Semoga berkah!');return;}
+    const c=await W.choose([L('rani','pil1'),L('rani','pil2'),L('rani','pil3'),L('rani','pil4')]);
+    if(c===0){await say(n,detailEvents());if(CFG.dresscode)await sayL(n,'rani','busana',{dresscode:CFG.dresscode});}
+    else if(c===1){later(()=>story.act.guestbook());await sayL(n,'rani','buku');return;}
+    else if(c===2){later(()=>story.act.rsvp());await sayL(n,'rani','rsvp');return;}
+    else{await sayL(n,'rani','masuk');return;}
   }
 };
 T.siti=async function(n){
-  await say(n,"Assalamu'alaikum! Aku Bu Siti dari seksi konsumsi. Hidangan hari ini sudah disiapkan dengan penuh cinta.");
-  await say(n,'Menunya: '+CFG.hidangan.join(', ')+'. Silakan dinikmati setelah acara dibuka, ya.');
+  await sayL(n,'siti','sapa');
+  await sayL(n,'siti','menu',{hidangan:CFG.hidangan.join(', ')});
 };
 T.umar=async function(n){
-  await say(n,"Barakallah, anak muda! Saya Haji Umar. Sudah lama saya kenal keluarga mempelai.");
-  const c=await W.choose(['Kenapa ada kambing di halaman?','Apa pesan Bapak untuk mempelai?','Permisi, Pak Haji']);
-  if(c===0){await say(n,'Hahaha, tenang, itu hanya penghuni halaman! Tapi sabda Nabi ﷺ memang begitu: "Adakanlah walimah, walaupun hanya dengan seekor kambing."');await say(n,'Intinya bukan kemewahan, melainkan syukur dan berbagi.');}
-  else if(c===1){await say(n,'Pernikahan itu ibadah panjang. Saling menutupi kekurangan, saling mendoakan, dan jangan lupa tertawa bersama.');}
-  else await say(n,'Silakan, silakan. Semoga acara ini berkah.');
+  await sayL(n,'umar','sapa');
+  const c=await W.choose([L('umar','pil1'),L('umar','pil2'),L('umar','pil3')]);
+  if(c===0){await sayL(n,'umar','jawab1a');await sayL(n,'umar','jawab1b');}
+  else if(c===1){await sayL(n,'umar','jawab2');}
+  else await sayL(n,'umar','jawab3');
 };
-T.dodi=async function(n){await say(n,'Saya sempat nyasar tadi, hehe. Untung ada gapura bunga yang cantik itu. Kalau capek, duduk saja di kursi dekat sini.');};
+T.dodi=async function(n){await sayL(n,'dodi','sapa');};
 T.dimas=async function(n){
-  if(!state.metRani){await say(n,"Assalamu'alaikum. Mohon temui Mbak Rani dulu di meja buku tamu, ya, baru masuk ke tenda.");return;}
-  await say(n,'Silakan masuk ke tenda, {tamu}. Pengantin dan keluarga sudah menunggu di pelaminan.');
+  if(!state.metRani){await sayL(n,'dimas','belumRani');return;}
+  await sayL(n,'dimas','sudahRani');
 };
-T.lia=async function(n){await say(n,'Kamu sudah coba berfoto di latar bunga itu? Tekan Aksi di dekatnya. Fotonya bisa diunduh, lho!');};
-T.salsa=async function(n){await say(n,'Aku suka kelinci! Tapi di sini ada kambing juga. Kambingnya bilang mbee!');};
-T.fikri=async function(n){await say(n,'Aku sudah makan es buah tiga kali. Jangan bilang Ibu, ya!');};
+T.lia=async function(n){await sayL(n,'lia','sapa');};
+T.salsa=async function(n){await sayL(n,'salsa','sapa');};
+T.fikri=async function(n){await sayL(n,'fikri','sapa');};
 story.act.guestbook=function(){renderGuestbook();W.openModal('mGuest');};
 story.act.rsvp=function(){W.openModal('mRsvp');};
 story.act.photo=function(){
@@ -218,51 +228,48 @@ function checkFinale(){
 }
 T.groom=async function(n){
   state.groom=true;refreshObjective();
-  await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh, {tamu}. Terima kasih sudah menempuh perjalanan sejauh ini.");
-  await say(n,'Semoga hadirmu membawa keberkahan bagi kami berdua.');
-  const c=await W.choose(['Barakallahu lakuma wa baraka alaikuma','Selamat ya, semoga bahagia']);
-  await say(n,c===0?"Wa jazakumullahu khairan. Aamiin ya Rabbal 'alamin.":'Aamiin, terima kasih banyak atas doanya.');
+  await sayL(n,'groom','sapa1');
+  await sayL(n,'groom','sapa2');
+  const c=await W.choose([L('groom','pil1'),L('groom','pil2')]);
+  await sayL(n,'groom',c===0?'jawab1':'jawab2');
   checkFinale();
 };
 T.bride=async function(n){
   state.bride=true;refreshObjective();
-  await say(n,"Assalamu'alaikum warahmatullahi wabarakatuh. Jazakumullahu khairan, {tamu}, sudah berkenan hadir.");
-  await say(n,'Mohon maaf bila sambutan kami sederhana. Semoga Allah membalas kebaikanmu.');
+  await sayL(n,'bride','sapa1');
+  await sayL(n,'bride','sapa2');
   checkFinale();
 };
 T.ortu=async function(n,sisi,peran){
   const who=sisi==='pria'?CFG.pria:CFG.wanita;
-  const lines=peran==='ayah'
-    ?['Alhamdulillah, terima kasih telah hadir, {tamu}. Kehadiran dan doamu sangat berarti bagi keluarga kami.','Hari ini kami melepas putra-putri kami menuju kehidupan baru. Mohon doanya.']
-    :['MasyaAllah, terima kasih sudah datang, {tamu}. Silakan dinikmati hidangannya, ya.','Semoga keluarga kecil mereka kelak sakinah, mawaddah, wa rahmah.'];
-  await say(n,lines[0]);await say(n,lines[1]);
+  const k=peran==='ayah'?'ayah':'ibu';
+  await sayL(n,'ortu',k+'1');await sayL(n,'ortu',k+'2');
   await say(n,who.ortu+'.');
 };
 T.mc=async function(n){
   state.mc=true;refreshObjective();
-  await say(n,"Assalamu'alaikum, hadirin yang dimuliakan Allah. Saya Anton, pembawa acara walimah hari ini.");
-  await say(n,'Susunan acara:\n'+CFG.rundown.map(r=>r[0]+'  '+r[1]).join('\n'));
-  await say(n,'Silakan sapa kedua mempelai dan keluarga. Kami tunggu, {tamu}.');
+  await sayL(n,'mc','sapa1');
+  await sayL(n,'mc','jadwal',{rundown:CFG.rundown.map(r=>r[0]+'  '+r[1]).join('\n')});
+  await sayL(n,'mc','sapa3');
   checkFinale();
 };
 T.foto=async function(n){
-  await say(n,'Halo! Saya Rama, fotografer. Mau difoto di depan pelaminan?');
-  const c=await W.choose(['Boleh, cekrek!','Lain kali saja']);
-  if(c===0){later(()=>story.act.photo());await say(n,'Siap! Senyum, ya, satu... dua...');}
-  else await say(n,'Baik, kalau berubah pikiran, panggil saja.');
+  await sayL(n,'foto','sapa');
+  const c=await W.choose([L('foto','pil1'),L('foto','pil2')]);
+  if(c===0){later(()=>story.act.photo());await sayL(n,'foto','jawab1');}
+  else await sayL(n,'foto','jawab2');
 };
 T.hallGuest=async function(n,i){
-  const L=[['Pelaminannya indah sekali, ya. Bunganya wangi sampai ke sini.'],['Aku suka sekali dekorasi lampunya. Cantik, lembut, dan tidak berlebihan.'],['Kamu juga lewat taman kelinci tadi? Aku tidak tega lewat tanpa mengelusnya.']];
-  await say(n,L[i%L.length][0]);
+  await sayL(n,'tamuAula','t'+(i%3+1));
 };
 async function finale(){
   await W.script(async()=>{
     const S=W.S,mc=S.mc;
     W.env.run=false;W.setHour(W.eventHour,true);
     W.sfx.chime();
-    await say(mc,"Hadirin yang dimuliakan Allah, waktu telah menunjukkan pukul "+W.EV.main.mulai.replace(':','.')+". Dengan mengucap bismillah, walimatul 'urs {pria} dan {wanita} kami nyatakan dimulai!");
+    await sayL(mc,'mc','finale1',{mulai:W.EV.main.mulai.replace(':','.')});
     W.confetti(W.pos.x,W.pos.y+3,W.pos.z,90);W.sfx.applause();
-    await say(mc,'Simulasi perjalananmu telah sampai di sini, {tamu}. Hari yang sesungguhnya jatuh pada {tanggal}. Kami menunggu kehadiranmu!');
+    await sayL(mc,'mc','finale2');
     later(()=>story.openCard(true));
   },S0());
 }

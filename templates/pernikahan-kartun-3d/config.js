@@ -64,6 +64,618 @@ window.UNDANGAN = {
      atau kode warna sendiri, misalnya '#cfe8ff'. */
   tema: { amplop: 'putih' },
 
+  /* ---------- percakapan NPC ----------
+     Tiap NPC punya daftar kalimat (baris). Ubah "teks" untuk mengganti ucapannya; "id" dan "konteks" jangan diubah.
+     Lebih mudah lewat halaman admin: Undangan > Data > Percakapan NPC. Kalimat yang dihapus/dikosongkan memakai teks bawaan.
+     Variabel di dalam teks: {tamu} {pria} {wanita} {pria_lengkap} {wanita_lengkap} {tanggal} {jam} {tempat} {alamat}
+     (kalimat tertentu punya variabel khusus, mis. {n}, {hidangan}, {rundown}, {dresscode}, {mulai}). */
+  dialog: {
+    "salim": {
+      "nama": "Pak Salim",
+      "peran": "Penjaga Gerbang",
+      "bab": 1,
+      "baris": [
+        {
+          "id": "sapa1",
+          "konteks": "Pertama bertemu (1)",
+          "teks": "Assalamu'alaikum warahmatullahi wabarakatuh. Selamat datang, {tamu}!"
+        },
+        {
+          "id": "sapa2",
+          "konteks": "Pertama bertemu (2)",
+          "teks": "Saya Pak Salim, penjaga gerbang. Hari ini seluruh desa bersuka cita: {pria} dan {wanita} akan melangsungkan walimatul 'urs."
+        },
+        {
+          "id": "pil1",
+          "konteks": "Pilihan jawaban 1",
+          "teks": "Kapan dan di mana acaranya?"
+        },
+        {
+          "id": "pil2",
+          "konteks": "Pilihan jawaban 2",
+          "teks": "Bagaimana caranya masuk?"
+        },
+        {
+          "id": "jawabAcara",
+          "konteks": "Jawaban untuk pilihan 1",
+          "teks": "{tanggal}, pukul {jam}, bertempat di {tempat}. {alamat}."
+        },
+        {
+          "id": "kunci1",
+          "konteks": "Penjelasan soal kunci (1)",
+          "teks": "Gerbang ini hanya bisa dibuka dengan kuncinya, dan kunci itu dibawa anak saya, Dito, yang sedang bermain dengan kelinci di padang rumput."
+        },
+        {
+          "id": "kunci2",
+          "konteks": "Penjelasan soal kunci (2)",
+          "teks": "Tolong temui Dito, ya. Setelah kuncinya ada di tanganmu, bukalah gerbang ini sendiri."
+        },
+        {
+          "id": "ulang",
+          "konteks": "Bicara lagi sebelum dapat kunci",
+          "teks": "Kuncinya dibawa Dito, anak saya. Biasanya ia bermain bersama kelinci di padang rumput, di sebelah barat daya sana."
+        },
+        {
+          "id": "punyaKunci",
+          "konteks": "Setelah kamu memegang kunci",
+          "teks": "Kuncinya sudah di tanganmu, bagus! Dekati pintu gerbang, lalu tekan Aksi untuk membukanya."
+        },
+        {
+          "id": "gerbangTerbuka",
+          "konteks": "Setelah gerbang dibuka",
+          "teks": "Silakan masuk, {tamu}. Semoga hari ini penuh berkah untukmu."
+        }
+      ]
+    },
+    "dito": {
+      "nama": "Dito",
+      "peran": "Anak Pak Salim",
+      "bab": 1,
+      "baris": [
+        {
+          "id": "belumSalim",
+          "konteks": "Sebelum bertemu Pak Salim",
+          "teks": "Eh, kakak siapa? Kalau mau lewat gerbang, bicara dulu dengan Ayahku di sana, ya!"
+        },
+        {
+          "id": "pertama1",
+          "konteks": "Pertama bertemu (1)",
+          "teks": "Hehe, kakak cari kunci gerbang, ya? Ada di kantongku!"
+        },
+        {
+          "id": "pertama2",
+          "konteks": "Pertama bertemu (2)",
+          "teks": "Tapi kelinci-kelinciku lagi malu-malu. Kalau kakak bisa mengelus dua kelinci, kuncinya boleh kakak bawa!"
+        },
+        {
+          "id": "pertama3",
+          "konteks": "Pertama bertemu (3)",
+          "teks": "Dekati pelan-pelan, jangan berlari, lalu tekan tombol Aksi."
+        },
+        {
+          "id": "kelinciKurang",
+          "konteks": "Kelinci yang dielus belum dua",
+          "vars": [
+            "n"
+          ],
+          "teks": "Baru {n} kelinci yang kakak elus. Dua, ya, Kak! Mereka suka kalau didekati pelan-pelan."
+        },
+        {
+          "id": "kunciDiberi1",
+          "konteks": "Menyerahkan kunci (1)",
+          "teks": "Yeay, kelincinya senang sekali! Ini kuncinya, Kak."
+        },
+        {
+          "id": "kunciDiberi2",
+          "konteks": "Menyerahkan kunci (2)",
+          "teks": "Gerbangnya ada di dekat Ayah. Sampai ketemu di walimah, ya!"
+        },
+        {
+          "id": "punyaKunci",
+          "konteks": "Setelah kamu memegang kunci",
+          "teks": "Kakak sudah bawa kuncinya? Jangan sampai hilang, ya!"
+        }
+      ]
+    },
+    "wati": {
+      "nama": "Bu Wati",
+      "peran": "Tamu di dekat gerbang",
+      "bab": 1,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Gerbang belum dibuka",
+          "teks": "Assalamu'alaikum, {tamu}. Aku juga tamu undangan. Katanya kunci gerbang dibawa seorang anak kecil yang suka bermain dengan kelinci. Hihi, lucu ya."
+        },
+        {
+          "id": "gerbangTerbuka",
+          "konteks": "Setelah gerbang dibuka",
+          "teks": "Gerbangnya sudah terbuka! Ayo masuk, {tamu}."
+        }
+      ]
+    },
+    "bayu": {
+      "nama": "Mas Bayu",
+      "peran": "Tukang Kebun",
+      "bab": 2,
+      "baris": [
+        {
+          "id": "belumRina1",
+          "konteks": "Sebelum bertemu Bu Rina (1)",
+          "teks": "Assalamu'alaikum! Hati-hati, kelinci-kelinci itu suka makan tulip saya. Tapi ya, memang lucu sih."
+        },
+        {
+          "id": "belumRina2",
+          "konteks": "Sebelum bertemu Bu Rina (2)",
+          "teks": "Kalau mau lanjut ke halaman walimah, temui dulu Bu Rina di kios bunga. Beliau ramah sekali."
+        },
+        {
+          "id": "sudahRina",
+          "konteks": "Setelah bertemu Bu Rina",
+          "teks": "Taman ini selalu ramai kalau ada walimah. Ayo, jangan lupa lewat terowongan mawar di utara, indah sekali."
+        }
+      ]
+    },
+    "rina": {
+      "nama": "Bu Rina",
+      "peran": "Penjual Bunga",
+      "bab": 2,
+      "baris": [
+        {
+          "id": "pertama1",
+          "konteks": "Pertama bertemu (1)",
+          "teks": "Alhamdulillah, ada yang datang! Aku Bu Rina, penjaga kios bunga. Semua bunga di taman ini dirangkai untuk hari bahagia {pria} dan {wanita}."
+        },
+        {
+          "id": "pertama2",
+          "konteks": "Pertama bertemu (2)",
+          "teks": "Silakan menikmati taman, ya. Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Hati-hati, kelincinya suka usil!"
+        },
+        {
+          "id": "ulang",
+          "konteks": "Bicara lagi",
+          "teks": "Jalan ke halaman walimah ada di utara, melewati terowongan mawar. Selamat menikmati taman, {tamu}!"
+        }
+      ]
+    },
+    "hasan": {
+      "nama": "Kakek Hasan",
+      "peran": "Pencerita",
+      "bab": 2,
+      "catatan": "Isi 'Kisah kedua mempelai' diatur di data kisah (bagian JSON), bukan di sini.",
+      "baris": [
+        {
+          "id": "awal1",
+          "konteks": "Pertama kali menyapa",
+          "teks": "Wa'alaikumussalam, Nak. Duduklah sebentar di saung tua ini. Mau dengar cerita?"
+        },
+        {
+          "id": "awalUlang",
+          "konteks": "Menyapa lagi",
+          "teks": "Mau dengar cerita yang mana, Nak?"
+        },
+        {
+          "id": "pil1",
+          "konteks": "Pilihan jawaban 1",
+          "teks": "Ceritakan kisah kedua mempelai"
+        },
+        {
+          "id": "pil2",
+          "konteks": "Pilihan jawaban 2",
+          "teks": "Apa makna walimah?"
+        },
+        {
+          "id": "pil3",
+          "konteks": "Pilihan jawaban 3",
+          "teks": "Doa untuk pengantin"
+        },
+        {
+          "id": "pil4",
+          "konteks": "Pilihan jawaban 4",
+          "teks": "Terima kasih, Kek"
+        },
+        {
+          "id": "makna1",
+          "konteks": "Jawaban pilihan 2 (1)",
+          "teks": "Walimah itu jamuan syukur atas pernikahan, Nak. Berbagi makanan dan doa bersama keluarga, tetangga, dan sahabat."
+        },
+        {
+          "id": "makna2",
+          "konteks": "Jawaban pilihan 2 (2)",
+          "teks": "Rasulullah ﷺ bersabda kepada Abdurrahman bin Auf: \"Adakanlah walimah, walaupun hanya dengan seekor kambing.\" (HR. Bukhari dan Muslim)"
+        },
+        {
+          "id": "doa1",
+          "konteks": "Jawaban pilihan 3 (1)",
+          "teks": "Doa yang diajarkan untuk mempelai:\nبَارَكَ اللَّهُ لَكَ وَبَارَكَ عَلَيْكَ وَجَمَعَ بَيْنَكُمَا فِي خَيْرٍ"
+        },
+        {
+          "id": "doa2",
+          "konteks": "Jawaban pilihan 3 (2)",
+          "teks": "\"Semoga Allah memberkahimu, melimpahkan keberkahan atasmu, dan mempersatukan kalian berdua dalam kebaikan.\" Ucapkan itu nanti pada {pria} dan {wanita}."
+        },
+        {
+          "id": "pamit",
+          "konteks": "Jawaban pilihan 4 (pamit)",
+          "teks": "Sama-sama, Nak. Hati-hati di jalan, ya."
+        }
+      ]
+    },
+    "rani": {
+      "nama": "Mbak Rani",
+      "peran": "Penerima Tamu",
+      "bab": 3,
+      "catatan": "Daftar acara (tanggal, jam, tempat) dibuat otomatis dari data acara.",
+      "baris": [
+        {
+          "id": "pertama1",
+          "konteks": "Pertama bertemu (1)",
+          "teks": "Assalamu'alaikum, {tamu}! Selamat datang di halaman walimah. Aku Rani, penerima tamu."
+        },
+        {
+          "id": "pertama2",
+          "konteks": "Pertama bertemu (2)",
+          "teks": "Terima kasih sudah menempuh perjalanan sejauh ini. {pria} dan {wanita} pasti senang sekali."
+        },
+        {
+          "id": "ulang",
+          "konteks": "Bicara lagi",
+          "teks": "Ada yang bisa Rani bantu, {tamu}?"
+        },
+        {
+          "id": "pil1",
+          "konteks": "Pilihan jawaban 1",
+          "teks": "Kapan dan di mana acaranya?"
+        },
+        {
+          "id": "pil2",
+          "konteks": "Pilihan jawaban 2",
+          "teks": "Tulis di buku tamu"
+        },
+        {
+          "id": "pil3",
+          "konteks": "Pilihan jawaban 3",
+          "teks": "Konfirmasi kehadiran"
+        },
+        {
+          "id": "pil4",
+          "konteks": "Pilihan jawaban 4",
+          "teks": "Aku mau masuk ke tenda"
+        },
+        {
+          "id": "busana",
+          "konteks": "Jawaban pilihan 1: tema busana",
+          "vars": [
+            "dresscode"
+          ],
+          "teks": "Tema busana: {dresscode}"
+        },
+        {
+          "id": "buku",
+          "konteks": "Jawaban pilihan 2",
+          "teks": "Silakan, buku tamunya di meja ini. Tulis doa dan ucapanmu, ya."
+        },
+        {
+          "id": "rsvp",
+          "konteks": "Jawaban pilihan 3",
+          "teks": "Baik, silakan isi konfirmasinya. Panitia akan menerimanya lewat WhatsApp."
+        },
+        {
+          "id": "masuk",
+          "konteks": "Jawaban pilihan 4",
+          "teks": "Silakan, tenda ada di utara. Pengantin sudah menunggu di pelaminan. Semoga berkah!"
+        }
+      ]
+    },
+    "siti": {
+      "nama": "Bu Siti",
+      "peran": "Seksi Konsumsi",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Assalamu'alaikum! Aku Bu Siti dari seksi konsumsi. Hidangan hari ini sudah disiapkan dengan penuh cinta."
+        },
+        {
+          "id": "menu",
+          "konteks": "Menyebut hidangan (daftar dari data hidangan)",
+          "vars": [
+            "hidangan"
+          ],
+          "teks": "Menunya: {hidangan}. Silakan dinikmati setelah acara dibuka, ya."
+        }
+      ]
+    },
+    "umar": {
+      "nama": "Pak Haji Umar",
+      "peran": "Tamu Kehormatan",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Barakallah, anak muda! Saya Haji Umar. Sudah lama saya kenal keluarga mempelai."
+        },
+        {
+          "id": "pil1",
+          "konteks": "Pilihan jawaban 1",
+          "teks": "Kenapa ada kambing di halaman?"
+        },
+        {
+          "id": "pil2",
+          "konteks": "Pilihan jawaban 2",
+          "teks": "Apa pesan Bapak untuk mempelai?"
+        },
+        {
+          "id": "pil3",
+          "konteks": "Pilihan jawaban 3",
+          "teks": "Permisi, Pak Haji"
+        },
+        {
+          "id": "jawab1a",
+          "konteks": "Jawaban pilihan 1 (1)",
+          "teks": "Hahaha, tenang, itu hanya penghuni halaman! Tapi sabda Nabi ﷺ memang begitu: \"Adakanlah walimah, walaupun hanya dengan seekor kambing.\""
+        },
+        {
+          "id": "jawab1b",
+          "konteks": "Jawaban pilihan 1 (2)",
+          "teks": "Intinya bukan kemewahan, melainkan syukur dan berbagi."
+        },
+        {
+          "id": "jawab2",
+          "konteks": "Jawaban pilihan 2",
+          "teks": "Pernikahan itu ibadah panjang. Saling menutupi kekurangan, saling mendoakan, dan jangan lupa tertawa bersama."
+        },
+        {
+          "id": "jawab3",
+          "konteks": "Jawaban pilihan 3",
+          "teks": "Silakan, silakan. Semoga acara ini berkah."
+        }
+      ]
+    },
+    "dodi": {
+      "nama": "Pak Dodi",
+      "peran": "Tamu",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Saya sempat nyasar tadi, hehe. Untung ada gapura bunga yang cantik itu. Kalau capek, duduk saja di kursi dekat sini."
+        }
+      ]
+    },
+    "dimas": {
+      "nama": "Mas Dimas",
+      "peran": "Panitia",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "belumRani",
+          "konteks": "Sebelum bertemu Mbak Rani",
+          "teks": "Assalamu'alaikum. Mohon temui Mbak Rani dulu di meja buku tamu, ya, baru masuk ke tenda."
+        },
+        {
+          "id": "sudahRani",
+          "konteks": "Setelah bertemu Mbak Rani",
+          "teks": "Silakan masuk ke tenda, {tamu}. Pengantin dan keluarga sudah menunggu di pelaminan."
+        }
+      ]
+    },
+    "lia": {
+      "nama": "Bu Lia",
+      "peran": "Tamu",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Kamu sudah coba berfoto di latar bunga itu? Tekan Aksi di dekatnya. Fotonya bisa diunduh, lho!"
+        }
+      ]
+    },
+    "salsa": {
+      "nama": "Salsa",
+      "peran": "Anak Tamu",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Aku suka kelinci! Tapi di sini ada kambing juga. Kambingnya bilang mbee!"
+        }
+      ]
+    },
+    "fikri": {
+      "nama": "Fikri",
+      "peran": "Anak Tamu",
+      "bab": 3,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Aku sudah makan es buah tiga kali. Jangan bilang Ibu, ya!"
+        }
+      ]
+    },
+    "groom": {
+      "nama": "Mempelai Pria",
+      "peran": "Mempelai Pria",
+      "bab": 4,
+      "baris": [
+        {
+          "id": "sapa1",
+          "konteks": "Sapaan (1)",
+          "teks": "Assalamu'alaikum warahmatullahi wabarakatuh, {tamu}. Terima kasih sudah menempuh perjalanan sejauh ini."
+        },
+        {
+          "id": "sapa2",
+          "konteks": "Sapaan (2)",
+          "teks": "Semoga hadirmu membawa keberkahan bagi kami berdua."
+        },
+        {
+          "id": "pil1",
+          "konteks": "Pilihan jawaban 1",
+          "teks": "Barakallahu lakuma wa baraka alaikuma"
+        },
+        {
+          "id": "pil2",
+          "konteks": "Pilihan jawaban 2",
+          "teks": "Selamat ya, semoga bahagia"
+        },
+        {
+          "id": "jawab1",
+          "konteks": "Jawaban pilihan 1",
+          "teks": "Wa jazakumullahu khairan. Aamiin ya Rabbal 'alamin."
+        },
+        {
+          "id": "jawab2",
+          "konteks": "Jawaban pilihan 2",
+          "teks": "Aamiin, terima kasih banyak atas doanya."
+        }
+      ]
+    },
+    "bride": {
+      "nama": "Mempelai Wanita",
+      "peran": "Mempelai Wanita",
+      "bab": 4,
+      "baris": [
+        {
+          "id": "sapa1",
+          "konteks": "Sapaan (1)",
+          "teks": "Assalamu'alaikum warahmatullahi wabarakatuh. Jazakumullahu khairan, {tamu}, sudah berkenan hadir."
+        },
+        {
+          "id": "sapa2",
+          "konteks": "Sapaan (2)",
+          "teks": "Mohon maaf bila sambutan kami sederhana. Semoga Allah membalas kebaikanmu."
+        }
+      ]
+    },
+    "ortu": {
+      "nama": "Orang Tua Mempelai",
+      "peran": "Ayah dan ibu kedua mempelai",
+      "bab": 4,
+      "catatan": "Dipakai oleh keempat orang tua. Baris terakhir (nama orang tua) dibaca dari data mempelai.",
+      "baris": [
+        {
+          "id": "ayah1",
+          "konteks": "Ayah (1)",
+          "teks": "Alhamdulillah, terima kasih telah hadir, {tamu}. Kehadiran dan doamu sangat berarti bagi keluarga kami."
+        },
+        {
+          "id": "ayah2",
+          "konteks": "Ayah (2)",
+          "teks": "Hari ini kami melepas putra-putri kami menuju kehidupan baru. Mohon doanya."
+        },
+        {
+          "id": "ibu1",
+          "konteks": "Ibu (1)",
+          "teks": "MasyaAllah, terima kasih sudah datang, {tamu}. Silakan dinikmati hidangannya, ya."
+        },
+        {
+          "id": "ibu2",
+          "konteks": "Ibu (2)",
+          "teks": "Semoga keluarga kecil mereka kelak sakinah, mawaddah, wa rahmah."
+        }
+      ]
+    },
+    "mc": {
+      "nama": "Pak Anton",
+      "peran": "Pembawa Acara",
+      "bab": 4,
+      "catatan": "Susunan acara diambil dari data rundown (bagian JSON).",
+      "baris": [
+        {
+          "id": "sapa1",
+          "konteks": "Sapaan",
+          "teks": "Assalamu'alaikum, hadirin yang dimuliakan Allah. Saya Anton, pembawa acara walimah hari ini."
+        },
+        {
+          "id": "jadwal",
+          "konteks": "Menyebut susunan acara",
+          "vars": [
+            "rundown"
+          ],
+          "teks": "Susunan acara:\n{rundown}"
+        },
+        {
+          "id": "sapa3",
+          "konteks": "Penutup sapaan",
+          "teks": "Silakan sapa kedua mempelai dan keluarga. Kami tunggu, {tamu}."
+        },
+        {
+          "id": "finale1",
+          "konteks": "Pembukaan acara (setelah menyapa ketiganya)",
+          "vars": [
+            "mulai"
+          ],
+          "teks": "Hadirin yang dimuliakan Allah, waktu telah menunjukkan pukul {mulai}. Dengan mengucap bismillah, walimatul 'urs {pria} dan {wanita} kami nyatakan dimulai!"
+        },
+        {
+          "id": "finale2",
+          "konteks": "Penutup simulasi perjalanan",
+          "teks": "Simulasi perjalananmu telah sampai di sini, {tamu}. Hari yang sesungguhnya jatuh pada {tanggal}. Kami menunggu kehadiranmu!"
+        }
+      ]
+    },
+    "foto": {
+      "nama": "Mas Rama",
+      "peran": "Fotografer",
+      "bab": 4,
+      "baris": [
+        {
+          "id": "sapa",
+          "konteks": "Sapaan",
+          "teks": "Halo! Saya Rama, fotografer. Mau difoto di depan pelaminan?"
+        },
+        {
+          "id": "pil1",
+          "konteks": "Pilihan jawaban 1",
+          "teks": "Boleh, cekrek!"
+        },
+        {
+          "id": "pil2",
+          "konteks": "Pilihan jawaban 2",
+          "teks": "Lain kali saja"
+        },
+        {
+          "id": "jawab1",
+          "konteks": "Jawaban pilihan 1",
+          "teks": "Siap! Senyum, ya, satu... dua..."
+        },
+        {
+          "id": "jawab2",
+          "konteks": "Jawaban pilihan 2",
+          "teks": "Baik, kalau berubah pikiran, panggil saja."
+        }
+      ]
+    },
+    "tamuAula": {
+      "nama": "Tamu di Pelaminan",
+      "peran": "Tiga tamu di dalam tenda",
+      "bab": 4,
+      "baris": [
+        {
+          "id": "t1",
+          "konteks": "Tamu pertama (Pak Dodi)",
+          "teks": "Pelaminannya indah sekali, ya. Bunganya wangi sampai ke sini."
+        },
+        {
+          "id": "t2",
+          "konteks": "Tamu kedua (Bu Wati)",
+          "teks": "Aku suka sekali dekorasi lampunya. Cantik, lembut, dan tidak berlebihan."
+        },
+        {
+          "id": "t3",
+          "konteks": "Tamu ketiga (Bu Lia)",
+          "teks": "Kamu juga lewat taman kelinci tadi? Aku tidak tega lewat tanpa mengelusnya."
+        }
+      ]
+    }
+  },
+
   /* ---------- kisah (diceritakan Kakek Hasan di taman) ---------- */
   kisah: [
     'Mereka berdua pertama kali bertemu di sebuah majelis ilmu, bukan di tempat yang ramai, melainkan di antara barisan orang yang sama-sama ingin belajar.',

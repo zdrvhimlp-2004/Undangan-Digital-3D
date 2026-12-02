@@ -86,6 +86,20 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 .swr .sw.on,.swr input[type=color].on{outline:3px solid var(--gold,#c9a24b);outline-offset:2px}
 .swr input[type=color]{width:38px;height:34px;padding:0;border:2px solid rgba(0,0,0,.18);border-radius:8px;background:none;cursor:pointer}
 .swr .nm{font:600 12.5px var(--ui);color:var(--mute)}
+/* editor percakapan NPC */
+.dlgs .dgrp{font:700 13px var(--ui);color:var(--gold-d,#8a6718);margin:16px 0 6px;letter-spacing:.3px}
+.dlgs details.dn{border:1.5px solid var(--line);border-radius:12px;margin:6px 0;background:#fffdf8}
+.dlgs details.dn>summary{cursor:pointer;padding:10px 12px;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dlgs details.dn>summary .pr{font-weight:500;color:var(--mute);font-size:12.5px}
+.dlgs .bd{font:600 11px var(--ui);background:#fde7c8;color:#8a5a00;border-radius:999px;padding:2px 8px}
+.dlgs .dnb{padding:0 12px 12px}
+.dlgs .dl{margin-top:10px}
+.dlgs .dk{font:600 11.5px var(--ui);color:var(--mute);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:3px}
+.dlgs .dv{font:600 10.5px var(--ui);background:#e8eef7;color:#33527a;border-radius:6px;padding:1px 6px}
+.dlgs textarea{min-height:0;resize:vertical;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden;font-family:var(--ui);font-size:14px}
+.dlgs .dlr{margin-top:4px}
+.dlgs .cat{font-size:12px;color:var(--mute);margin:8px 0 0;font-style:italic}
+.dlgs .hint{font-size:12.5px;color:var(--mute);line-height:1.5;margin:4px 0 8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 @media (max-width:560px){.two,.three{grid-template-columns:1fr}}
 .chk{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:500}.chk input{width:18px;height:18px}
@@ -453,7 +467,7 @@ function refOf(data, path) {          // "acara.@.x" = acara yang bertanda utama
   }
   return o && typeof o === 'object' ? { o, k: parts[parts.length - 1] } : null;
 }
-function dataEditor(data, onChange) {
+function dataEditor(data, onChange, tplId) {
   const box = h('div');
   const ta = h('textarea', { spellcheck: 'false' });
   const err = h('div', { class: 'err' });
@@ -478,8 +492,87 @@ function dataEditor(data, onChange) {
     } catch (e) { err.textContent = 'JSON belum valid: ' + e.message; onChange(false); }
   });
   if (inputs.length) { box.appendChild(h('div', { class: 'sub' }, 'Kolom cepat (mengubah data di bawahnya):')); box.appendChild(quick); }
+  const dlg = dialogEditor(data, ta, err, onChange, tplId); inputs.push({ path: 'dialog', sync: dlg.sync }); box.appendChild(dlg.el);
   box.appendChild(h('details', { style: 'margin-top:12px', open: !inputs.length }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Semua data (JSON): kisah, hidangan, susunan acara, dll.'), h('div', { class: 'sub', style: 'margin:6px 0' }, 'Tanggal pakai format YYYY-MM-DD, jam HH:MM (24 jam).'), ta, err));
   return box;
+}
+
+
+/* ---------- editor percakapan NPC: ubah teks tiap kalimat (alur cerita tetap di kode) ---------- */
+const BAB_DLG = ['Lainnya', 'Bab 1 · Gerbang Walimah', 'Bab 2 · Taman Kelinci', 'Bab 3 · Halaman Walimah', 'Bab 4 · Pelaminan'];
+function dialogEditor(data, ta, err, onChange, tplId) {
+  const details = h('details', { style: 'margin-top:12px' });
+  const status = h('div', { class: 'sub' });
+  const search = h('input', { type: 'text', placeholder: 'Cari NPC atau kalimat…' });
+  const list = h('div');
+  const clone = o => JSON.parse(JSON.stringify(o));
+  let def = null, defTried = false, rendered = false;
+  async function loadDef() {
+    if (defTried) return def; defTried = true;
+    if (!tplId) return null;
+    try { const r = await api('GET', '/templates/' + encodeURIComponent(tplId) + '/data'); def = (r.data && r.data.dialog && typeof r.data.dialog === 'object') ? r.data.dialog : null; } catch (e) { def = null; }
+    return def;
+  }
+  const defText = (npc, id) => { const d = def && def[npc]; const b = d && Array.isArray(d.baris) && d.baris.find(x => x && x.id === id); return b ? b.teks : null; };
+  const hasDlg = () => data.dialog && typeof data.dialog === 'object' && !Array.isArray(data.dialog);
+  function push() { ta.value = JSON.stringify(data, null, 2); err.textContent = ''; onChange(true); }
+  async function render() {
+    list.textContent = ''; rendered = true;
+    status.textContent = 'Memuat…';
+    await loadDef();
+    if (!hasDlg()) {
+      if (!def) { status.textContent = 'Undangan ini belum punya data percakapan, dan template asalnya tidak menyediakannya.'; return; }
+      data.dialog = clone(def); ta.value = JSON.stringify(data, null, 2);
+    }
+    status.textContent = '';
+    const keys = Object.keys(data.dialog).filter(k => data.dialog[k] && Array.isArray(data.dialog[k].baris));
+    const blocks = [];
+    const byBab = {};
+    keys.forEach(k => { const b = Math.min(4, Math.max(0, data.dialog[k].bab | 0)); (byBab[b] = byBab[b] || []).push(k); });
+    [1, 2, 3, 4, 0].forEach(bab => {
+      if (!byBab[bab]) return;
+      list.appendChild(h('div', { class: 'dgrp' }, BAB_DLG[bab]));
+      byBab[bab].forEach(k => {
+        const d = data.dialog[k], lines = d.baris;
+        const badge = h('span', { class: 'bd hide' });
+        const upd = () => { const n = lines.filter(b => { const t = defText(k, b.id); return t != null && t !== b.teks; }).length; badge.textContent = n + ' diubah'; badge.classList.toggle('hide', !n); };
+        const body = h('div', { class: 'dnb' });
+        if (d.catatan) body.appendChild(h('div', { class: 'cat' }, d.catatan));
+        lines.forEach(b => {
+          const vars = Array.isArray(b.vars) ? b.vars : [];
+          const tx = h('textarea', { spellcheck: 'false', 'aria-label': (d.nama || k) + ': ' + b.konteks });
+          tx.value = b.teks == null ? '' : b.teks;
+          const fit = () => { tx.rows = Math.min(8, Math.max(2, Math.ceil(tx.value.length / 62) + (tx.value.split('\n').length - 1))); };
+          fit();
+          const rs = h('button', { type: 'button', class: 'btn sm dlr hide', title: 'Kembalikan ke teks bawaan template' }, '↺ Kembalikan bawaan');
+          const rsUpd = () => { const t = defText(k, b.id); rs.classList.toggle('hide', t == null || t === tx.value); };
+          tx.addEventListener('input', () => { b.teks = tx.value; fit(); rsUpd(); upd(); push(); });
+          rs.addEventListener('click', () => { const t = defText(k, b.id); if (t == null) return; tx.value = t; tx.dispatchEvent(new Event('input')); });
+          rsUpd();
+          body.appendChild(h('div', { class: 'dl' },
+            h('div', { class: 'dk' }, b.konteks || b.id, ...vars.map(v => h('span', { class: 'dv', title: 'Variabel khusus kalimat ini' }, '{' + v + '}'))),
+            tx, rs));
+        });
+        upd();
+        const el = h('details', { class: 'dn' }, h('summary', null, d.nama || k, h('span', { class: 'pr' }, (d.peran || '') + ' · ' + lines.length + ' kalimat'), badge), body);
+        list.appendChild(el);
+        blocks.push({ el, k, text: ((d.nama || '') + ' ' + (d.peran || '') + ' ' + lines.map(b => (b.konteks || '') + ' ' + (b.teks || '')).join(' ')).toLowerCase() });
+      });
+    });
+    const filt = () => {
+      const q = search.value.trim().toLowerCase();
+      blocks.forEach(b => { const hit = !q || b.text.includes(q); b.el.classList.toggle('hide', !hit); if (q && hit) b.el.open = true; });
+      list.querySelectorAll('.dgrp').forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('dgrp')) { if (!n.classList.contains('hide')) any = true; n = n.nextElementSibling; } g.classList.toggle('hide', !any); });
+    };
+    search.oninput = filt; filt();
+  }
+  details.appendChild(h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Percakapan NPC: edit teks tiap kalimat'));
+  details.appendChild(h('div', { class: 'dlgs' },
+    h('div', { class: 'hint' }, 'Ubah ucapan tiap NPC. Kapan sebuah kalimat muncul (alur misi) tetap diatur permainan. Variabel yang bisa dipakai di dalam teks: ',
+      h('b', null, '{tamu} {pria} {wanita} {tanggal} {jam} {tempat} {alamat}'), ' (nama tamu, panggilan mempelai, dan data acara utama). Kalimat yang dikosongkan memakai teks bawaan.'),
+    search, status, list));
+  details.addEventListener('toggle', () => { if (details.open && !rendered) render(); });
+  return { el: details, sync: () => { if (rendered) render(); } };
 }
 
 /* ---------- dialog: buat dari template ---------- */
@@ -506,7 +599,7 @@ function dlgNew(tplId) {
     holder.textContent = 'Memuat data bawaan template…'; data = null;
     const t = tpls.find(x => x.id === sel.value);
     if (!t.hasConfig) { holder.textContent = 'Template ini tidak punya config.js, jadi hanya akan disalin apa adanya.'; return; }
-    try { const r = await api('GET', '/templates/' + t.id + '/data'); data = r.data || {}; holder.textContent = ''; holder.appendChild(dataEditor(data, ok => { valid = ok; })); }
+    try { const r = await api('GET', '/templates/' + t.id + '/data'); data = r.data || {}; holder.textContent = ''; holder.appendChild(dataEditor(data, ok => { valid = ok; }, t.id)); }
     catch (e) { holder.textContent = e.message; }
   }
   sel.addEventListener('change', loadTpl);
@@ -699,7 +792,7 @@ function paneData(b, inv) {
     // Bawaan tertutup: hanya judul + tombol Buka. Isi (kolom cepat, JSON, Simpan) muncul setelah dibuka.
     const body = h('div', { class: dataOpen.has(inv.slug) ? '' : 'hide', id: 'data-body' },
       h('div', { class: 'sub', style: 'margin-top:2px' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'),
-      dataEditor(data, ok => { valid = ok; }),
+      dataEditor(data, ok => { valid = ok; }, inv.template),
       h('div', { class: 'row end', style: 'margin-top:12px' }, save));
     const tgl = h('button', { class: 'btn sm tg', type: 'button', 'aria-expanded': dataOpen.has(inv.slug) ? 'true' : 'false', 'aria-controls': 'data-body',
       onclick: () => { const open = !dataOpen.has(inv.slug); if (open) dataOpen.add(inv.slug); else dataOpen.delete(inv.slug); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); tgl.textContent = open ? 'Tutup' : 'Buka'; } },
