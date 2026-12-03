@@ -46,31 +46,45 @@ function buildHuman(spec){
     else if(st==='lebat'){R(8,9+by,2,2,c);R(9,11+by,4,1,c);R(9,12+by,4,1,c);R(10,13+by,2,1,c);}
     else{R(8,9+by,1,2,c);R(9,11+by,4,1,c);R(10,12+by,2,1,c);}
   }
+  /* kepala SERONG (q=1): menghadap kanan layar (kiri didapat dari pembalikan gambar).
+     depan serong : wajah bergeser ke kanan, sisi belakang kepala (rambut/kain) tampak di kiri.
+     belakang serong: belakang kepala tampak penuh, hanya sepotong pipi/telinga di tepi kanan; sambungan kain bergeser ke kiri. */
   function headFront(by,back,q){
-    const dx=q?1:0;
     if(covered){
-      R(4+dx,3+by,10-dx,9,s.headC);
-      R(4+dx,3+by,10-dx,1,s.headD);                       /* garis atas kain */
+      R(4,3+by,10,9,s.headC);
+      R(4,3+by,10,1,s.headD);                             /* garis atas kain */
       if(!back){
-        if(niqab){R(5+dx,8+by,8-dx,1,s.headD);}          /* cadar: tanpa mata, tanpa wajah */
-        else R(6+dx,5+by,6-dx,6,s.skin);                  /* wajah polos tanpa fitur */
-        if(!niqab)R(6+dx,5+by,6-dx,1,s.headD);
-      }else R(8,5+by,1,6,s.headD);
+        if(q){
+          if(niqab)R(8,8+by,5,1,s.headD);                 /* cadar: celah bergeser ke kanan */
+          else{R(8,5+by,5,6,s.skin);R(8,5+by,5,1,s.headD);}
+        }else{
+          if(niqab)R(5,8+by,8,1,s.headD);                 /* cadar: tanpa mata, tanpa wajah */
+          else{R(6,5+by,6,6,s.skin);R(6,5+by,6,1,s.headD);}   /* wajah polos tanpa fitur */
+        }
+      }else if(q){R(7,5+by,1,6,s.headD);if(!niqab)R(12,6+by,2,4,s.skin);else R(12,8+by,2,1,s.headD);}   /* sambungan kain ke kiri, sepotong pipi di kanan */
+      else R(8,5+by,1,6,s.headD);
       return;
     }
+    /* kulit + rambut sisi sesuai arah */
+    const sk=()=>{if(!q)R(5,5+by,8,6,s.skin);else if(back)R(11,5+by,2,6,s.skin);else R(7,5+by,6,6,s.skin);};
     if(s.head==='peci'||s.head==='topi'||s.head==='sorban'){
-      R(5+dx,5+by,8-dx,6,s.skin);
-      if(back){R(5,4+by,8,7,s.hair);}else{R(5+dx,5+by,1,2,s.hair);R(12,5+by,1,2,s.hair);}
+      if(!q)R(5,5+by,8,6,s.skin);
+      if(q){
+        if(back){R(5,4+by,6,7,s.hair);R(11,5+by,2,6,s.skin);}
+        else{R(7,5+by,6,6,s.skin);R(5,5+by,2,5,s.hair);}
+      }else if(back){R(5,4+by,8,7,s.hair);}else{R(5,5+by,1,2,s.hair);R(12,5+by,1,2,s.hair);}
       if(s.head==='peci'){R(5,2+by,8,3,s.headC);R(5,4+by,8,1,s.headD);R(6,2+by,6,1,s.headD);}
       else if(s.head==='topi'){R(6,2+by,6,1,s.headC);R(5,3+by,8,2,s.headC);R(5,5+by,8,1,s.headD);}
       else{R(4,2+by,10,4,s.headC);R(4,4+by,10,1,s.headD);R(12,6+by,2,4,s.headC);R(11,3+by,1,3,s.headD);}
-      if(s.beard&&!back)beardFront(by,dx);
+      if(s.beard&&!back)beardFront(by,q?2:0);
       return;
     }
-    R(5+dx,5+by,8-dx,6,s.skin);
+    sk();
     R(5,3+by,8,3,s.hair);R(7,3+by,3,1,s.hairL);
-    if(back)R(5,4+by,8,7,s.hair);else{R(5,5+by,1,3,s.hair);R(12,5+by,1,3,s.hair);}
-    if(s.beard&&!back)beardFront(by,dx);
+    if(q){
+      if(back)R(5,4+by,6,7,s.hair);else R(5,5+by,2,5,s.hair);
+    }else if(back)R(5,4+by,8,7,s.hair);else{R(5,5+by,1,3,s.hair);R(12,5+by,1,3,s.hair);}
+    if(s.beard&&!back)beardFront(by,q?2:0);
   }
   function headSide(by){
     if(covered){
