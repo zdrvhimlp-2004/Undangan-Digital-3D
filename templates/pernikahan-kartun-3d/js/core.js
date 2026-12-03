@@ -1178,7 +1178,7 @@ function update(dt){
 
   /* ----- animasi sprite pemain ----- */
   const sp=Math.hypot(vel.x,vel.z);
-  if(sp>0.7&&!W.cineMove){st.faceX=vel.x/sp;st.faceZ=vel.z/sp;}
+  if(sp>0.7&&!W.cineMove&&!W.scripting){st.faceX=vel.x/sp;st.faceZ=vel.z/sp;}   /* saat dialog (termasuk sisa meluncur setelah mundur) tetap menghadap lawan bicara */
   if(st.swim&&sp>0.9&&Math.random()<dt*14)emit(0,pos.x+rnd(-.5,.5),st.wy+0.06,pos.z+rnd(-.5,.5),rnd(-.4,.4),rnd(.6,1.4),rnd(-.4,.4),0.55,rnd(.28,.5),'#e8f6ff',{a:.7,g:4,grow:.5});
   if(W.fps){const cf={x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)};st.faceX=cf.x;st.faceZ=cf.z;}
   st.viewK=pickView(st.faceX,st.faceZ,rgt,fwd,st.viewK);
