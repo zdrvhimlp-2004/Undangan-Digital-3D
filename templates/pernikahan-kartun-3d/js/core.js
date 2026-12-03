@@ -683,8 +683,9 @@ function exitArrows(S){
     else{it.arrow.position.y=1.9+Math.sin(t*2.6+it.ph)*0.18;it.arrow.rotation.y=t*1.2;}
   });});
 }
-W.addCircle=(S,x,z,r)=>{const c={x,z,r};S.circles.push(c);return c;};
-W.addOBB=function(S,cx,cz,hx,hz,rot,enabled){const o={cx,cz,hx,hz,c:Math.cos(rot||0),s:Math.sin(rot||0),enabled:enabled!==false};S.obbs.push(o);return o;};
+/* collider. h (opsional) = tinggi permukaan atas dari tanah: benda itu bisa DIPIJAK (lompat ke atasnya). Tanpa h = dinding padat. */
+W.addCircle=(S,x,z,r,h)=>{const c={x,z,r};if(h>0)c.top=(S.H?S.H(x,z):0)+h;S.circles.push(c);return c;};
+W.addOBB=function(S,cx,cz,hx,hz,rot,enabled,h){const o={cx,cz,hx,hz,c:Math.cos(rot||0),s:Math.sin(rot||0),enabled:enabled!==false};if(h>0)o.top=(S.H?S.H(cx,cz):0)+h;S.obbs.push(o);return o;};
 W.addInteract=function(S,o){S.interacts.push(o);return o;};
 
 /* -------------------------------------------------------------------- NPC */
@@ -887,11 +888,21 @@ W.splashAt=function(x,y,z,k){sfx.splash();const n=Math.round(14*(k||1));for(let 
 /* --------------------------------------------------------------- fisika */
 function groundAt(x,z){return W.S.H(x,z);}
 function canMove(nx,nz,step){const g=groundAt(nx,nz),rise=g-(st.swim?pos.y+SWIM_SINK:pos.y),maxRise=st.grounded?Math.max(0.9*step+0.03,0.42):0.35;return rise<=maxRise;}
+const STEP_UP=0.3;   /* setinggi ini otomatis dinaiki tanpa melompat */
+/* permukaan yang bisa dipijak di (x,z): tanah, atau puncak benda berpijakan (c.top / o.top) yang tingginya tidak lebih dari y0+STEP_UP */
+function supportAt(x,z,y0){
+  const S=W.S;let g=groundAt(x,z);const lim=y0+STEP_UP;
+  for(const c of S.circles){if(c.top==null||c.top>lim||c.top<=g)continue;if(Math.hypot(x-c.x,z-c.z)<c.r+0.12)g=c.top;}
+  for(const o of S.obbs){if(o.top==null||o.enabled===false||o.top>lim||o.top<=g)continue;
+    const dx=x-o.cx,dz=z-o.cz,lx=dx*o.c-dz*o.s,lz=dx*o.s+dz*o.c;if(Math.abs(lx)<o.hx+0.12&&Math.abs(lz)<o.hz+0.12)g=o.top;}
+  return g;
+}
 function resolve(){
   const S=W.S,B=S.bounds;
-  for(const c of S.circles){const dx=pos.x-c.x,dz=pos.z-c.z,rr=c.r+PR,d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||0.001;pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}}
+  for(const c of S.circles){if(c.top!=null&&pos.y>=c.top-STEP_UP)continue;const dx=pos.x-c.x,dz=pos.z-c.z,rr=c.r+PR,d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||0.001;pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}}
   for(const o of S.obbs){
     if(!o.enabled)continue;
+    if(o.top!=null&&pos.y>=o.top-STEP_UP)continue;   /* kaki sudah di atas benda berpijakan: tidak menghalangi */
     const dx=pos.x-o.cx,dz=pos.z-o.cz,lx=dx*o.c-dz*o.s,lz=dx*o.s+dz*o.c;
     const qx=clamp(lx,-o.hx,o.hx),qz=clamp(lz,-o.hz,o.hz),ddx=lx-qx,ddz=lz-qz,d2=ddx*ddx+ddz*ddz;
     if(d2<PR*PR){let nx,nz;
@@ -1151,6 +1162,7 @@ function update(dt){
   if(st.jumpBuf>0&&st.coyote>0&&live&&!st.swim){st.vy=JUMPV;st.grounded=false;st.coyote=0;st.jumpBuf=0;st.jumping=true;st.sq.y=1.25;st.sq.v=0;sfx.jump();}
   if(st.jumping&&!jumpHeld&&st.vy>0){st.vy*=0.55;st.jumping=false;}
   if(!st.grounded)st.vy-=GRAV*dt;
+  const y0=pos.y;   /* tinggi sebelum bergerak: dipakai untuk mendarat di atas benda berpijakan */
   pos.y+=st.vy*dt;
   const nSub=Math.max(1,Math.ceil(Math.hypot(vel.x,vel.z)*dt/0.4)),sdt=dt/nSub;
   for(let i=0;i<nSub;i++){
@@ -1159,7 +1171,7 @@ function update(dt){
     const nz=pos.z+vel.z*sdt;if(canMove(pos.x,nz,sz))pos.z=nz;else vel.z*=0.2;
     resolve();
   }
-  const g=groundAt(pos.x,pos.z);
+  const g=groundAt(pos.x,pos.z),gs=supportAt(pos.x,pos.z,y0);st.gs=gs;
   /* ----- berenang: scene boleh punya S.waterAt(x,z) -> tinggi permukaan air (atau null). Air dalam = berenang. ----- */
   const wy=S.waterAt?S.waterAt(pos.x,pos.z):null,sw=wy!=null&&wy-g>SWIM_DEPTH&&(st.swim||pos.y<=wy+0.05);
   if(st.exitT>0)st.exitT-=dt;
@@ -1171,8 +1183,8 @@ function update(dt){
     if(st.swim){st.swim=false;st.exitT=0.45;}
   }
   if(sw){/* sedang berenang: ketinggian sudah diatur di atas */}
-  else if(st.grounded&&st.vy<=0&&pos.y-g<0.35){if(st.exitT>0&&pos.y<g-0.02)pos.y+=(g-pos.y)*damp(12,dt);else pos.y=g;}   /* keluar dari air: naik ke tepi dengan mulus */
-  else if(pos.y<=g){if(st.vy<-5){st.sq.y=0.7;st.sq.v=0;sfx.land();}pos.y=g;st.vy=0;st.grounded=true;st.jumping=false;}
+  else if(st.grounded&&st.vy<=0&&pos.y-gs<0.35){if(st.exitT>0&&pos.y<gs-0.02)pos.y+=(gs-pos.y)*damp(12,dt);else pos.y=gs;}   /* keluar dari air: naik ke tepi dengan mulus */
+  else if(pos.y<=gs){if(st.vy<-5){st.sq.y=0.7;st.sq.v=0;sfx.land();}pos.y=gs;st.vy=0;st.grounded=true;st.jumping=false;}
   else st.grounded=false;
   {const wn=W.started&&st.grounded&&stepKindAt()==='water';if(wn&&!wasWater)sfx.splash();wasWater=wn;}
 
@@ -1209,7 +1221,7 @@ function update(dt){
   /* bayangan */
   let sc=0;
   const put=(x,y,z,r)=>{if(sc>=SH_MAX)return;dummy.position.set(x,y+0.07,z);dummy.scale.setScalar(r);dummy.updateMatrix();shadowMesh.setMatrixAt(sc++,dummy.matrix);};
-  if(W.started&&cam.fpK<0.5&&!st.swim)put(pos.x,Math.max(groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-groundAt(pos.x,pos.z))*0.1,0.35,1)*1.1);
+  if(W.started&&cam.fpK<0.5&&!st.swim)put(pos.x,Math.max(st.gs!=null?st.gs:groundAt(pos.x,pos.z),S.waterY!=null&&S.inWater&&S.inWater(pos.x,pos.z)?S.waterY:-99),pos.z,clamp(1-(pos.y-(st.gs!=null?st.gs:groundAt(pos.x,pos.z)))*0.1,0.35,1)*1.1);
   W.ents.forEach(e=>{if(e.mesh.visible&&!(e.kind==='butterfly')&&!(e.kind==='bird'&&e.fly)){const gy=groundAt(e.x,e.z);put(e.x,e.type==='mob'&&e.water!=null?e.water:gy,e.z,(e.type==='npc'?1.0*e.scale:e.sr*1.4)*(e.type==='mob'?clamp(1-(e.y-gy)*0.5,0.4,1):1));}});
   W.extraEnts.forEach(e=>{if(e.mesh.visible)put(e.x,groundAt(e.x,e.z),e.z,1.0);});
   shadowMesh.count=sc;shadowMesh.instanceMatrix.needsUpdate=true;
