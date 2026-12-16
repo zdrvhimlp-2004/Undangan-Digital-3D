@@ -9,7 +9,7 @@ const VERSI = 'v1';
 const CACHE = 'uw-' + VERSI + '-' + new URL(self.registration.scope).pathname;
 const INTI = [
   './', 'config.js', 'logo.svg', 'vendor/three.min.js',
-  'js/core.js', 'js/sprites.js', 'js/scenes.js', 'js/dialog.js', 'js/story.js', 'js/multi.js'
+  'js/core.js', 'js/sprites.js', 'js/scenes.js', 'js/dialog.js', 'js/story.js', 'js/multi.js', 'js/promo.js'
 ];
 const FONT_HOST = /^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 

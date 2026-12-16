@@ -74,6 +74,12 @@ window.UNDANGAN = {
      atau mengganti tulisannya. */
   // iklan: { tampil: true, judul: 'Darul Istifadah Wal Ifadah', ikuti: 'Follow us' },
 
+  /* ---------- popup iklan (opsional) ----------
+     20 detik setelah tamu menekan "Jelajahi Dunia" muncul popup berisi logo, karakter lucu, ajakan membuat undangan digital multiplayer,
+     dan tombol ke root domain (halaman utama). Bawaan: HANYA di halaman demo (/templates/...), tidak di undangan pelanggan.
+     Hapus komentar untuk memaksa tampil (true) atau sembunyi (false), atau mengganti tulisan/jeda/tujuan tombol. */
+  // iklan: { popup: true, detik: 20, headline: 'Mau buat undangan digital multiplayer kayak gini?', tombol: 'Klik di sini', link: '/' },
+
   /* ---------- percakapan NPC ----------
      Tiap NPC punya daftar kalimat (baris). Ubah "teks" untuk mengganti ucapannya; "id" dan "konteks" jangan diubah.
      Lebih mudah lewat halaman admin: Undangan > Data > Percakapan NPC. Kalimat yang dihapus/dikosongkan memakai teks bawaan.
