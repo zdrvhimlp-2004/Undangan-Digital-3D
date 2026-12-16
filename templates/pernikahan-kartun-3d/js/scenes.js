@@ -352,7 +352,7 @@ W.scenes.garden={
     const PO={x:-27,z:10,R:11};
     const SAUNG={x:29,z:-14};
     const FALLS={x:43.5,z:-38.5};   /* jalan setapak ke Air Terjun */
-    const flats=[{x:SAUNG.x,z:SAUNG.z,r:6.5,b:4},{x:16,z:21,r:5,b:4},{x:-34,z:-34,r:4,b:3},{x:30,z:18,r:4,b:3},{x:FALLS.x-1.5,z:FALLS.z+2,r:5.5,b:6}];
+    const flats=[{x:SAUNG.x,z:SAUNG.z,r:6.5,b:4},{x:16,z:21,r:5,b:4},{x:-34,z:-34,r:4,b:3},{x:30,z:18,r:4,b:3},{x:FALLS.x-1.5,z:FALLS.z+2,r:5.5,b:6},{x:-13.5,z:-26,r:3.4,b:3.5}];   /* tempat piknik: tanah rata supaya tikar dan keranjang tidak miring/melayang */
     const stairH=0.35;
     S.H=(x,z)=>{
       const pd=pathDist(way,x,z);let m=Math.min(flatMask(flats,x,z),sstep(2.4,8,pd));
@@ -374,10 +374,10 @@ W.scenes.garden={
       const pd2=Math.hypot(x-PO.x,z-PO.z);if(pd2<PO.R+1.5){c.lerp(new THREE.Color('#d9c894'),sstep(PO.R+1.2,PO.R-1.5,pd2)*0.8);c.lerp(new THREE.Color('#3f6f86'),sstep(PO.R-3,PO.R-7,pd2));}
     }});
     S.treeCx=0;S.treeCz=0;S.treeR=64;S.treeR0=10;
-    const clear=(x,z)=>pathDist(way,x,z)>4.5&&Math.hypot(x-PO.x,z-PO.z)>PO.R+2&&Math.hypot(x-SAUNG.x,z-SAUNG.z)>9&&Math.hypot(x-16,z-21)>8&&Math.hypot(x+34,z+34)>7&&Math.hypot(x-30,z-18)>7&&Math.hypot(x-FALLS.x,z-FALLS.z)>9&&Math.abs(x)<60&&z>-62&&z<64;
+    const clear=(x,z)=>pathDist(way,x,z)>4.5&&Math.hypot(x-PO.x,z-PO.z)>PO.R+2&&Math.hypot(x-SAUNG.x,z-SAUNG.z)>9&&Math.hypot(x-16,z-21)>8&&Math.hypot(x+34,z+34)>7&&Math.hypot(x-30,z-18)>7&&Math.hypot(x+13.5,z+26)>5.5&&Math.hypot(x-FALLS.x,z-FALLS.z)>9&&Math.abs(x)<60&&z>-62&&z<64;
     addTrees(S,makeTrees(S,rng,Math.round(64*K()),clear,0.3));
     S.flowCx=0;S.flowCz=0;S.flowW=104;S.flowD=116;
-    addFlowers(S,makeFlowers(S,rng,Math.round(420*K()),(x,z)=>pathDist(way,x,z)>3&&Math.hypot(x-PO.x,z-PO.z)>PO.R+1.5&&Math.hypot(x-SAUNG.x,z-SAUNG.z)>7&&Math.hypot(x-16,z-21)>6&&Math.hypot(x-FALLS.x,z-FALLS.z)>6));
+    addFlowers(S,makeFlowers(S,rng,Math.round(420*K()),(x,z)=>pathDist(way,x,z)>3&&Math.hypot(x-PO.x,z-PO.z)>PO.R+1.5&&Math.hypot(x-SAUNG.x,z-SAUNG.z)>7&&Math.hypot(x-16,z-21)>6&&Math.hypot(x-FALLS.x,z-FALLS.z)>6&&Math.hypot(x+13.5,z+26)>3.5));
     addRocks(S,scatter(rng,Math.round(10*K()),()=>{const x=(rng()-0.5)*100,z=(rng()-0.5)*110;if(!clear(x,z))return null;const h=S.H(x,z);return h>12?null:{x,z,h,s:0.5+rng()*1.1,ry:rng()*6};}));
 
     /* ---------- kolam ---------- */
