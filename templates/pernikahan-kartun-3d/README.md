@@ -106,6 +106,21 @@ Menu (ikon ☰) memuat kartu undangan dan pengaturan suara alam, efek suara, ser
 | Lanjut dialog / pilih jawaban | Spasi, Enter, E / angka 1-4 | ketuk kotak dialog |
 | Lewati dialog | Esc | tombol "Lewati" |
 | Sembunyikan tombol | H | ikon kotak-kotak |
+| Garis fisika (debug) | P | tombol ⋯ > **Garis fisika** |
+
+## Fisika dan tombol "Garis fisika"
+
+Semua benda padat punya badan fisika (lingkaran atau kotak, lihat `W.addCircle` / `W.addOBB` di `js/core.js`). Pemain, NPC, dan hewan darat
+tidak boleh menembus meja, kursi, pagar, tiang, papan, pohon, batu, dan dinding tenda. Benda yang diberi tinggi (`h`) **bisa dipijak**:
+meja, kursi, batu, jerami, pot, kursi pelaminan, keranjang piknik (lompat ke atasnya). Pagar, rumah, gerbang, dan pintu sengaja
+**tidak** bisa dipijak supaya jalur cerita tidak bisa dilewati dengan melompat. NPC dan hewan tidak melompat, jadi bagi mereka semua benda padat adalah dinding.
+Bebek menghindari dermaga lewat `W.addMobOBB` (penghalang khusus hewan).
+
+Untuk melihat badan fisika, ketuk **⋯ > Garis fisika** (atau tekan **P**): semuanya digambar sebagai kerangka garis 3D tembus pandang.
+Merah = padat, hijau = bisa dipijak (lingkaran kecil di atasnya = permukaan pijakan), jingga = NPC, kuning = hewan, cyan = pemain,
+biru = batas dunia, ungu = kursi, magenta = pintu pindah scene, jaring abu-hijau = permukaan tanah di sekitar pemain.
+Saat membuat scene atau benda baru, cukup panggil `W.addCircle` / `W.addOBB` lalu nyalakan garis fisika untuk memastikan bentuknya pas.
+
 
 ## Dibuat agar ringan
 

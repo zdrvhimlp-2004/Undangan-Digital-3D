@@ -393,6 +393,7 @@ const ICO={
   hand:'<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   jump:'<path d="M6 12l6-6 6 6M6 19l6-6 6 6"/>',
   dots:'<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+  wire:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke-dasharray="2 2.2"/>',
   eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.4 6.5C3.7 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'
 };
 function svg(n){return '<svg viewBox="0 0 24 24">'+(ICO[n]||'')+'</svg>';}
@@ -530,7 +531,7 @@ function closeModals(silent){document.querySelectorAll('.modal.show').forEach(m=
 W.closeModals=closeModals;
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModals()));
 document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('pointerdown',e=>{e.stopPropagation();});m.addEventListener('click',e=>{if(e.target===m&&m.id!=='mCard')closeModals();});});
-['bMenu','bCard','bSnd','bFs','bUI','bTop','bHud','btnAct','btnJump'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
+['bMenu','bCard','bSnd','bFs','bPhys','bUI','bTop','bHud','btnAct','btnJump'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.stopPropagation()));
 $('mini').addEventListener('pointerdown',e=>e.stopPropagation());
 $('prompt').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();if(W.started)interact();});
 
@@ -549,6 +550,7 @@ function disposeObj(o){
   });
 }
 function disposeScene(S){
+  physClear();
   scene.remove(S.g);disposeObj(S.g);
   S.ents.forEach(e=>{
     scene.remove(e.mesh);if(e.label)scene.remove(e.label);
@@ -571,8 +573,10 @@ W.loadScene=async function(id,spawn,opts){
   const def=W.scenes[id];if(!def)throw new Error('scene '+id);
   const S=newScene(id);S.def=def;S.ents=[];W.S=S;
   def.build(S,W);
+  W.settleEntities(S);
   W.finishScene(S);
   scene.add(S.g);
+  if(PHYS.on)physBuild(S);   /* garis fisika tetap menyala saat pindah scene */
   try{renderer.compile(scene,camera);}catch(e){}   /* siapkan shader di balik layar fade supaya tidak tersendat saat pertama tampil */
   const sp=spawn||def.spawn||{x:0,z:0,yaw:0};
   pos.set(sp.x,S.H(sp.x,sp.z),sp.z);vel.set(0,0,0);st.vy=0;st.grounded=true;st.swim=false;st.exitT=0;
@@ -687,6 +691,60 @@ function exitArrows(S){
 W.addCircle=(S,x,z,r,h)=>{const c={x,z,r};if(h>0)c.top=(S.H?S.H(x,z):0)+h;S.circles.push(c);return c;};
 W.addOBB=function(S,cx,cz,hx,hz,rot,enabled,h){const o={cx,cz,hx,hz,c:Math.cos(rot||0),s:Math.sin(rot||0),enabled:enabled!==false};if(h>0)o.top=(S.H?S.H(cx,cz):0)+h;S.obbs.push(o);return o;};
 W.addInteract=function(S,o){S.interacts.push(o);return o;};
+/* penghalang khusus makhluk (mis. papan dermaga di atas kolam: pemain boleh berjalan di atasnya, bebek tidak boleh menembusnya) */
+W.addMobOBB=function(S,cx,cz,hx,hz,rot){const o={cx,cz,hx,hz,c:Math.cos(rot||0),s:Math.sin(rot||0),enabled:true,mobOnly:true};(S.mobObbs||(S.mobObbs=[])).push(o);return o;};
+
+/* -------- tabrakan NPC & hewan darat dengan benda padat statis --------
+   Pemain bisa melompat ke atas benda berpijakan; NPC dan hewan tidak, jadi bagi mereka SEMUA benda padat (meja, kursi, pagar, tiang, pohon, batu...)
+   adalah dinding. Lingkaran badan (x,z,r) tidak boleh menyentuh lingkaran/kotak collider scene. */
+function obbLocal(o,x,z){const dx=x-o.cx,dz=z-o.cz;return[dx*o.c-dz*o.s,dx*o.s+dz*o.c];}
+function staticHit(S,x,z,r,mob){
+  for(const c of S.circles){if(c.npc)continue;const rr=c.r+r,dx=x-c.x,dz=z-c.z;if(dx*dx+dz*dz<rr*rr)return true;}
+  for(const o of S.obbs){if(o.enabled===false)continue;const l=obbLocal(o,x,z),qx=clamp(l[0],-o.hx,o.hx),qz=clamp(l[1],-o.hz,o.hz);if((l[0]-qx)*(l[0]-qx)+(l[1]-qz)*(l[1]-qz)<r*r)return true;}
+  if(mob&&S.mobObbs)for(const o of S.mobObbs){const l=obbLocal(o,x,z),qx=clamp(l[0],-o.hx,o.hx),qz=clamp(l[1],-o.hz,o.hz);if((l[0]-qx)*(l[0]-qx)+(l[1]-qz)*(l[1]-qz)<r*r)return true;}
+  return false;
+}
+/* ruas lurus (x0,z0)->(x1,z1) bebas dari benda padat? (cuplikan tiap ~0.3 m) */
+function segBlocked(S,x0,z0,x1,z1,r,mob){
+  const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)/0.3));
+  for(let i=1;i<=n;i++){const t=i/n;if(staticHit(S,x0+(x1-x0)*t,z0+(z1-z0)*t,r,mob))return true;}
+  return false;
+}
+/* dorong entitas e (punya x,z) keluar dari benda padat dan tetap di dalam batas scene; true bila tergeser */
+const _pt={x:0,z:0};
+function pushOutStatic(S,e,r,mob){
+  let hit=false;
+  for(const c of S.circles){if(c.npc)continue;const dx=e.x-c.x,dz=e.z-c.z,rr=c.r+r,d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||0.001;e.x=c.x+dx/d*rr;e.z=c.z+dz/d*rr;hit=true;}}
+  const obbs=mob&&S.mobObbs?S.obbs.concat(S.mobObbs):S.obbs;
+  for(const o of obbs){
+    if(o.enabled===false)continue;
+    const l=obbLocal(o,e.x,e.z),lx=l[0],lz=l[1],qx=clamp(lx,-o.hx,o.hx),qz=clamp(lz,-o.hz,o.hz),ddx=lx-qx,ddz=lz-qz,d2=ddx*ddx+ddz*ddz;
+    if(d2<r*r){let nx,nz;
+      if(d2>1e-8){const d=Math.sqrt(d2);nx=qx+ddx/d*r;nz=qz+ddz/d*r;}
+      else{const px=o.hx-Math.abs(lx),pz=o.hz-Math.abs(lz);if(px<pz){nx=(lx<0?-1:1)*(o.hx+r);nz=lz;}else{nz=(lz<0?-1:1)*(o.hz+r);nx=lx;}}
+      e.x=o.cx+nx*o.c+nz*o.s;e.z=o.cz-nx*o.s+nz*o.c;hit=true;}
+  }
+  const B=S.bounds;
+  if(B.r){const cx=B.cx||0,cz=B.cz||0,dx=e.x-cx,dz=e.z-cz,d=Math.hypot(dx,dz),m=B.r-r;if(d>m){e.x=cx+dx/d*m;e.z=cz+dz/d*m;hit=true;}}
+  else{const x=clamp(e.x,B.x0+r,B.x1-r),z=clamp(e.z,B.z0+r,B.z1-r);if(x!==e.x||z!==e.z){e.x=x;e.z=z;hit=true;}}
+  return hit;
+}
+/* setelah scene selesai dibangun: NPC dan hewan darat yang kebetulan lahir di dalam benda padat digeser keluar */
+W.settleEntities=function(S){
+  S.npcs.forEach(n=>{
+    for(let i=0;i<4&&pushOutStatic(S,n,0.5*n.scale);i++);
+    n.home.x=n.x;n.home.z=n.z;if(n.circle){n.circle.x=n.x;n.circle.z=n.z;}n.interact.x=n.x;n.interact.z=n.z;n.y=S.H(n.x,n.z);
+  });
+  S.mobs.forEach(m=>{
+    if(m.kind==='duck'){   /* bebek berputar di lintasan lingkaran: geser sudut awal bila jatuh tepat di dermaga */
+      const dk=a=>staticHit(S,m.cx+Math.cos(a)*m.home.r,m.cz+Math.sin(a)*m.home.r,MOB_R*m.scale,true);
+      for(let i=0;i<80&&dk(m.ang);i++)m.ang+=0.08;
+      m.x=m.cx+Math.cos(m.ang)*m.home.r;m.z=m.cz+Math.sin(m.ang)*m.home.r;return;}
+    if(!GROUND_MOB[m.kind])return;
+    for(let i=0;i<4&&pushOutStatic(S,m,MOB_R*m.scale,true);i++);
+    m.y=S.H(m.x,m.z);if(m.interact){m.interact.x=m.x;m.interact.z=m.z;}
+  });
+};
 
 /* -------------------------------------------------------------------- NPC */
 /* karakter: config.js -> karakter[key] = {nama,peran,look,warna,sprite} menimpa bawaan (diatur lewat admin); kosong = bawaan */
@@ -731,15 +789,11 @@ function greetNPC(n,dp,dt){
     if(n.fx0!=null&&!n.m){const k=damp(4,dt);n.fx+=(n.fx0-n.fx)*k;n.fz+=(n.fz0-n.fz)*k;const m=Math.hypot(n.fx,n.fz)||1;n.fx/=m;n.fz/=m;if(Math.abs(n.fx-n.fx0)+Math.abs(n.fz-n.fz0)<0.02){n.fx=n.fx0;n.fz=n.fz0;n.fx0=null;}}
   }
 }
-/* NPC yang berkeliaran tidak boleh menempel/menembus kursi, meja, atau benda lain: tolak tujuan (dan jalur lurus ke sana) yang dekat rintangan */
+/* NPC yang berkeliaran tidak boleh menempel/menembus meja, kursi, pagar, atau benda padat lain: tolak tujuan (dan jalur lurus ke sana) yang dekat rintangan */
 function npcPathBlocked(S,n,x0,z0,x1,z1){
-  for(let i=1;i<=6;i++){
-    const x=x0+(x1-x0)*i/6,z=z0+(z1-z0)*i/6;
-    for(const q of (S.seats||[]))if(Math.hypot(q.x-x,q.z-z)<0.95)return true;
-    for(const c of S.circles)if(!c.npc&&Math.hypot(c.x-x,c.z-z)<c.r+0.45)return true;
-    for(const o of S.obbs){if(o.enabled===false)continue;const dx=x-o.cx,dz=z-o.cz,lx=dx*o.c+dz*o.s,lz=-dx*o.s+dz*o.c;if(Math.abs(lx)<o.hx+0.45&&Math.abs(lz)<o.hz+0.45)return true;}
-  }
-  return false;
+  const r=0.5*n.scale+0.15;
+  for(const q of (S.seats||[]))if(Math.hypot(q.x-x1,q.z-z1)<0.95)return true;
+  return segBlocked(S,x0,z0,x1,z1,r);
 }
 function updNPC(n,dt,rgt,fwd){
   const S=W.S;
@@ -747,7 +801,14 @@ function updNPC(n,dt,rgt,fwd){
     if(n.tgt){
       const dx=n.tgt.x-n.x,dz=n.tgt.z-n.z,d=Math.hypot(dx,dz);
       if(d<0.15){n.tgt=null;n.pause=rnd(2,6);n.m=0;}
-      else{const sp=1.3*dt;const nx=n.x+dx/d*sp,nz=n.z+dz/d*sp;n.fx=dx/d;n.fz=dz/d;n.x=nx;n.z=nz;n.m=1;}
+      else{
+        const sp=1.3*dt,nx=n.x+dx/d*sp,nz=n.z+dz/d*sp;n.fx=dx/d;n.fz=dz/d;
+        if(Math.hypot(nx-pos.x,nz-pos.z)<0.5*n.scale+PR+0.1){n.m=0;}   /* pemain menghalangi jalan: berhenti sebentar, jangan menabrak */
+        else{
+          const ox=n.x,oz=n.z;n.x=nx;n.z=nz;n.m=1;
+          if(pushOutStatic(S,n,0.5*n.scale)&&Math.hypot(n.x-nx,n.z-nz)>0.02){n.tgt=null;n.pause=rnd(1,3);n.m=0;n.x=ox;n.z=oz;}   /* membentur benda padat (mis. pintu yang menutup): batal, tetap di tempat */
+        }
+      }
     }else{n.m=0;n.pause-=dt;if(n.pause<=0){for(let k=0;k<10&&!n.tgt;k++){const a=rnd(0,6.283),r=rnd(0.3,1)*n.wander,tx=n.home.x+Math.cos(a)*r,tz=n.home.z+Math.sin(a)*r;if(!npcPathBlocked(S,n,n.x,n.z,tx,tz))n.tgt={x:tx,z:tz};}if(!n.tgt)n.pause=rnd(1,3);}}
     n.circle.x=n.x;n.circle.z=n.z;
   }else n.m=0;
@@ -787,7 +848,15 @@ function petMob(m){
   m.petCount++;if(m.onPet)m.onPet(m);
 }
 function mobGround(m){return W.S.H(m.x,m.z);}
-function hopTo(m,tx,tz,dur,h){m.hop={sx:m.x,sz:m.z,tx,tz,t:0,dur:dur||0.4,h:h==null?0.55:h};m.flip=((tx-m.x)*camRight.x+(tz-m.z)*camRight.z)>=0?1:-1;}
+const GROUND_MOB={rabbit:1,cat:1,goat:1,bird:1},MOB_R=0.3;   /* hewan darat: tidak boleh menembus benda padat */
+function hopTo(m,tx,tz,dur,h){
+  const S=W.S;
+  if(segBlocked(S,m.x,m.z,tx,tz,MOB_R*m.scale,true)){   /* lompatan akan menembus meja/pagar/pohon: cari arah lain yang bebas, kalau tidak ada melompat di tempat */
+    let ok=false;
+    for(let k=0;k<8&&!ok;k++){const a=rnd(0,6.283),d=rnd(0.5,1.3),c=clampHome(m,m.x+Math.cos(a)*d,m.z+Math.sin(a)*d);if(!segBlocked(S,m.x,m.z,c.x,c.z,MOB_R*m.scale,true)){tx=c.x;tz=c.z;ok=true;}}
+    if(!ok){tx=m.x;tz=m.z;}
+  }
+  m.hop={sx:m.x,sz:m.z,tx,tz,t:0,dur:dur||0.4,h:h==null?0.55:h};m.flip=((tx-m.x)*camRight.x+(tz-m.z)*camRight.z)>=0?1:-1;}
 const camRight={x:1,z:0},camFwd={x:0,z:-1};
 const MOB={
   rabbit(m,dt){
@@ -818,7 +887,9 @@ const MOB={
     }
   },
   duck(m,dt){
-    m.ang+=m.dir*0.22*dt;const r=m.home.r;
+    const r=m.home.r,na=m.ang+m.dir*0.22*dt;
+    if(staticHit(W.S,m.cx+Math.cos(na)*r,m.cz+Math.sin(na)*r,MOB_R*m.scale,true)&&!staticHit(W.S,m.x,m.z,MOB_R*m.scale,true))m.dir=-m.dir;   /* ada dermaga/benda di jalur: putar balik */
+    else m.ang=na;
     m.x=m.cx+Math.cos(m.ang)*r;m.z=m.cz+Math.sin(m.ang)*r;m.y=m.water+0.02+Math.sin(W.t*2+m.ph)*0.02;
     const tx=-Math.sin(m.ang)*m.dir,tz=Math.cos(m.ang)*m.dir;m.flip=(tx*camRight.x+tz*camRight.z)>=0?1:-1;
     m.t-=dt;if(m.st==='dabble'){m.fr=4;if(m.t<=0){m.st='idle';m.t=rnd(4,9);}}else{m.fr=Math.floor(W.t*1.4+m.ph)%2;if(m.t<=0){m.st='dabble';m.t=1.1;}}
@@ -853,7 +924,7 @@ const MOB={
       else{const sp=1.0*dt;m.x+=dx/d*sp;m.z+=dz/d*sp;m.flip=(dx*camRight.x+dz*camRight.z)>=0?1:-1;m.fr=2+(Math.floor(W.t*4)%2);}
     }else{
       m.fr=m.sub===2?4:(Math.floor(W.t*0.9+m.ph)%3===0?1:0);
-      if(m.t<=0){const r=Math.random();if(r<0.3){m.st='walk';const a=rnd(0,6.283),rr=rnd(1,m.home.r);m.tgt={x:m.home.x+Math.cos(a)*rr,z:m.home.z+Math.sin(a)*rr};}else{m.sub=r<0.65?2:0;m.t=rnd(4,10);}}
+      if(m.t<=0){const r=Math.random();if(r<0.3){const a=rnd(0,6.283),rr=rnd(1,m.home.r),tg={x:m.home.x+Math.cos(a)*rr,z:m.home.z+Math.sin(a)*rr};if(!segBlocked(W.S,m.x,m.z,tg.x,tg.z,MOB_R*m.scale,true)){m.st='walk';m.tgt=tg;}else m.t=rnd(1,2);}else{m.sub=r<0.65?2:0;m.t=rnd(4,10);}}
     }
   },
   goat(m,dt){
@@ -866,7 +937,7 @@ const MOB={
       else{const sp=0.9*dt;m.x+=dx/d*sp;m.z+=dz/d*sp;m.flip=(dx*camRight.x+dz*camRight.z)>=0?1:-1;m.fr=1+(Math.floor(W.t*3.5)%2);}
     }else{
       m.fr=m.sub===1?3:0;
-      if(m.t<=0){const r=Math.random();if(r<0.35){m.st='walk';const a=rnd(0,6.283),rr=rnd(1,m.home.r);m.tgt={x:m.home.x+Math.cos(a)*rr,z:m.home.z+Math.sin(a)*rr};}else{m.sub=r<0.75?1:0;m.t=rnd(2,6);}}
+      if(m.t<=0){const r=Math.random();if(r<0.35){const a=rnd(0,6.283),rr=rnd(1,m.home.r),tg={x:m.home.x+Math.cos(a)*rr,z:m.home.z+Math.sin(a)*rr};if(!segBlocked(W.S,m.x,m.z,tg.x,tg.z,MOB_R*m.scale,true)){m.st='walk';m.tgt=tg;}else m.t=rnd(1,2);}else{m.sub=r<0.75?1:0;m.t=rnd(2,6);}}
     }
   }
 };
@@ -877,6 +948,9 @@ function updMob(m,dt){
   m.vt=(m.vt==null?rnd(3,9):m.vt)-dt;   /* hewan sesekali bersuara (hanya terdengar bila dekat) */
   if(m.vt<=0){m.vt=rnd(7,16);const v=m.kind==='duck'?'quack':m.kind==='cat'?'meow':m.kind==='goat'?'mbee':null;if(v&&W.started)W.sfxAt(v,m.x,m.z,16);}
   MOB[m.kind](m,dt);
+  if(GROUND_MOB[m.kind]&&!m.fly&&!m.hop){   /* bergerak di tanah: tidak boleh menembus benda padat; membentur = berhenti berjalan */
+    if(pushOutStatic(W.S,m,MOB_R*m.scale,true)){if(m.st==='walk'){m.st='idle';m.t=rnd(1.5,3);}if(m.kind==='cat'||m.kind==='goat')m.y=mobGround(m);}
+  }
   setFrame(m.bb.tex,m.sheet,m.fr,0);
   m.mesh.visible=true;m.mesh.position.set(m.x,m.y,m.z);m.mesh.rotation.y=cam.yaw;m.mesh.rotation.x=-cam.pitch*0.4;
   m.mesh.scale.set(m.flip*m.scale,m.scale,1);
@@ -899,7 +973,7 @@ function supportAt(x,z,y0){
 }
 function resolve(){
   const S=W.S,B=S.bounds;
-  for(const c of S.circles){if(c.top!=null&&pos.y>=c.top-STEP_UP)continue;const dx=pos.x-c.x,dz=pos.z-c.z,rr=c.r+PR,d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||0.001;pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}}
+  for(const c of S.circles){if(c.seat&&W.seat===c.seat)continue;if(c.top!=null&&pos.y>=c.top-STEP_UP)continue;const dx=pos.x-c.x,dz=pos.z-c.z,rr=c.r+PR,d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||0.001;pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}}
   for(const o of S.obbs){
     if(!o.enabled)continue;
     if(o.top!=null&&pos.y>=o.top-STEP_UP)continue;   /* kaki sudah di atas benda berpijakan: tidak menghalangi */
@@ -913,6 +987,74 @@ function resolve(){
   if(B.r){const cx=B.cx||0,cz=B.cz||0,dx=pos.x-cx,dz=pos.z-cz,d=Math.hypot(dx,dz);if(d>B.r){pos.x=cx+dx/d*B.r;pos.z=cz+dz/d*B.r;}}
   else{pos.x=clamp(pos.x,B.x0,B.x1);pos.z=clamp(pos.z,B.z0,B.z1);}
 }
+
+/* ------------------------------------------------------------ garis fisika (debug) */
+/* Tombol "Garis fisika" (atau tombol P): menampilkan SEMUA badan fisika sebagai kerangka garis 3D yang tembus pandang
+   supaya jelas apa yang padat dan di mana:
+     merah = benda padat (dinding)        hijau = benda yang bisa dipijak (garis atas = permukaan pijakan)
+     jingga = NPC      kuning = hewan darat      cyan = badan pemain
+     biru = batas dunia      ungu = kursi (titik duduk)      magenta = pintu pindah scene      abu-hijau = permukaan tanah di sekitar pemain
+     oranye putus-putus = penghalang khusus hewan (papan dermaga) */
+const PHYS={on:false,grp:null,dyn:[]};
+const PHYS_COL={solid:0xff4d4d,top:0x38e060,npc:0xffa63a,mob:0xffe14a,player:0x3fe6ff,bound:0x5b8cff,seat:0xc070ff,exit:0xff4fd8,ground:0x6fae7a,mobOnly:0xff9a5a};
+function physMat(col,op){return new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op==null?0.95:op,depthTest:false,depthWrite:false,fog:false});}
+function ringPts(out,cx,y,cz,r,seg){for(let i=0;i<seg;i++){const a=i/seg*6.2832,b=(i+1)/seg*6.2832;out.push(cx+Math.cos(a)*r,y,cz+Math.sin(a)*r,cx+Math.cos(b)*r,y,cz+Math.sin(b)*r);}}
+function cylPts(out,cx,cz,r,y0,y1,seg){ringPts(out,cx,y0,cz,r,seg);ringPts(out,cx,y1,cz,r,seg);for(let i=0;i<4;i++){const a=i*1.5708;out.push(cx+Math.cos(a)*r,y0,cz+Math.sin(a)*r,cx+Math.cos(a)*r,y1,cz+Math.sin(a)*r);}}
+function boxPts(out,cx,cz,hx,hz,c,s,y0,y1){
+  const P=(lx,lz)=>[cx+lx*c+lz*s,cz-lx*s+lz*c];
+  const q=[P(-hx,-hz),P(hx,-hz),P(hx,hz),P(-hx,hz)];
+  for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];out.push(a[0],y0,a[1],b[0],y0,b[1],a[0],y1,a[1],b[0],y1,b[1],a[0],y0,a[1],a[0],y1,a[1]);}
+}
+function lineObj(pts,col,op){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const l=new THREE.LineSegments(g,physMat(col,op));l.renderOrder=60;l.frustumCulled=false;return l;}
+const PHYS_WALL=2.2;   /* tinggi garis untuk benda padat tanpa permukaan pijakan (hanya penanda; dinding itu sebenarnya tak terhingga tinggi) */
+function physBuild(S){
+  physClear();
+  const grp=new THREE.Group();grp.userData.dyn=true;grp.renderOrder=60;PHYS.grp=grp;PHYS.dyn=[];
+  const solid=[],top=[],seats=[],bound=[],exits=[];
+  const H=(x,z)=>S.H(x,z);
+  S.circles.forEach(c=>{if(c.npc)return;const y0=H(c.x,c.z);
+    if(c.top!=null){cylPts(top,c.x,c.z,c.r,y0,c.top,16);ringPts(top,c.x,c.top,c.z,c.r*0.5,10);}   /* lingkaran kecil di atas = permukaan yang bisa dipijak */
+    else cylPts(solid,c.x,c.z,c.r,y0,y0+PHYS_WALL,16);});
+  S.obbs.forEach(o=>{const y0=H(o.cx,o.cz),pts=[];
+    if(o.top!=null){boxPts(pts,o.cx,o.cz,o.hx,o.hz,o.c,o.s,y0,o.top);boxPts(pts,o.cx,o.cz,o.hx*0.5,o.hz*0.5,o.c,o.s,o.top,o.top);}
+    else boxPts(pts,o.cx,o.cz,o.hx,o.hz,o.c,o.s,y0,y0+PHYS_WALL);
+    const l=lineObj(pts,o.top!=null?PHYS_COL.top:PHYS_COL.solid);grp.add(l);PHYS.dyn.push(()=>{l.visible=o.enabled!==false;});});
+  (S.mobObbs||[]).forEach(o=>{const y0=H(o.cx,o.cz),pts=[];boxPts(pts,o.cx,o.cz,o.hx,o.hz,o.c,o.s,y0,y0+0.8);grp.add(lineObj(pts,PHYS_COL.mobOnly,0.8));});
+  (S.seats||[]).forEach(q=>{ringPts(seats,q.x,q.y+0.62,q.z,0.2,8);seats.push(q.x,q.y+0.62,q.z,q.x+q.fx*0.5,q.y+0.62,q.z+q.fz*0.5);});   /* garis kecil = arah hadap duduk */
+  S.exits.forEach(e=>{if(e.show===false&&e.arrow===false)return;ringPts(exits,e.x,H(e.x,e.z)+0.12,e.z,e.r,28);});
+  /* batas dunia: tirai garis setinggi 6 m */
+  {const B=S.bounds,seg=(x0,z0,x1,z1)=>{const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)/2));for(let i=0;i<n;i++){const xa=x0+(x1-x0)*i/n,za=z0+(z1-z0)*i/n,xb=x0+(x1-x0)*(i+1)/n,zb=z0+(z1-z0)*(i+1)/n,ya=H(xa,za),yb=H(xb,zb);
+        bound.push(xa,ya,za,xb,yb,zb,xa,ya+6,za,xb,yb+6,zb,xa,ya,za,xa,ya+6,za);}};
+    if(B.r){const cx=B.cx||0,cz=B.cz||0,n=48;for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832;seg(cx+Math.cos(a)*B.r,cz+Math.sin(a)*B.r,cx+Math.cos(b)*B.r,cz+Math.sin(b)*B.r);}}
+    else{seg(B.x0,B.z0,B.x1,B.z0);seg(B.x1,B.z0,B.x1,B.z1);seg(B.x1,B.z1,B.x0,B.z1);seg(B.x0,B.z1,B.x0,B.z0);}}
+  grp.add(lineObj(solid,PHYS_COL.solid),lineObj(top,PHYS_COL.top),lineObj(seats,PHYS_COL.seat),lineObj(bound,PHYS_COL.bound,0.55),lineObj(exits,PHYS_COL.exit,0.8));
+  /* dinamis: NPC, hewan, pemain (dibangun sekali, digeser tiap frame) */
+  S.npcs.forEach(n=>{const pts=[];cylPts(pts,0,0,0.5*n.scale,0,1.8*n.scale,14);const l=lineObj(pts,PHYS_COL.npc);grp.add(l);PHYS.dyn.push(()=>{l.position.set(n.x,n.y,n.z);});});
+  S.mobs.forEach(m=>{if(!GROUND_MOB[m.kind]&&m.kind!=='duck')return;const pts=[];cylPts(pts,0,0,MOB_R*m.scale,0,0.7*m.scale,10);const l=lineObj(pts,PHYS_COL.mob);grp.add(l);PHYS.dyn.push(()=>{l.visible=!(m.kind==='bird'&&m.fly);l.position.set(m.x,m.y,m.z);});});
+  {const pts=[];cylPts(pts,0,0,PR,0,1.8,14);ringPts(pts,0,0.9,0,PR,14);const l=lineObj(pts,PHYS_COL.player,1);grp.add(l);PHYS.dyn.push(()=>{l.position.set(pos.x,pos.y,pos.z);});}
+  /* permukaan tanah di sekitar pemain: jaring 1 m x 1 m (23 x 23), mengikuti S.H; ikut berpindah bersama pemain */
+  {const N=23,gg=new THREE.BufferGeometry(),arr=new Float32Array((N*(N-1)*2)*6);gg.setAttribute('position',new THREE.BufferAttribute(arr,3));
+    const l=new THREE.LineSegments(gg,physMat(PHYS_COL.ground,0.55));l.renderOrder=59;l.frustumCulled=false;grp.add(l);
+    let gx=1e9,gz=1e9;
+    PHYS.dyn.push(()=>{
+      const cx=Math.round(pos.x),cz=Math.round(pos.z);if(cx===gx&&cz===gz)return;gx=cx;gz=cz;let k=0;const h=(N-1)/2;
+      for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=cx+i-h,z=cz+j-h,y=S.H(x,z)+0.02;
+        if(i<N-1){const y2=S.H(x+1,z)+0.02;arr[k++]=x;arr[k++]=y;arr[k++]=z;arr[k++]=x+1;arr[k++]=y2;arr[k++]=z;}
+        if(j<N-1){const y2=S.H(x,z+1)+0.02;arr[k++]=x;arr[k++]=y;arr[k++]=z;arr[k++]=x;arr[k++]=y2;arr[k++]=z+1;}}
+      gg.setDrawRange(0,k/3);gg.attributes.position.needsUpdate=true;});}
+  S.g.add(grp);PHYS.dyn.forEach(f=>f());
+}
+function physClear(){const g=PHYS.grp;if(!g)return;if(g.parent)g.parent.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});PHYS.grp=null;PHYS.dyn=[];}
+function physSync(){if(PHYS.on&&PHYS.grp)for(let i=0;i<PHYS.dyn.length;i++)PHYS.dyn[i]();}
+W.togglePhys=function(on){
+  PHYS.on=on==null?!PHYS.on:!!on;
+  const b=$('bPhys');if(b){b.classList.toggle('on',PHYS.on);b.setAttribute('aria-pressed',PHYS.on?'true':'false');}
+  document.body.classList.toggle('physOn',PHYS.on);
+  if(PHYS.on){if(W.S)physBuild(W.S);W.toast&&W.toast('Garis fisika: NYALA',1.6);}
+  else{physClear();W.toast&&W.toast('Garis fisika: mati',1.4);}
+};
+W.physOn=()=>PHYS.on;
+$('bPhys').addEventListener('click',()=>W.togglePhys());
 
 /* ----------------------------------------------------------------- input */
 const joy={id:null,cx:0,cy:0,x:0,y:0},look={id:null,lx:0,ly:0,mouse:false};
@@ -945,6 +1087,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyE'||e.code==='Enter')interact();
   if(e.code==='Escape'||e.code==='KeyM'){W.openMenu&&W.openMenu();}
   if(e.code==='KeyH')toggleUI();
+  if(e.code==='KeyP')W.togglePhys();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')jumpHeld=false;});
@@ -1023,7 +1166,7 @@ $('bTop').addEventListener('click',()=>setTopOpen(!document.body.classList.conta
 /* popup ⋯ menutup: ketuk di luar, tekan Esc, atau memilih menu/kartu/layar penuh */
 document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('topOpen')&&!e.target.closest('#tr'))setTopOpen(false);},true);
 addEventListener('keydown',e=>{if(e.code==='Escape'&&document.body.classList.contains('topOpen')){setTopOpen(false);e.stopPropagation();e.preventDefault();}},true);   /* Esc dengan popup terbuka: hanya menutup popup (bukan membuka menu) */
-['bMenu','bCard','bFs'].forEach(id=>$(id).addEventListener('click',()=>setTopOpen(false)));
+['bMenu','bCard','bFs','bPhys'].forEach(id=>$(id).addEventListener('click',()=>setTopOpen(false)));
 /* suara untuk setiap tombol: pakai fase tangkap agar tidak terhalang stopPropagation tombol permainan */
 const CLICK_SEL='button,.btn,#prompt,[role=button],select,.chk';
 function clickKind(el){
@@ -1218,6 +1361,7 @@ function update(dt){
   S.mobs.forEach(m=>updMob(m,dt));
   if(W.afterUpdate)W.afterUpdate(dt,rgt,fwd);
   S.ups.forEach(f=>f(dt,S));
+  physSync();
   /* bayangan */
   let sc=0;
   const put=(x,y,z,r)=>{if(sc>=SH_MAX)return;dummy.position.set(x,y+0.07,z);dummy.scale.setScalar(r);dummy.updateMatrix();shadowMesh.setMatrixAt(sc++,dummy.matrix);};

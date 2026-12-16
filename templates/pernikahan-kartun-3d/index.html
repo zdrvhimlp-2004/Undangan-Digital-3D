@@ -47,6 +47,13 @@ body.playing #tc{display:flex}
 #tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;flex-direction:column;gap:7px;align-items:flex-end}
 #trRow{display:flex;gap:7px;align-items:center}
 #bHud.on{opacity:1;background:rgba(201,162,75,.6)}
+#trMore .ib.on{background:rgba(63,230,255,.22);color:#9ff0ff}
+#physKey{position:fixed;left:50%;bottom:max(46px,calc(var(--sab) + 36px));transform:translateX(-50%);z-index:4;display:none;font-size:11px;font-weight:600;white-space:normal;text-align:center;max-width:94vw;line-height:1.7}
+body.playing.physOn #physKey{display:block}
+body:is(.cine,.talking,.uihide) #physKey{display:none!important}
+#physKey i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 0;vertical-align:-1px}
+#physKey span{display:inline-block;margin:0 5px}
+@media (pointer:coarse){#physKey{left:max(8px,var(--sal));top:42%;bottom:auto;transform:translateY(-50%);max-width:130px;border-radius:14px;padding:8px 11px;text-align:left;line-height:1.85}#physKey span{display:block;margin:0}}
 /* tombol mata: sembunyikan peta, misi, nama tempat, dan tulisan di bawah jam */
 body.hudhide :is(#mini,#chapPill,#objPill,#itemPill,#cdown){display:none!important}
 /* tombol ⋯ membuka popup melayang berisi tombol-tombol (ikon + nama), muncul di bawah tombol ⋯ dan tombol mata */
@@ -357,12 +364,14 @@ setTimeout(function(){if(!document.body.classList.contains('booted'))window.__bo
     <button class="ib" id="bCard" data-lbl="Kartu undangan" aria-label="Kartu undangan" data-ico="card"></button>
     <button class="ib" id="bSnd" data-lbl="Suara" aria-label="Suara" data-ico="spk"></button>
     <button class="ib" id="bFs" data-lbl="Layar penuh" aria-label="Layar penuh" data-ico="fs"></button>
+    <button class="ib" id="bPhys" data-lbl="Garis fisika" aria-label="Tampilkan garis fisika 3D" aria-pressed="false" data-ico="wire"></button>
     <button class="ib" id="bUI" data-lbl="Sembunyikan tombol" aria-label="Sembunyikan tombol" data-ico="grid"></button>
   </div>
 </div>
 <div id="prompt" class="pill"><span class="key">E</span><span id="ptxt"></span></div>
 <div id="toast" class="pill"></div>
-<div id="hintKeys" class="pill">WASD / panah: jalan · Shift: lari · Spasi: lompat · E: bicara / aksi · seret mouse: putar kamera · Q R: putar</div>
+<div id="physKey" class="pill"><span><i style="background:#ff4d4d"></i>padat</span><span><i style="background:#38e060"></i>bisa dipijak</span><span><i style="background:#ffa63a"></i>NPC</span><span><i style="background:#ffe14a"></i>hewan</span><span><i style="background:#3fe6ff"></i>pemain</span><span><i style="background:#5b8cff"></i>batas</span><span><i style="background:#c070ff"></i>kursi</span><span><i style="background:#ff4fd8"></i>pintu</span></div>
+<div id="hintKeys" class="pill">WASD / panah: jalan · Shift: lari · Spasi: lompat · E: bicara / aksi · seret mouse: putar kamera · Q R: putar · P: garis fisika</div>
 <div id="joyHint"></div><div id="joyBase"></div><div id="joyKnob"></div>
 <button class="btn show" id="btnAct" aria-label="Aksi"><span data-ico="hand"></span><small>Aksi</small></button>
 <button class="btn show" id="btnJump" aria-label="Lompat"><span data-ico="jump"></span></button>
