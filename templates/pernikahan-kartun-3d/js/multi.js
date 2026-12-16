@@ -207,6 +207,16 @@
     sock.onerror = () => { };
   }
 
+  /* tanpa room: berhenti menyambung, sembunyikan tombol ruang tamu, dunia tetap bisa dijelajahi sendirian */
+  function goSolo(msg) {
+    stopped = true; joined = false; room = null; wantRoom = ''; clearTimeout(reconnectT);
+    clearRemotes(); players.clear(); clearSeats(); refreshUI();
+    const b = $('bChat'); if (b) b.style.display = 'none';
+    const f = $('chatFeed'); if (f) f.textContent = '';
+    if (msg) W.toast(msg, 3.6);
+    if (ws) { try { ws.close(); } catch (e) { } }
+  }
+
   function handle(m) {
     switch (m.t) {
       case 'welcome':
@@ -245,8 +255,13 @@
       }
       case 'wave': { const r = remotes.get(m.id); if (r) r.wave = 1.8; break; }
       case 'err':
-        if (m.code === 'full') { joined = false; room = null; refreshUI(); W.toast(m.m, 3); wantRoom = ''; clearTimeout(reconnectT); reconnectT = setTimeout(() => send({ t: 'join', inv: SLUG, room: '', name: W.guest, look: W.lookIdx || 0, scene: sceneId() }), 30000); }
-        else if (m.code === 'disabled' || m.code === 'notfound') { stopped = true; joined = false; refreshUI(); if (ws) ws.close(); }
+        /* Room penuh (atau tidak ditemukan): coba satu kali room mana pun yang masih ada tempat; kalau semuanya penuh, JANGAN pakai room:
+           kamu bermain sendiri (tidak terhubung ke tamu lain) dan tidak mencoba menyambung lagi. */
+        if (m.code === 'full' || (m.code === 'notfound' && wantRoom)) {
+          if (wantRoom) { wantRoom = ''; send({ t: 'join', inv: SLUG, room: '', name: W.guest, look: W.lookIdx || 0, scene: sceneId() }); }
+          else goSolo(m.code === 'full' ? 'Semua ruang tamu penuh, jadi kamu menjelajah sendiri.' : '');
+        }
+        else if (m.code === 'disabled' || m.code === 'notfound') goSolo('');
         else W.toast(m.m, 2.4);
         break;
       case 'kicked': stopped = true; W.toast(m.m || 'Kamu dikeluarkan dari ruang.', 3.5); if (ws) ws.close(); break;
