@@ -44,7 +44,9 @@ body.playing #tc{display:flex}
 #clock{font-size:14px;display:flex;gap:7px;align-items:center}
 #clock i{font-style:normal;opacity:.75;font-weight:500;font-size:11.5px}
 #cdown{font-size:11px;font-weight:500;color:#f2e6c9;padding:3px 10px}
-#tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;flex-direction:column;gap:7px;align-items:flex-end}
+#tr{position:fixed;right:max(10px,var(--sar));top:max(10px,var(--sat));z-index:6;display:none;flex-direction:row;gap:7px;align-items:center}
+/* satu baris, kiri ke kanan: mata, mikrofon, pesan, titik tiga (menu) */
+#tr>#bHud{order:1}#tr>#bMic{order:2}#tr>#bChat{order:3}#tr>#trRow{order:4}
 #trRow{display:flex;gap:7px;align-items:center}
 #bHud.on{opacity:1;background:rgba(201,162,75,.6)}
 #trMore .ib.on{background:rgba(63,230,255,.22);color:#9ff0ff}
@@ -119,9 +121,10 @@ body:is(.cine,.talking) :is(#tl,#tc,#tr,#mini,#btnAct,#btnJump,#joyBase,#joyKnob
   #objPill{margin-top:28px}   /* jam di tengah atas: pill misi turun supaya tidak menutupi tulisan Hari-H */
   #clock i{display:none}
   #cdown .full{display:none}#cdown .short{display:inline}
-  #mini{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 90px + var(--trx,0px))}   /* --trx: tinggi tombol tambahan di kolom kanan (ruang tamu, mikrofon), diisi multi.js */
+  #mini{left:auto;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 58px)}
 }
-@media (max-height:520px){#mini{width:76px;height:76px;top:calc(max(10px,var(--sat)) + 90px + var(--trx,0px))}}
+@media (max-width:420px){#tr{gap:4px}#tr>.ib{width:30px;height:30px;border-radius:10px}#tr .ib.sm{width:28px;height:28px}#tr>.ib svg{width:18px;height:18px}}   /* HP sempit: satu baris tombol tidak menabrak jam di tengah */
+@media (max-height:520px){#mini{width:76px;height:76px;top:calc(max(10px,var(--sat)) + 58px)}}
 #hintKeys{position:fixed;left:50%;bottom:max(10px,var(--sab));transform:translateX(-50%);z-index:3;font-size:11px;font-weight:500;opacity:.8;display:none;max-width:90vw;text-align:center;white-space:normal}
 body.playing.fine #hintKeys{display:block}
 body.uihide #hintKeys{display:none!important}
