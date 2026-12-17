@@ -769,7 +769,7 @@ W.scenes.falls={
       foam.position.set(0,0.06,FZ+1.2);foam.scale.set(1.3,1,0.9);foam.userData.dyn=true;foam.renderOrder=5;S.g.add(foam);
       let acc=0;
       S.ups.push((dt,S0)=>{foam.material.opacity=0.55+0.15*Math.sin(S0.t*3);foam.scale.x=1.3+0.08*Math.sin(S0.t*2.1);
-        acc+=dt*26;while(acc>1){acc--;W.emit(0,rnd(-3,3),0.4,FZ+rnd(0.2,2.2),rnd(-.5,.5),rnd(0.9,2.1),rnd(0.3,1.1),rnd(1.3,2.3),rnd(1.3,2.4),'#ffffff',{a:0.42,g:-0.35,grow:1.7});}});
+        acc+=dt*22;while(acc>1){acc--;W.emit(0,rnd(-3,3),0.4,FZ+rnd(0.2,2.2),rnd(-.5,.5),rnd(0.9,2.1),rnd(0.3,1.1),rnd(1.3,2.3),rnd(1.3,2.4),'#ffffff',{a:0.26,g:-0.35,grow:1.5});}});   /* kabut percik lebih tipis: karakter di depan tirai tidak memutih/kabur */
       const cols=['#ff6b6b','#ffb066','#ffe27a','#8fe08f','#6ec3ff','#a98aff'];
       cols.forEach((c,i)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(11.5-i*0.34,0.17,5,44,Math.PI),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.2,depthWrite:false,fog:false}));m.position.set(3,0.4,FZ+1);m.userData.dyn=true;S.g.add(m);});}
     /* ---------- batu loncat (barat kolam): tangga alami landai, tepi curam ke air ---------- */
