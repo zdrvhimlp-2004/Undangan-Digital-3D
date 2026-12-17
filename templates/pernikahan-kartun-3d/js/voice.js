@@ -217,7 +217,7 @@
     {
       const show = micOn && self.speaking && S && W.cam.fpK < 0.5 && W.started;
       if (show && !self.ind) self.ind = makeIndicator();
-      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 3.0, pz); self.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 2.95, pz); self.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
     }
     peers.forEach(p => {
       const r = M.remotes.get(p.id);
@@ -236,7 +236,7 @@
       }
       const show = here && p.speaking && r.mesh && r.mesh.visible;
       if (show && !p.ind) p.ind = makeIndicator();
-      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 2.98, r.z); p.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
     });
   }
 

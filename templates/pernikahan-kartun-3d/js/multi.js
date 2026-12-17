@@ -378,7 +378,7 @@
       if (r.bubble) {
         r.bubT -= dt;
         if (r.bubT <= 0) dropBubble(r);
-        else { r.bubble.visible = !W.cine; r.bubble.position.set(r.x, r.y + 3.35 + r.bubble.scale.y / 2, r.z); }
+        else { r.bubble.visible = !W.cine; r.bubble.position.set(r.x, r.y + 3.55 + r.bubble.scale.y / 2, r.z); }
       }
     });
   }
