@@ -719,7 +719,7 @@ W.scenes.falls={
     };
     S.waterY=0;S.waterAt=(x,z)=>S.H(x,z)<-0.05&&z>FZ-1.5?0:null;S.inWater=(x,z)=>S.waterAt(x,z)!=null;
     S.floorKind=(x,z)=>S.waterAt(x,z)!=null?'water':(Math.abs(x+19)<3&&Math.abs(z-PO.z)<3.4?'rock':'grass');
-    S.bounds={x0:-46,x1:46,z0:-45.5,z1:48};S.fog={near:60,far:200};
+    S.bounds={x0:-46,x1:46,z0:-43.4,z1:48};S.fog={near:60,far:200};   /* z0: berhenti tepat di depan tirai air terjun (tidak bisa masuk ke dalam tirai / memanjat kaki tebing) */
     S.amb=[{name:'fall',x:0,z:FZ,R:60,every:[0.8,1.0]},{name:'lap',x:0,z:PO.z,R:30,every:[1.8,3.4]},{name:'creak',x:-30,z:30,R:20,every:[5,10]}];
     S.petals=['#ffffff','#fff2c4','#fbd5df'];
     const cSand=new THREE.Color('#e3d3a2'),cBed=new THREE.Color('#3f7f93'),cRock=new THREE.Color('#8a867f'),cRock2=new THREE.Color('#6f7c70');
@@ -750,7 +750,11 @@ W.scenes.falls={
     for(let i=0;i<3;i++)W.addMob(S,{kind:'duck',variant:i%2,x:PO.x+4,z:PO.z+6,cx:PO.x,cz:PO.z+4,hx:PO.x,hz:PO.z+4,r:3+i*2.4,water:0,shadow:0.4});
     /* ---------- air terjun: lembaran air mengikuti lereng tebing, tekstur mengalir turun ---------- */
     {const rows=18,cols=8,zA=FZ-6,zB=FZ+0.4,pos=[],uv=[],idx=[];
-      for(let r=0;r<=rows;r++){const z=zA+(zB-zA)*r/rows;for(let c=0;c<=cols;c++){const x=-3.5+7*c/cols;pos.push(x,Math.max(S.H(x,z)+0.34,0.02),z);uv.push(c/cols,r/rows*3);}}
+      for(let r=0;r<=rows;r++){const z=zA+(zB-zA)*r/rows;for(let c=0;c<=cols;c++){const x=-3.5+7*c/cols;
+          /* digeser 0,55 m menjauhi permukaan tebing SEARAH NORMALNYA (bukan hanya ke atas): di lereng yang hampir tegak, geseran ke atas
+             membuat lembaran tertanam di balik tebing sehingga tampak terpotong-potong */
+          const gx=(S.H(x+0.15,z)-S.H(x-0.15,z))/0.3,gz=(S.H(x,z+0.15)-S.H(x,z-0.15))/0.3,nl=Math.hypot(gx,1,gz),y0=S.H(x,z);
+          pos.push(x-gx/nl*0.55,Math.max(y0+0.55/nl,0.02),z-gz/nl*0.55);uv.push(c/cols,r/rows*3);}}
       for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const a=r*(cols+1)+c,b=a+1,d=a+cols+1,e=d+1;idx.push(a,d,b,b,d,e);}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uv),2));g.setIndex(idx);g.computeVertexNormals();
       const tx=canvasTex(64,256,(x,w,h)=>{
