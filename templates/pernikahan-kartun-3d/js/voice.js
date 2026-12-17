@@ -46,18 +46,19 @@
     x.fillStyle = 'rgba(255,255,255,.97)'; x.strokeStyle = 'rgba(36,26,46,.92)'; x.lineWidth = 6;
     x.beginPath(); x.arc(64, 62, 52, 0, 6.2832); x.fill(); x.stroke();
     x.beginPath(); x.moveTo(50, 108); x.lineTo(64, 122); x.lineTo(78, 108); x.fill();   /* ekor balon */
-    x.strokeStyle = '#141018'; x.fillStyle = '#141018'; x.lineWidth = 7; x.lineCap = 'round';
+    x.save(); x.translate(64, 60); x.scale(0.62, 0.62); x.translate(-64, -58);   /* lingkaran tetap besar; mikrofon di dalamnya diperkecil */
+    x.strokeStyle = '#141018'; x.fillStyle = '#141018'; x.lineWidth = 8; x.lineCap = 'round';
     x.beginPath(); x.roundRect ? x.roundRect(52, 28, 24, 44, 12) : x.rect(52, 28, 24, 44); x.fill();                 /* badan mikrofon */
     x.beginPath(); x.arc(64, 58, 21, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke();                                    /* penyangga */
     x.beginPath(); x.moveTo(64, 80); x.lineTo(64, 92); x.moveTo(52, 92); x.lineTo(76, 92); x.stroke();               /* tiang + dasar */
-    x.lineWidth = 5; x.beginPath(); x.arc(64, 50, 40, -0.42, 0.42); x.stroke(); x.beginPath(); x.arc(64, 50, 40, Math.PI - 0.42, Math.PI + 0.42); x.stroke();   /* gelombang suara kiri-kanan */
+    x.lineWidth = 5; x.beginPath(); x.arc(64, 50, 40, -0.42, 0.42); x.stroke(); x.beginPath(); x.arc(64, 50, 40, Math.PI - 0.42, Math.PI + 0.42); x.stroke(); x.restore();   /* gelombang suara kiri-kanan */
     iconTex = new THREE.CanvasTexture(c);
     return iconTex;
   }
   const THREE = W.THREE;
   function makeIndicator() {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(), depthTest: false, transparent: true, fog: false }));
-    sp.scale.set(0.58, 0.58, 1); sp.renderOrder = 23; sp.visible = false; W.scene.add(sp); return sp;
+    sp.scale.set(0.95, 0.95, 1); sp.renderOrder = 23; sp.visible = false; W.scene.add(sp); return sp;
   }
   function dropIndicator(o) { if (o.ind) { W.scene.remove(o.ind); o.ind.material.dispose(); o.ind = null; } }
 
@@ -216,7 +217,7 @@
     {
       const show = micOn && self.speaking && S && W.cam.fpK < 0.5 && W.started;
       if (show && !self.ind) self.ind = makeIndicator();
-      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 3.0, pz); self.ind.scale.set(0.58 * pulse, 0.58 * pulse, 1); } }
+      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 3.0, pz); self.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
     }
     peers.forEach(p => {
       const r = M.remotes.get(p.id);
@@ -235,7 +236,7 @@
       }
       const show = here && p.speaking && r.mesh && r.mesh.visible;
       if (show && !p.ind) p.ind = makeIndicator();
-      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.58 * pulse, 0.58 * pulse, 1); } }
+      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
     });
   }
 
