@@ -201,7 +201,7 @@
     sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } handle(m); };
     sock.onclose = () => {
       if (sock !== ws) return;
-      joined = false; clearRemotes(); players.clear(); clearSeats(); refreshUI();
+      joined = false; clearRemotes(); players.clear(); clearSeats(); refreshUI(); emit({ t: '_close' });
       if (!stopped) reconnectT = setTimeout(connect, Math.min(15000, 1000 * Math.pow(2, retry++)));
     };
     sock.onerror = () => { };
@@ -217,7 +217,11 @@
     if (ws) { try { ws.close(); } catch (e) { } }
   }
 
-  function handle(m) {
+  /* pendengar pesan server untuk modul lain (voice.js) */
+  const listeners = [];
+  function emit(m) { for (const f of listeners) { try { f(m); } catch (e) { } } }
+  function handle(m) { handle0(m); emit(m); }
+  function handle0(m) {
     switch (m.t) {
       case 'welcome':
         me = m.you; room = m.room; chatOn = !!m.chat; chatMax = m.chatMax || 140; joined = true; wantRoom = m.room.id;
@@ -382,6 +386,8 @@
   /* ============================================================= mulai */
   function start() {
     injectUI();
+    /* API untuk modul lain (obrolan suara) */
+    W.multi = { send, on: f => listeners.push(f), me: () => me, joined: () => joined, active: () => !!(room && room.active && joined), players, remotes, scene: () => sceneId(), stopped: () => stopped };
     W.afterUpdate = update;
     W.onSeat = s => send(s ? { t: 'sit', seat: s.id } : { t: 'stand' });
     const timer = setInterval(() => {

@@ -88,6 +88,13 @@ Setiap undangan punya satu atau lebih room. Tamu otomatis masuk ke room pertama 
 | Buat room otomatis | bila semua room penuh dibuatkan room baru (sampai batas jumlah room); room otomatis dihapus saat kosong |
 | Obrolan | mati = tamu hanya saling melihat |
 | Panjang pesan | batas karakter per pesan |
+| **Obrolan suara** | bawaan **mati**. Bila dinyalakan, tamu bisa bicara lewat mikrofon: makin dekat karakternya makin keras, makin jauh makin pelan, dan ikon mikrofon muncul di atas kepala yang sedang bicara. Bisa diatur per undangan, saat membuat undangan dari template, dan sebagai bawaan (Pengaturan › Bawaan room) |
+
+**Obrolan suara** memakai WebRTC: audio mengalir langsung antar-peramban (P2P) dan `server.js` hanya meneruskan pesan sinyal
+(`{t:'rtc', to, d}`), sehingga hampir tidak menambah beban server. Syarat dan batasan: tamu perlu **HTTPS** (atau localhost) dan izin mikrofon;
+bentuknya mesh (tiap tamu terhubung ke tiap tamu lain, maksimal 12 sambungan per tamu), jadi paling pas untuk room kecil
+(sekitar 12 tamu, atur *Maksimal tamu*); tanpa server TURN sebagian jaringan (NAT ketat, jaringan kantor) tidak bisa saling terhubung. Server TURN sendiri
+bisa dipasang lewat `multi.ice` di `config.js` template.
 
 Admin juga bisa menambah, mengganti nama, mengubah min/maks, dan menutup room tertentu, melihat tamu yang sedang
 online, dan mengeluarkan tamu. Menurunkan maksimal di bawah jumlah tamu saat ini tidak mengeluarkan siapa pun;
@@ -104,7 +111,7 @@ memakai room (`demo-<id-template>`), jadi pengunjung demo bisa saling bertemu. A
 | | |
 |---|---|
 | `GET /api/katalog` | `{whatsapp, templates[], contoh[]}`: dipakai landing page |
-| `GET /api/rooms/<slug>` | `{enabled, chat, chatMax, rooms:[{id,name,n,min,max,active,full}]}` |
+| `GET /api/rooms/<slug>` | `{enabled, chat, chatMax, voice, rooms:[{id,name,n,min,max,active,full}]}` |
 | `WS /ws` | protokol room di bawah |
 
 ### Protokol WebSocket (JSON)

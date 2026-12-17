@@ -107,6 +107,7 @@ Menu (ikon ☰) memuat kartu undangan dan pengaturan suara alam, efek suara, ser
 | Lewati dialog | Esc | tombol "Lewati" |
 | Sembunyikan tombol | H | ikon kotak-kotak |
 | Garis fisika (debug) | P | tombol ⋯ > **Garis fisika** |
+| Mikrofon (bila obrolan suara aktif) | V | tombol mikrofon |
 
 ## Fisika dan tombol "Garis fisika"
 
@@ -155,6 +156,12 @@ dengan `await say(npc, '...')` dan `await W.choose([...])`. Tampilan baru ditamb
 (dengan nama dan gelembung ucapan) di scene yang sama, ada tombol obrolan di kanan atas (atau tekan `T`), tombol
 lambaikan tangan, pindah ruang, dan salin tautan ruang (`?room=ID`). Jumlah minimal dan maksimal tamu diatur di admin.
 Di hosting statis (tanpa `server.js`) modul ini otomatis diam dan undangan berjalan seperti biasa.
+
+**Obrolan suara** (`js/voice.js`, bawaan **mati**; admin menyalakannya per undangan, saat membuat undangan dari template, atau lewat bawaan room).
+Bila aktif muncul tombol mikrofon di kanan atas (atau tekan `V`). Suara tamu lain makin keras bila karakternya makin dekat: penuh sampai 2,5 m,
+makin pelan di atasnya, hilang di 30 m, dan sunyi bila beda tempat; arahnya ikut kiri/kanan terhadap kamera. Orang yang sedang bicara diberi ikon
+mikrofon kecil di atas kepalanya. Tamu tetap bisa mendengar walau mikrofonnya mati. Butuh HTTPS dan izin mikrofon. Server TURN opsional lewat
+`multi: { ice: [ ... ] }` di `config.js` (lihat komentar di atas `voice.js`).
 
 ## Catatan
 

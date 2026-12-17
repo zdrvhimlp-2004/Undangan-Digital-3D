@@ -49,7 +49,7 @@ const ROOM_LIMIT = 200;           // batas keras kapasitas satu room
 const CHAT_HISTORY = 40;
 const TICK_MS = 100;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const WS_MAX_PAYLOAD = 4096;
+const WS_MAX_PAYLOAD = 8192;   // cukup untuk SDP WebRTC (obrolan suara)
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const now = () => Date.now();
 
@@ -92,7 +92,7 @@ function rmrf(p) { try { fs.rmSync(p, { recursive: true, force: true }); } catch
 /* ====================================================================
  *  DATA (JSON di disk)
  * ==================================================================== */
-const ROOM_DEFAULTS = { enabled: true, min: 1, max: 20, chat: true, chatMax: 140, autoCreate: true, maxRooms: 10 };
+const ROOM_DEFAULTS = { enabled: true, min: 1, max: 20, chat: true, chatMax: 140, autoCreate: true, maxRooms: 10, voice: false };   // voice = obrolan suara (WebRTC), bawaan MATI
 
 function normRoomCfg(c, base) {
   const b = Object.assign({}, ROOM_DEFAULTS, base || {});
@@ -103,6 +103,7 @@ function normRoomCfg(c, base) {
     enabled: c.enabled != null ? !!c.enabled : !!b.enabled,
     min, max,
     chat: c.chat != null ? !!c.chat : !!b.chat,
+    voice: c.voice != null ? !!c.voice : !!b.voice,
     chatMax: num(c.chatMax != null ? c.chatMax : b.chatMax, 20, 400, b.chatMax),
     autoCreate: c.autoCreate != null ? !!c.autoCreate : !!b.autoCreate,
     maxRooms: num(c.maxRooms != null ? c.maxRooms : b.maxRooms, 1, 100, b.maxRooms)
@@ -367,7 +368,7 @@ function broadcastState(slug, id) {
   const room = liveRoom(slug, id), def = roomDef(slug, id);
   if (!room || !def) return;
   const inv = DB.invitations[slug];
-  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && inv.roomCfg.chat) }, roomState(slug, def)));
+  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && inv.roomCfg.chat), voice: !!(inv && inv.roomCfg.voice) }, roomState(slug, def)));
 }
 function pickRoom(slug, inv, wantId) {
   const defs = ensureRooms(slug);
@@ -440,7 +441,7 @@ function onJoin(ws, msg) {
   ws.player = p;
   room.players.set(p.id, p);
   ws.send(JSON.stringify({
-    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax,
+    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax, voice: !!inv.roomCfg.voice,
     room: roomState(slug, def),
     players: [...room.players.values()].filter(o => o.id !== p.id).map(pubPlayer),
     seats: room.seats ? [...room.seats.entries()] : [],
@@ -454,13 +455,27 @@ function onJoin(ws, msg) {
 function onMessage(ws, str) {
   if (str.length > WS_MAX_PAYLOAD) return ws.terminate();
   const t = now();
-  ws.bucket = Math.min(60, (ws.bucket == null ? 60 : ws.bucket) + (t - (ws.bucketT || t)) / 1000 * 30);
-  ws.bucketT = t;
-  if (--ws.bucket < 0) return ws.terminate();   // spam
   let msg; try { msg = JSON.parse(str); } catch (e) { return; }
   if (!msg || typeof msg !== 'object') return;
+  if (msg.t === 'rtc') {   // sinyal WebRTC (obrolan suara): ember sendiri, karena satu tamu baru bisa mengirim puluhan offer/ICE sekaligus
+    ws.rtcTok = Math.min(300, (ws.rtcTok == null ? 300 : ws.rtcTok) + (t - (ws.rtcT || t)) / 1000 * 80); ws.rtcT = t;
+    if (--ws.rtcTok < 0) return;   // lewat batas: buang saja
+  } else {
+    ws.bucket = Math.min(60, (ws.bucket == null ? 60 : ws.bucket) + (t - (ws.bucketT || t)) / 1000 * 30);
+    ws.bucketT = t;
+    if (--ws.bucket < 0) return ws.terminate();   // spam
+  }
   const p = ws.player;
   switch (msg.t) {
+    case 'rtc': {   // perantara sinyal antar-tamu dalam satu room; audio sendiri mengalir langsung antar peramban (P2P), tidak lewat server
+      if (!p || !p.joined) return;
+      const inv = DB.invitations[p.room.slug];
+      if (!inv || !inv.roomCfg.voice) return;
+      const to = p.room.players.get(Number(msg.to));
+      if (!to || to === p || !to.joined || !msg.d || typeof msg.d !== 'object') return;
+      to.ws.send(JSON.stringify({ t: 'rtc', from: p.id, d: msg.d }));
+      return;
+    }
     case 'join': return onJoin(ws, msg);
     case 'ping': return ws.send('{"t":"pong"}');
     case 'pos': {
@@ -768,7 +783,7 @@ function apiPublic(req, res, u) {
     if (!inv) return json(res, 404, { ok: false, error: 'Undangan tidak ditemukan.' }, CORS);
     const c = inv.roomCfg;
     const rooms = c.enabled ? ensureRooms(inv.slug).map(d => roomState(inv.slug, d)) : [];
-    return json(res, 200, { ok: true, slug: inv.slug, title: inv.title, enabled: c.enabled, chat: c.chat, chatMax: c.chatMax, rooms }, CORS);
+    return json(res, 200, { ok: true, slug: inv.slug, title: inv.title, enabled: c.enabled, chat: c.chat, chatMax: c.chatMax, voice: !!c.voice, rooms }, CORS);
   }
   return json(res, 404, { ok: false, error: 'Endpoint tidak ditemukan.' }, CORS);
 }
@@ -941,7 +956,7 @@ async function apiAdmin(req, res, u) {
       if (tpl.hasConfig && b.data && typeof b.data === 'object') fs.writeFileSync(path.join(tmp, 'config.js'), configJs(b.data, cleanText(b.title || slug, 80)));
       fs.renameSync(tmp, inviteDir(slug));
     } finally { rmrf(tmp); }
-    const inv = newInvitation(slug, b.title, tpl.id, { showOnLanding: !!b.showOnLanding });
+    const inv = newInvitation(slug, b.title, tpl.id, { showOnLanding: !!b.showOnLanding, roomCfg: normRoomCfg({ voice: b.voice == null ? undefined : b.voice === true }, DB.defaults) });   // obrolan suara: ikut bawaan (bawaan awal: mati)
     return json(res, 200, { ok: true, invitation: invAdmin(inv) });
   }
   if (p === '/invitations/upload' && method === 'POST') {     // dari ZIP

@@ -741,6 +741,7 @@ function dlgNew(tplId) {
   const title = h('input', { type: 'text', placeholder: 'mis. Budi & Siti' });
   const slug = h('input', { type: 'text', placeholder: 'budi-siti' });
   const land = h('input', { type: 'checkbox' });
+  const voice = h('input', { type: 'checkbox', checked: !!(S.defaults && S.defaults.voice) });   // obrolan suara: bawaan mati (ikut Pengaturan > Bawaan room)
   const holder = h('div');
   const err = h('div', { class: 'err' });
   const save = h('button', { class: 'btn gold', onclick: act(async () => {
@@ -748,7 +749,7 @@ function dlgNew(tplId) {
     if (!valid) throw new Error('Perbaiki JSON terlebih dahulu.');
     save.disabled = true;
     try {
-      const r = await api('POST', '/invitations', { slug: slug.value, title: title.value, template: sel.value, data, showOnLanding: land.checked });
+      const r = await api('POST', '/invitations', { slug: slug.value, title: title.value, template: sel.value, data, showOnLanding: land.checked, voice: voice.checked });
       close(); toast('Undangan dibuat: ' + r.invitation.url); await load(); detail = r.invitation.slug; tab = 'inv'; render();
     } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
   }) }, 'Buat undangan');
@@ -767,6 +768,7 @@ function dlgNew(tplId) {
       h('label', { class: 'f' }, 'Template'), sel,
       h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul (untuk daftar admin)'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
       h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
+      h('label', { class: 'chk' }, voice, 'Aktifkan obrolan suara antar-tamu (bawaan: mati)'),
       h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
       holder, err),
     [h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save]);
@@ -970,7 +972,7 @@ function toggleBtn(set, key, body) {
 function paneRoom(b, inv) {
   const c = inv.roomCfg;
   const f = {
-    enabled: h('input', { type: 'checkbox', checked: c.enabled }), chat: h('input', { type: 'checkbox', checked: c.chat }), auto: h('input', { type: 'checkbox', checked: c.autoCreate }),
+    enabled: h('input', { type: 'checkbox', checked: c.enabled }), chat: h('input', { type: 'checkbox', checked: c.chat }), voice: h('input', { type: 'checkbox', checked: !!c.voice }), auto: h('input', { type: 'checkbox', checked: c.autoCreate }),
     min: h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: c.min }), max: h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: c.max }),
     chatMax: h('input', { type: 'number', min: 20, max: 400, value: c.chatMax }), maxRooms: h('input', { type: 'number', min: 1, max: 100, value: c.maxRooms }),
     apply: h('input', { type: 'checkbox', checked: true })
@@ -987,9 +989,11 @@ function paneRoom(b, inv) {
     h('label', { class: 'chk' }, f.auto, 'Buat room baru otomatis bila semua room penuh'),
     h('label', { class: 'chk' }, f.chat, 'Izinkan obrolan teks (bila mati, tamu hanya saling melihat)'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Panjang maksimal pesan'), f.chatMax)),
+    h('label', { class: 'chk' }, f.voice, 'Aktifkan obrolan suara (suara makin keras bila makin dekat)'),
+    h('div', { class: 'sub', style: 'margin:-2px 0 6px 26px' }, 'Tamu saling bicara lewat mikrofon: makin dekat karakternya makin keras, makin jauh makin pelan. Butuh HTTPS dan izin mikrofon; suara langsung antar-peramban (P2P), paling pas untuk room kecil (sekitar 12 tamu). Bawaan: mati.'),
     h('label', { class: 'chk' }, f.apply, 'Terapkan min/maks ini ke semua room yang sudah ada'),
     h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: act(async () => {
-      await api('PUT', '/invitations/' + inv.slug, { applyToRooms: f.apply.checked, roomCfg: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } });
+      await api('PUT', '/invitations/' + inv.slug, { applyToRooms: f.apply.checked, roomCfg: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, voice: f.voice.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } });
       toast('Pengaturan room disimpan.'); await load(); render();
     }) }, 'Simpan pengaturan')));
   b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Pengaturan room'), h('span', { class: 'sp' }), toggleBtn(cfgOpen, inv.slug, cfgBody)), cfgBody));
@@ -1078,7 +1082,7 @@ function viewSettings(v) {
   const wa = h('input', { type: 'text', value: S.settings.whatsapp });
   const d = S.defaults;
   const f = { min: h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: d.min }), max: h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: d.max }),
-    chat: h('input', { type: 'checkbox', checked: d.chat }), auto: h('input', { type: 'checkbox', checked: d.autoCreate }), enabled: h('input', { type: 'checkbox', checked: d.enabled }),
+    chat: h('input', { type: 'checkbox', checked: d.chat }), voice: h('input', { type: 'checkbox', checked: !!d.voice }), auto: h('input', { type: 'checkbox', checked: d.autoCreate }), enabled: h('input', { type: 'checkbox', checked: d.enabled }),
     maxRooms: h('input', { type: 'number', min: 1, max: 100, value: d.maxRooms }), chatMax: h('input', { type: 'number', min: 20, max: 400, value: d.chatMax }) };
   v.appendChild(h('h2', { style: 'font-family:var(--disp);margin-bottom:12px' }, 'Pengaturan'));
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Kontak penjual (landing page)'), h('div', { class: 'sub' }, 'Nomor WhatsApp untuk tombol "Hubungi penjual".'),
@@ -1089,7 +1093,8 @@ function viewSettings(v) {
     h('div', { class: 'three' }, h('div', null, h('label', { class: 'f' }, 'Minimal tamu'), f.min), h('div', null, h('label', { class: 'f' }, 'Maksimal tamu'), f.max), h('div', null, h('label', { class: 'f' }, 'Maks. jumlah room'), f.maxRooms)),
     h('label', { class: 'chk' }, f.auto, 'Buat room baru otomatis bila penuh'), h('label', { class: 'chk' }, f.chat, 'Izinkan obrolan teks'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Panjang maksimal pesan'), f.chatMax)),
-    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { defaults: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } }); S.defaults = r.defaults; toast('Bawaan disimpan.'); }) }, 'Simpan'))));
+    h('label', { class: 'chk' }, f.voice, 'Aktifkan obrolan suara untuk undangan baru (bawaan: mati)'),
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { defaults: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, voice: f.voice.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } }); S.defaults = r.defaults; toast('Bawaan disimpan.'); }) }, 'Simpan'))));
   const op = h('input', { type: 'password', autocomplete: 'current-password' }), np = h('input', { type: 'password', autocomplete: 'new-password' });
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Ganti password admin'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Password lama'), op), h('div', null, h('label', { class: 'f' }, 'Password baru (min. 8 karakter)'), np)),

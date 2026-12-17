@@ -1,0 +1,259 @@
+/* =====================================================================
+   voice.js — obrolan suara antar-tamu (WebRTC), volume mengikuti jarak
+   ---------------------------------------------------------------------
+   Opsional dan BAWAAN MATI. Hanya aktif bila admin menyalakan "obrolan suara" untuk undangan ini
+   (halaman admin > Undangan > Pengaturan room, atau saat membuat undangan dari template) dan room sedang aktif.
+
+   - Suara mengalir langsung antar-peramban (WebRTC P2P, mesh audio saja); server.js hanya menjadi perantara sinyal.
+   - Makin dekat karakter lain, makin keras suaranya; makin jauh makin pelan, hilang sama sekali di atas FAR meter,
+     dan sunyi bila beda tempat (scene). Arah suara ikut kiri/kanan sesuai posisi karakter terhadap kamera.
+   - Tombol mikrofon di pojok kanan atas (atau tombol V). Saat seseorang bicara, ikon mikrofon kecil muncul di atas kepalanya.
+   - Butuh HTTPS (atau localhost) dan izin mikrofon. Tamu tetap bisa MENDENGAR walau mikrofonnya mati.
+
+   Pengaturan opsional di config.js:
+     multi: { ice: [ { urls: 'stun:stun.l.google.com:19302' },
+                     { urls: 'turn:turn.domainmu.com:3478', username: '...', credential: '...' } ] }
+   Tanpa server TURN, sebagian jaringan (mis. NAT ketat atau jaringan kantor) tidak bisa saling terhubung.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const W = window.W, CFG = window.UNDANGAN || {};
+  if (!W || !window.RTCPeerConnection || location.protocol === 'file:') return;
+  const MC = CFG.multi || {};
+  const ICE = Array.isArray(MC.ice) && MC.ice.length ? MC.ice : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+  const NEAR = 2.5, FAR = 30, MAX_PEERS = 12;    /* penuh sampai NEAR m; hilang di FAR m; maksimal sambungan suara */
+  const SPEAK_ON = 0.03, HOLD_MS = 380;
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  let M = null, voiceOn = false, micOn = false, mic = null, micTrack = null, ctx = null, btn = null;
+  let self = { an: null, src: null, buf: null, speaking: false, last: 0, ind: null };
+  const peers = new Map();   /* id -> {id,pc,sender,init,queue,audio,src,an,gain,pan,buf,speaking,last,ind,lvl} */
+
+  /* ------------------------------------------------------------ audio */
+  function getCtx() {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+    return ctx;
+  }
+  ['pointerdown', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, () => { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); }, { passive: true }));
+
+  /* ---------------------------------------------------- ikon bicara */
+  let iconTex = null;
+  function iconTexture() {
+    if (iconTex) return iconTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(255,255,255,.97)'; x.strokeStyle = 'rgba(36,26,46,.92)'; x.lineWidth = 6;
+    x.beginPath(); x.arc(64, 62, 52, 0, 6.2832); x.fill(); x.stroke();
+    x.beginPath(); x.moveTo(50, 108); x.lineTo(64, 122); x.lineTo(78, 108); x.fill();   /* ekor balon */
+    x.strokeStyle = '#2f9e5a'; x.fillStyle = '#2f9e5a'; x.lineWidth = 7; x.lineCap = 'round';
+    x.beginPath(); x.roundRect ? x.roundRect(52, 28, 24, 44, 12) : x.rect(52, 28, 24, 44); x.fill();                 /* badan mikrofon */
+    x.beginPath(); x.arc(64, 58, 21, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke();                                    /* penyangga */
+    x.beginPath(); x.moveTo(64, 80); x.lineTo(64, 92); x.moveTo(52, 92); x.lineTo(76, 92); x.stroke();               /* tiang + dasar */
+    x.lineWidth = 5; x.beginPath(); x.arc(64, 50, 40, -0.42, 0.42); x.stroke(); x.beginPath(); x.arc(64, 50, 40, Math.PI - 0.42, Math.PI + 0.42); x.stroke();   /* gelombang suara kiri-kanan */
+    iconTex = new THREE.CanvasTexture(c);
+    return iconTex;
+  }
+  const THREE = W.THREE;
+  function makeIndicator() {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(), depthTest: false, transparent: true, fog: false }));
+    sp.scale.set(0.95, 0.95, 1); sp.renderOrder = 23; sp.visible = false; W.scene.add(sp); return sp;
+  }
+  function dropIndicator(o) { if (o.ind) { W.scene.remove(o.ind); o.ind.material.dispose(); o.ind = null; } }
+
+  /* ----------------------------------------------------------- tombol */
+  const ICON_ON = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>';
+  const ICON_OFF = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/><path d="M3 3l18 18"/></svg>';
+  function injectUI() {
+    if (btn) return;
+    const css = document.createElement('style');
+    css.textContent = '#bMic{display:none}body.playing #bMic.avail{display:flex}#bMic.on{background:rgba(47,158,90,.88)}#bMic.on svg{animation:micPulse 1.6s ease-in-out infinite}@keyframes micPulse{50%{transform:scale(1.14)}}';
+    document.head.appendChild(css);
+    btn = document.createElement('button'); btn.className = 'ib'; btn.id = 'bMic'; btn.setAttribute('aria-label', 'Mikrofon (V)'); btn.setAttribute('aria-pressed', 'false'); btn.innerHTML = ICON_OFF;
+    const tr = $('tr'), chat = $('bChat');
+    if (tr) tr.insertBefore(btn, chat ? chat.nextSibling : tr.firstChild);
+    btn.addEventListener('pointerdown', e => e.stopPropagation());
+    btn.addEventListener('click', toggleMic);
+    window.addEventListener('keydown', e => {
+      if (e.code !== 'KeyV' || !voiceOn || !W.started || W.modalOpen || W.scripting || W.busy || W.cine) return;
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      e.preventDefault(); toggleMic();
+    });
+  }
+  function refreshBtn() {
+    if (!btn) return;
+    btn.classList.toggle('avail', voiceOn && M && M.joined());
+    btn.classList.toggle('on', micOn); btn.setAttribute('aria-pressed', micOn ? 'true' : 'false');
+    btn.innerHTML = micOn ? ICON_ON : ICON_OFF;
+    btn.setAttribute('aria-label', micOn ? 'Matikan mikrofon (V)' : 'Nyalakan mikrofon (V)');
+  }
+
+  /* -------------------------------------------------------- mikrofon */
+  async function micEnable() {
+    if (micOn) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { W.toast('Obrolan suara butuh koneksi aman (HTTPS).', 3.2); return; }
+    const c = getCtx(); if (!c) { W.toast('Peramban ini belum mendukung obrolan suara.', 3); return; }
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+    catch (e) { W.toast('Izin mikrofon ditolak. Aktifkan lewat pengaturan peramban untuk bicara.', 3.6); return; }
+    if (!voiceOn) { mic.getTracks().forEach(t => t.stop()); mic = null; return; }
+    micTrack = mic.getAudioTracks()[0]; micOn = true;
+    micTrack.onended = () => micDisable(true);
+    peers.forEach(p => { if (p.sender) p.sender.replaceTrack(micTrack).catch(() => { }); });
+    self.src = c.createMediaStreamSource(mic); self.an = c.createAnalyser(); self.an.fftSize = 512; self.buf = new Uint8Array(self.an.fftSize); self.src.connect(self.an);
+    refreshBtn(); W.toast('Mikrofon menyala. Makin dekat dengan tamu lain, suaramu makin keras.', 2.8);
+  }
+  function micDisable(silent) {
+    if (!micOn && !mic) return;
+    micOn = false;
+    peers.forEach(p => { if (p.sender) p.sender.replaceTrack(null).catch(() => { }); });
+    if (mic) mic.getTracks().forEach(t => t.stop());
+    mic = null; micTrack = null;
+    try { self.src && self.src.disconnect(); } catch (e) { }
+    self.src = self.an = null; self.speaking = false; dropIndicator(self);
+    refreshBtn(); if (!silent) W.toast('Mikrofon dimatikan.', 1.6);
+  }
+  function toggleMic() { if (micOn) micDisable(); else micEnable(); }
+
+  /* ----------------------------------------------------- sambungan P2P */
+  const send = (to, d) => M && M.send({ t: 'rtc', to, d });
+  function newPeer(id, init) {
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const p = { id, pc, sender: null, init, queue: [], remoteSet: false, audio: null, src: null, an: null, gain: null, pan: null, buf: null, speaking: false, last: 0, ind: null };
+    pc.onicecandidate = e => { if (e.candidate) send(id, { c: e.candidate }); };
+    pc.ontrack = e => attachAudio(p, e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]));
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') { if (peers.get(id) === p) closePeer(id); } };
+    peers.set(id, p);
+    return p;
+  }
+  function attachAudio(p, stream) {
+    const c = getCtx(); if (!c || p.src) return;
+    /* Chrome hanya mengalirkan aliran jarak jauh ke WebAudio bila aliran itu juga terpasang pada elemen media (dibisukan) */
+    p.audio = new Audio(); p.audio.srcObject = stream; p.audio.muted = true; p.audio.play().catch(() => { });
+    p.src = c.createMediaStreamSource(stream);
+    p.an = c.createAnalyser(); p.an.fftSize = 512; p.buf = new Uint8Array(p.an.fftSize);
+    p.gain = c.createGain(); p.gain.gain.value = 0;
+    p.pan = c.createStereoPanner ? c.createStereoPanner() : null;
+    p.src.connect(p.an); p.src.connect(p.gain);
+    if (p.pan) { p.gain.connect(p.pan); p.pan.connect(c.destination); } else p.gain.connect(c.destination);
+  }
+  async function connectPeer(id) {   /* kita penawar (id kita lebih besar) */
+    if (peers.has(id) || peers.size >= MAX_PEERS) return;
+    const p = newPeer(id, true);
+    try {
+      const tr = p.pc.addTransceiver('audio', { direction: 'sendrecv' }); p.sender = tr.sender;
+      if (micTrack) tr.sender.replaceTrack(micTrack).catch(() => { });
+      await p.pc.setLocalDescription(await p.pc.createOffer());
+      send(id, { s: { type: p.pc.localDescription.type, sdp: p.pc.localDescription.sdp } });
+    } catch (e) { closePeer(id); }
+  }
+  async function onSignal(from, d) {
+    if (!voiceOn) return;
+    let p = peers.get(from);
+    try {
+      if (d.s) {
+        if (d.s.type === 'offer') {
+          if (!M.players.has(from)) return;
+          if (p) closePeer(from);                               /* sambungan ulang dari tamu yang sama */
+          if (peers.size >= MAX_PEERS) return;
+          p = newPeer(from, false);
+          await p.pc.setRemoteDescription(d.s); p.remoteSet = true;
+          const tr = p.pc.getTransceivers()[0]; if (tr) { p.sender = tr.sender; tr.direction = 'sendrecv'; if (micTrack) tr.sender.replaceTrack(micTrack).catch(() => { }); }
+          await p.pc.setLocalDescription(await p.pc.createAnswer());
+          send(from, { s: { type: p.pc.localDescription.type, sdp: p.pc.localDescription.sdp } });
+          p.queue.splice(0).forEach(c => p.pc.addIceCandidate(c).catch(() => { }));
+        } else if (d.s.type === 'answer' && p && !p.remoteSet) {
+          await p.pc.setRemoteDescription(d.s); p.remoteSet = true;
+          p.queue.splice(0).forEach(c => p.pc.addIceCandidate(c).catch(() => { }));
+        }
+      } else if (d.c && p) {
+        if (p.remoteSet) p.pc.addIceCandidate(d.c).catch(() => { }); else p.queue.push(d.c);
+      }
+    } catch (e) { if (p) closePeer(from); }
+  }
+  function closePeer(id) {
+    const p = peers.get(id); if (!p) return;
+    peers.delete(id);
+    try { p.pc.onicecandidate = p.pc.ontrack = p.pc.onconnectionstatechange = null; p.pc.close(); } catch (e) { }
+    try { p.src && p.src.disconnect(); p.gain && p.gain.disconnect(); p.pan && p.pan.disconnect(); p.an && p.an.disconnect(); } catch (e) { }
+    if (p.audio) { p.audio.srcObject = null; p.audio = null; }
+    dropIndicator(p);
+  }
+  function closeAll() { [...peers.keys()].forEach(closePeer); }
+  /* id lebih kecil = ditunggu menawar; id lebih besar = menawar (tidak pernah dua arah sekaligus). Dijalankan berkala: memulihkan sambungan yang gagal. */
+  function syncPeers() {
+    if (!voiceOn || !M || !M.joined()) return;
+    for (const id of [...peers.keys()]) if (!M.players.has(id)) closePeer(id);
+    for (const id of M.players.keys()) if (id < M.me() && !peers.has(id)) connectPeer(id);
+  }
+  setInterval(syncPeers, 3500);
+
+  function setVoice(on) {
+    on = !!on;
+    if (on === voiceOn) return;
+    voiceOn = on;
+    if (!on) { closeAll(); micDisable(true); W.toast('Obrolan suara dimatikan.', 2); }
+    else { injectUI(); W.toast('Obrolan suara aktif: ketuk ikon mikrofon untuk bicara (tombol V).', 3.2); syncPeers(); }
+    refreshBtn();
+  }
+
+  /* ------------------------------------------- volume menurut jarak, indikator */
+  function level(an, buf) {
+    an.getByteTimeDomainData(buf);
+    let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+    return Math.sqrt(s / buf.length);
+  }
+  let tickT = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!voiceOn || !M) return;
+    const S = W.S, pulse = 1 + 0.09 * Math.sin(now / 1000 * 11);
+    const doTick = now - tickT >= 80; if (doTick) tickT = now;
+    const c = ctx, px = W.pos.x, pz = W.pos.z, right = W.camVec && W.camVec.right;
+    if (doTick && self.an && micOn) {
+      const l = level(self.an, self.buf); if (l > SPEAK_ON) self.last = now; self.speaking = now - self.last < HOLD_MS && self.last > 0;
+    }
+    /* ikon di atas kepala sendiri (disembunyikan saat kamera orang pertama) */
+    {
+      const show = micOn && self.speaking && S && W.cam.fpK < 0.5 && W.started;
+      if (show && !self.ind) self.ind = makeIndicator();
+      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 3.0, pz); self.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+    }
+    peers.forEach(p => {
+      const r = M.remotes.get(p.id);
+      const here = !!(S && r && r.sceneId === S.id && now - (r.seen || 0) < 3000);
+      if (doTick && c && p.gain) {
+        let g = 0, pan = 0;
+        if (here) {
+          const dx = r.x - px, dz = r.z - pz, d = Math.hypot(dx, dz);
+          g = d <= NEAR ? 1 : d >= FAR ? 0 : Math.pow((FAR - d) / (FAR - NEAR), 2);   /* makin jauh makin pelan (kuadrat: terasa alami) */
+          if (right && d > 0.4) pan = clamp((dx * right.x + dz * right.z) / d * Math.min(1, d / 4), -0.85, 0.85);
+        }
+        p.gain.gain.setTargetAtTime(g, c.currentTime, 0.1);
+        if (p.pan) p.pan.pan.setTargetAtTime(pan, c.currentTime, 0.1);
+        p.vol = g;
+        if (p.an) { const l = level(p.an, p.buf); if (l > SPEAK_ON) p.last = now; p.speaking = p.last > 0 && now - p.last < HOLD_MS; }
+      }
+      const show = here && p.speaking && r.mesh && r.mesh.visible;
+      if (show && !p.ind) p.ind = makeIndicator();
+      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+    });
+  }
+
+  /* --------------------------------------------------- pesan dari multi.js */
+  function onMsg(m) {
+    switch (m.t) {
+      case 'welcome': closeAll(); voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
+      case 'state': if (m.voice != null) setVoice(m.voice); break;
+      case 'leave': closePeer(m.id); break;
+      case 'rtc': onSignal(m.from, m.d || {}); break;
+      case 'closed': case 'kicked': case '_close': closeAll(); voiceOn = false; micDisable(true); refreshBtn(); break;
+    }
+  }
+  const poll = setInterval(() => {
+    if (!W.multi) return;
+    clearInterval(poll); M = W.multi; M.on(onMsg); requestAnimationFrame(frame);
+  }, 400);
+
+  /* untuk pengujian/diagnosis */
+  W.voice = { state: () => ({ voiceOn, micOn, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
+})();
