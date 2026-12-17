@@ -46,7 +46,7 @@
     x.fillStyle = 'rgba(255,255,255,.97)'; x.strokeStyle = 'rgba(36,26,46,.92)'; x.lineWidth = 6;
     x.beginPath(); x.arc(64, 62, 52, 0, 6.2832); x.fill(); x.stroke();
     x.beginPath(); x.moveTo(50, 108); x.lineTo(64, 122); x.lineTo(78, 108); x.fill();   /* ekor balon */
-    x.strokeStyle = '#2f9e5a'; x.fillStyle = '#2f9e5a'; x.lineWidth = 7; x.lineCap = 'round';
+    x.strokeStyle = '#141018'; x.fillStyle = '#141018'; x.lineWidth = 7; x.lineCap = 'round';
     x.beginPath(); x.roundRect ? x.roundRect(52, 28, 24, 44, 12) : x.rect(52, 28, 24, 44); x.fill();                 /* badan mikrofon */
     x.beginPath(); x.arc(64, 58, 21, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke();                                    /* penyangga */
     x.beginPath(); x.moveTo(64, 80); x.lineTo(64, 92); x.moveTo(52, 92); x.lineTo(76, 92); x.stroke();               /* tiang + dasar */
@@ -255,5 +255,5 @@
   }, 400);
 
   /* untuk pengujian/diagnosis */
-  W.voice = { state: () => ({ voiceOn, micOn, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
+  W.voice = { state: () => ({ voiceOn, micOn, self: self.speaking, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
 })();
