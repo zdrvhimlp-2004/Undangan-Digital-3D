@@ -186,27 +186,6 @@
     const inp = $('chatIn'), t = inp.value.trim();
     if (!t || inp.disabled) return;
     send({ t: 'chat', m: t }); inp.value = '';
-    faceSameGender(null, 5);
-  }
-
-  /* ---- mengobrol = menghadap tamu lain yang SEGENDER (laki-laki ke laki-laki, perempuan ke perempuan) ---- */
-  const FACE_RANGE = 14;
-  const genderOfId = id => { const p = players.get(id); return W.lookGender ? W.lookGender(p ? p.look : 0) : 'm'; };
-  const myGender = () => (W.lookGender ? W.lookGender(W.lookIdx || 0) : 'm');
-  function sameGenderNear(id) {      /* id kosong = yang terdekat; kalau tidak, hanya id itu bila memenuhi syarat */
-    const S = W.S, g = myGender(), nowT = performance.now(); let best = null, bd = FACE_RANGE;
-    remotes.forEach(r => {
-      if (id != null && r.id !== id) return;
-      if (!S || r.sceneId !== S.id || nowT - (r.seen || 0) > 3000 || genderOfId(r.id) !== g) return;
-      const d = Math.hypot(r.x - W.pos.x, r.z - W.pos.z); if (d < bd) { bd = d; best = r; }
-    });
-    return best;
-  }
-  function faceSameGender(id, secs) {
-    if (W.seat || W.fps || W.cine || W.scripting) return;
-    const r = sameGenderNear(id); if (!r) return;
-    if (Math.hypot(W.vel.x, W.vel.z) > 0.7) return;           /* sedang berjalan: arah jalan didahulukan */
-    W.faceHold = { who: r, t: secs || 4 };
   }
 
   /* ========================================================== jaringan */
@@ -275,7 +254,6 @@
           const r = remotes.get(m.id); if (r) showBubble(r, m.m);
           if (m.id !== me && W.modalOpen !== 'mChat') { unread++; bump(); }
           if (m.id !== me) W.sfx.ping();
-          if (m.id !== me) faceSameGender(m.id, 4);   /* yang menyapa segender: ikut menoleh ke dia */
         }
         break;
       }
@@ -409,7 +387,7 @@
   function start() {
     injectUI();
     /* API untuk modul lain (obrolan suara) */
-    W.multi = { faceSameGender, send, on: f => listeners.push(f), me: () => me, joined: () => joined, active: () => !!(room && room.active && joined), players, remotes, scene: () => sceneId(), stopped: () => stopped };
+    W.multi = { send, on: f => listeners.push(f), me: () => me, joined: () => joined, active: () => !!(room && room.active && joined), players, remotes, scene: () => sceneId(), stopped: () => stopped };
     W.afterUpdate = update;
     W.onSeat = s => send(s ? { t: 'sit', seat: s.id } : { t: 'stand' });
     const timer = setInterval(() => {

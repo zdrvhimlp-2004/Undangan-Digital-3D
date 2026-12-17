@@ -412,8 +412,6 @@ W.PLAYER_LOOKS=[P.tamuA,P.tamuB,P.tamuC,P.tamuD,P.tamuE,P.tamuF,
   P.kakekKoko,P.kakekJubah,P.kakekSarung,P.kakekBatik,P.kakekSorban,P.kakekUban,
   P.nenekPutih,P.nenekUngu,P.nenekAbu,P.nenekCoklat,
   P.jubahPutihPolos,P.jubahHitamPolos,P.jubahBiruPolos,P.jubahKremPolos];
-/* jenis kelamin tampilan pemain ('f' atau 'm'), dari namanya: gamis, cadar, hijab, nenek = perempuan. Dipakai agar karakter menghadap tamu yang segender saat mengobrol. */
-W.lookGender=i=>{const L=W.PLAYER_LOOKS,sp=L[((i|0)%L.length+L.length)%L.length];return /gamis|cadar|hijab|nenek/i.test((sp&&sp.name)||'')?'f':'m';};
 W.LOOKS={
   /* mempelai */
   groom:{top:'#f7f3ea',topD:'#d9d2c0',bottom:'#e9e2d0',bottomD:'#cfc6b0',long:1,trim:'#c9a24b',head:'peci',headC:'#1a171d',headD:'#0d0b0f',hair:'#241a14',belt:'#c9a24b',sash:'#c9a24b',skin:'#e9bf93'},

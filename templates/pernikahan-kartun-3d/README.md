@@ -157,8 +157,6 @@ dengan `await say(npc, '...')` dan `await W.choose([...])`. Tampilan baru ditamb
 lambaikan tangan, pindah ruang, dan salin tautan ruang (`?room=ID`). Jumlah minimal dan maksimal tamu diatur di admin.
 Di hosting statis (tanpa `server.js`) modul ini otomatis diam dan undangan berjalan seperti biasa.
 
-**Menghadap lawan bicara:** saat seorang tamu mengobrol (mengirim pesan atau berbicara lewat suara), karakternya menoleh ke tamu **segender** yang terdekat (laki-laki ke laki-laki, perempuan ke perempuan, dalam jarak 14 m dan satu tempat). Tamu segender yang menyapa juga dibalas dengan menoleh. Tamu lawan jenis tidak dihadapi. Gender dibaca dari nama tampilan (`W.lookGender` di `sprites.js`: gamis, cadar, hijab, nenek = perempuan). Menoleh dibatalkan bila tamu mulai berjalan, duduk, atau memakai kamera orang pertama.
-
 **Obrolan suara** (`js/voice.js`, bawaan **mati**; admin menyalakannya per undangan, saat membuat undangan dari template, atau lewat bawaan room).
 Bila aktif muncul tombol mikrofon di kanan atas (atau tekan `V`). Suara tamu lain makin keras bila karakternya makin dekat: penuh sampai 2,5 m,
 makin pelan di atasnya, hilang di 30 m, dan sunyi bila beda tempat; arahnya ikut kiri/kanan terhadap kamera. Orang yang sedang bicara diberi ikon

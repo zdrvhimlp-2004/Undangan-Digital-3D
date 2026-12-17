@@ -1333,12 +1333,7 @@ function update(dt){
 
   /* ----- animasi sprite pemain ----- */
   const sp=Math.hypot(vel.x,vel.z);
-  if(sp>0.7&&!W.cineMove&&!W.scripting){st.faceX=vel.x/sp;st.faceZ=vel.z/sp;W.faceHold=null;}
-  else if(W.faceHold&&!W.seat&&!W.fps&&!W.cine&&!W.scripting){   /* sedang mengobrol: menghadap lawan bicara (diatur multi.js) */
-    const h=W.faceHold;h.t-=dt;
-    if(h.t<=0||!h.who)W.faceHold=null;
-    else{const fx=h.who.x-pos.x,fz=h.who.z-pos.z,fl=Math.hypot(fx,fz);if(fl>0.3){st.faceX=fx/fl;st.faceZ=fz/fl;}}
-  }   /* saat dialog (termasuk sisa meluncur setelah mundur) tetap menghadap lawan bicara */
+  if(sp>0.7&&!W.cineMove&&!W.scripting){st.faceX=vel.x/sp;st.faceZ=vel.z/sp;}   /* saat dialog (termasuk sisa meluncur setelah mundur) tetap menghadap lawan bicara */
   if(st.swim&&sp>0.9&&Math.random()<dt*14)emit(0,pos.x+rnd(-.5,.5),st.wy+0.06,pos.z+rnd(-.5,.5),rnd(-.4,.4),rnd(.6,1.4),rnd(-.4,.4),0.55,rnd(.28,.5),'#e8f6ff',{a:.7,g:4,grow:.5});
   if(W.fps){const cf={x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)};st.faceX=cf.x;st.faceZ=cf.z;}
   st.viewK=pickView(st.faceX,st.faceZ,rgt,fwd,st.viewK);

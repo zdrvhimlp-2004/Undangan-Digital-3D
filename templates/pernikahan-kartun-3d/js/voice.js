@@ -212,7 +212,6 @@
     const c = ctx, px = W.pos.x, pz = W.pos.z, right = W.camVec && W.camVec.right;
     if (doTick && self.an && micOn) {
       const l = level(self.an, self.buf); if (l > SPEAK_ON) self.last = now; self.speaking = now - self.last < HOLD_MS && self.last > 0;
-      if (self.speaking && M.faceSameGender) M.faceSameGender(null, 2.5);   /* berbicara: menghadap tamu terdekat yang segender */
     }
     /* ikon di atas kepala sendiri (disembunyikan saat kamera orang pertama) */
     {
@@ -234,7 +233,6 @@
         if (p.pan) p.pan.pan.setTargetAtTime(pan, c.currentTime, 0.1);
         p.vol = g;
         if (p.an) { const l = level(p.an, p.buf); if (l > SPEAK_ON) p.last = now; p.speaking = p.last > 0 && now - p.last < HOLD_MS; }
-        if (p.speaking && here && M.faceSameGender) M.faceSameGender(p.id, 2.5);   /* yang bicara segender dan dekat: menoleh ke dia */
       }
       const show = here && p.speaking && r.mesh && r.mesh.visible;
       if (show && !p.ind) p.ind = makeIndicator();
