@@ -390,6 +390,11 @@
     W.multi = { send, on: f => listeners.push(f), me: () => me, joined: () => joined, active: () => !!(room && room.active && joined), players, remotes, scene: () => sceneId(), stopped: () => stopped };
     W.afterUpdate = update;
     W.onSeat = s => send(s ? { t: 'sit', seat: s.id } : { t: 'stand' });
+    /* peta kecil turun mengikuti jumlah tombol tambahan di kolom kanan atas (ruang tamu, mikrofon) supaya tidak tertimpa */
+    setInterval(() => {
+      const n = document.querySelectorAll('#tr > .ib').length ? [...document.querySelectorAll('#tr > .ib')].filter(b => b.offsetParent !== null).length : 0;
+      document.documentElement.style.setProperty('--trx', n * 39 + 'px');
+    }, 800);
     const timer = setInterval(() => {
       if (!W.started) return;
       clearInterval(timer);
