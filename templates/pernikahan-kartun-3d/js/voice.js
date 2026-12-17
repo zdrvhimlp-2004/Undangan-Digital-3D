@@ -57,7 +57,7 @@
   const THREE = W.THREE;
   function makeIndicator() {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(), depthTest: false, transparent: true, fog: false }));
-    sp.scale.set(0.95, 0.95, 1); sp.renderOrder = 23; sp.visible = false; W.scene.add(sp); return sp;
+    sp.scale.set(0.58, 0.58, 1); sp.renderOrder = 23; sp.visible = false; W.scene.add(sp); return sp;
   }
   function dropIndicator(o) { if (o.ind) { W.scene.remove(o.ind); o.ind.material.dispose(); o.ind = null; } }
 
@@ -216,7 +216,7 @@
     {
       const show = micOn && self.speaking && S && W.cam.fpK < 0.5 && W.started;
       if (show && !self.ind) self.ind = makeIndicator();
-      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 3.0, pz); self.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+      if (self.ind) { self.ind.visible = !!show; if (show) { self.ind.position.set(px, W.pos.y + 3.0, pz); self.ind.scale.set(0.58 * pulse, 0.58 * pulse, 1); } }
     }
     peers.forEach(p => {
       const r = M.remotes.get(p.id);
@@ -235,7 +235,7 @@
       }
       const show = here && p.speaking && r.mesh && r.mesh.visible;
       if (show && !p.ind) p.ind = makeIndicator();
-      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.58 * pulse, 0.58 * pulse, 1); } }
     });
   }
 
