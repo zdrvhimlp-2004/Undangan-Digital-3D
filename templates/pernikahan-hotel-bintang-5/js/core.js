@@ -1137,6 +1137,13 @@ function applySndIcon(){$('bSnd').innerHTML=svg(natureOn||sfxOn?'spk':'spkoff');
 $('bSnd').addEventListener('click',()=>{initAudio();const on=!(natureOn||sfxOn);W.setNature(on);W.setSfx(on);applySndIcon();});
 applySndIcon();
 /* layar penuh + kunci potret (dipanggil dari ketukan pengguna, mis. membuka amplop). Gagal diam-diam bila tidak didukung (mis. iPhone Safari). */
+/* layar penuh otomatis di HP: bila belum layar penuh (atau baru keluar tanpa menekan tombol layar penuh), ketukan berikutnya memasukkannya lagi (dan mengunci tegak).
+   Berhenti hanya bila tamu sendiri keluar lewat tombol layar penuh di menu. Di desktop hanya sekali, saat amplop dibuka. */
+let fsOptOut=false;
+const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const fsCan=()=>{const el=document.documentElement;return !!(el.requestFullscreen||el.webkitRequestFullscreen);};
+W.autoFsTouch=()=>{if(fsOptOut||fsOn()||!fsCan()||!matchMedia('(pointer:coarse)').matches)return;W.enterFs();};
+window.addEventListener('pointerup',W.autoFsTouch,true);
 W.enterFs=function(){
   try{
     const el=document.documentElement,r=el.requestFullscreen||el.webkitRequestFullscreen;
@@ -1148,7 +1155,7 @@ W.enterFs=function(){
   }catch(_){}
   setTimeout(resize,250);
 };
-$('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
+$('bFs').addEventListener('click',()=>{try{const el=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement){fsOptOut=true;(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{fsOptOut=false;const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(_){}setTimeout(resize,200);canvas.focus();});
 function toggleUI(){const on=document.body.classList.toggle('uihide');if(on)W.toast('Tombol disembunyikan. Buka tombol ⋯ di kanan atas lalu tekan ikon kotak untuk menampilkan lagi.',3);}
 $('bUI').addEventListener('click',toggleUI);
 /* tombol mata: tampilkan/sembunyikan peta, misi, nama tempat, dan tulisan di bawah jam (pilihan diingat) */

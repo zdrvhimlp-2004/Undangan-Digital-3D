@@ -5,6 +5,6 @@
   "room": {
     "max": 10,
     "voice": true,
-    "micAuto": true
+    "micAuto": false
   }
 }

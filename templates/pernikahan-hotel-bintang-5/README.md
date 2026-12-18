@@ -51,9 +51,11 @@ dua fotografer, kedua mempelai dan orang tua, serta tamu.
 - **Sinematik tidak bisa dilewati (bawaan).** Jalan masuk lobi + sapaan penerima tamu di awal, dan pembukaan acara di akhir, tidak punya tombol Lewati dan tidak bisa
   dibatalkan dengan Esc atau ketukan layar. Admin boleh mengizinkannya: *Undangan > Data > Sinematik*, atau `sinematik: { lewati: true }` di `config.js`.
   Percakapan biasa dengan NPC tetap bisa dilewati.
-- **Room maksimal 10 tamu, obrolan suara aktif, mikrofon langsung menyala.** Bawaan ini ditulis di `template.json` (`"room": { "max": 10, "voice": true, "micAuto": true }`)
-  dan dipakai untuk undangan baru dari template ini (dan demo-nya). Peramban tetap meminta izin mikrofon sekali; bila ditolak mikrofon tetap mati dan bisa
-  dinyalakan lewat tombolnya. Semua bisa diubah per undangan di admin: *Room & obrolan > Pengaturan room* (maks. tamu, obrolan suara, mikrofon otomatis).
+- **Room maksimal 10 tamu dan obrolan suara aktif; mikrofon TIDAK menyala otomatis.** Bawaan ini ditulis di `template.json` (`"room": { "max": 10, "voice": true, "micAuto": false }`)
+  dan dipakai untuk undangan baru dari template ini (dan demo-nya). Tamu menyalakan mikrofon sendiri lewat tombolnya (atau tombol V); tamu yang mikrofonnya mati tetap bisa
+  **mendengar** tamu lain. Admin dapat membuat mikrofon langsung menyala per undangan: *Room & obrolan > Pengaturan room > Mikrofon langsung menyala*.
+- **Layar penuh otomatis.** Membuka amplop masuk ke layar penuh (di HP dikunci tegak). Di HP, bila layar belum penuh (atau baru keluar tanpa menekan tombol layar penuh),
+  ketukan berikutnya memasukkannya lagi; berhenti bila tamu sendiri keluar lewat tombol layar penuh di menu. iPhone Safari tidak mendukung layar penuh untuk halaman web.
 - **Speaker.** Empat speaker terpasang (dua di panggung, dua di dinding ballroom). Bawaannya **diam**: `speaker.url` di `config.js` kosong. Admin dapat mengunggah
   MP3/M4A/OGG/WAV (maks 12 MB) di *Undangan > Data > Speaker* (volume dan "ulangi terus" juga di sana). Musik mulai setelah tamu masuk ke dunia undangan,
   makin jauh dari speaker makin pelan (hening di jarak sekitar 34 satuan dunia, mis. di lobi), woofer berdenyut mengikuti suara, dan tamu bisa mematikannya untuk dirinya sendiri (tekan Aksi di dekat speaker atau tombol suara di HUD).
