@@ -132,7 +132,10 @@ story.act.photo=function(){
   setTimeout(()=>{try{
     const R=W.renderer,old=R.getPixelRatio(),w0=innerWidth,h0=innerHeight;
     let pr=Math.min(2.5,Math.max(2,window.devicePixelRatio||1));while((w0*pr>3000||h0*pr>3000)&&pr>1)pr-=0.25;
+    /* nama tamu di atas kepalanya sendiri (di permainan hanya NPC dan tamu lain yang berlabel) */
+    const tag=W.makeLabel(W.guest||'Tamu',null);tag.position.set(W.pos.x,W.pos.y+2.45,W.pos.z);tag.visible=true;W.scene.add(tag);
     R.setPixelRatio(pr);R.setSize(w0,h0,false);R.render(W.scene,W.camera);
+    W.scene.remove(tag);tag.material.map.dispose();tag.material.dispose();
     const src=W.canvas,c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
     R.setPixelRatio(old);R.setSize(w0,h0,false);   /* kembalikan resolusi permainan; bingkai berikutnya digambar ulang oleh loop */
     const bh=Math.round(Math.min(c.height*0.09,c.width*0.17));
