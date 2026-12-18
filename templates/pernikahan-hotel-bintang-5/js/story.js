@@ -48,22 +48,13 @@ window.addEventListener('pagehide',saveGame);document.addEventListener('visibili
 let pending=null;
 W.onScriptEnd=()=>{const p=pending;pending=null;if(p)setTimeout(p,60);};
 const later=fn=>{pending=fn;};
-const npcPos=n=>()=>({x:n.x,z:n.z,y:n.y,h:2.95*(n.scale||1)+0.35});
 
-/* --------------------------------------------------------------- tujuan */
+/* --------------------------------------------------------------- tujuan
+   Tidak ada misi di template ini: pill "Misi", penanda "!" di atas NPC, dan sasaran di peta kecil dihilangkan. Kemajuan tamu
+   (sudah menyapa penerima tamu, ruang yang dipilih, sudah menyapa mempelai dan pembawa acara) tetap tercatat di `state`. */
 function refreshObjective(){
-  const S=W.S;if(!S)return;const s=state;
-  W.setItems([]);
-  let text='',sub='',tgt=null;
-  if(!s.metSinta){text='Sapa '+S.sinta.name+' di meja penerima tamu';sub='Berjalan lurus melewati air mancur, lalu tekan Aksi di dekatnya.';tgt=npcPos(S.sinta);}
-  else if(!s.side){text='Pilih ruangmu bersama '+S.sinta.name;sub='Ruang tamu pria dan wanita dipisah sekat.';tgt=npcPos(S.sinta);}
-  else if(!s.entered){text='Masuk lewat pintu '+DOOR_WORD[s.side]+' menuju '+SIDE_NAME[s.side];sub='Pintu di sisi '+DOOR_WORD[s.side]+' lobi dijaga '+(s.side==='pria'?S.hendra.name:S.nadia.name)+'.';tgt={x:s.side==='pria'?-14:14,z:14.4,y:0,h:4.2};}
-  else if(!s.finale){
-    const mp=s.side==='pria'?S.groom:S.bride,mc=s.side==='pria'?S.mcP:S.mcW;
-    const left=[];if(!(s.side==='pria'?s.groom:s.bride))left.push(mp);if(!s.mc)left.push(mc);
-    text='Sapa '+mp.name+' dan '+mc.name+' ('+(2-left.length)+'/2)';sub='Pelaminan ada di ujung ruang, '+(s.side==='pria'?'sisi kiri':'sisi kanan')+' sekat.';tgt=left.length?npcPos(left[0]):null;
-  }else{text='Perjalananmu selesai. Jelajahi ballroom atau buka kartu undangan';sub='Duduk di meja jamuan, ambil hidangan, atau berfoto.';tgt=null;}
-  W.setObjective(text,sub,tgt);
+  if(!W.S)return;
+  W.setItems([]);W.setObjective('','',null);
   saveGame();
 }
 story.refresh=refreshObjective;

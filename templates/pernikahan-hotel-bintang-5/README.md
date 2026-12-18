@@ -19,6 +19,8 @@ Tanpa dependensi dan tanpa langkah build: cukup file statis (room tamu butuh `se
 
 ## Alur tamu
 
+(Tidak ada pill "Misi", penanda "!", atau sasaran di peta kecil; alurnya dituntun lewat percakapan.)
+
 1. Sinematik pembuka (bisa dilewati): jalan orang pertama melewati gapura dan air mancur ke meja penerima tamu.
 2. **Mbak Sinta** menanyakan ruang: *tamu pria* atau *tamu wanita*. Pilihan bisa diganti kapan saja lewat menu dialognya.
 3. Masuk lewat pintu ruangmu. Pintu lawannya tertutup dan penjaganya menuntun tamu ke pintu yang benar.
