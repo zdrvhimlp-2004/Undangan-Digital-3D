@@ -697,7 +697,7 @@ W.scenes.ballroom={
       const stone=lit('#f1e9d8'),WY=0.74;   /* WY = tinggi permukaan air kolam */
       /* tekstur air: riak terang di atas biru, dan guratan vertikal untuk air yang jatuh */
       const rippleT=canvasTex(256,256,(x,w,h)=>{
-        const gr=x.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#2a9ccc');gr.addColorStop(0.5,'#47b6dc');gr.addColorStop(1,'#2593c4');x.fillStyle=gr;x.fillRect(0,0,w,h);
+        const gr=x.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#1d86c6');gr.addColorStop(0.5,'#2f9fdc');gr.addColorStop(1,'#1a7ebc');x.fillStyle=gr;x.fillRect(0,0,w,h);
         const r=mulberry32(3);x.lineCap='round';
         for(let i=0;i<46;i++){const y0=r()*h,x0=r()*w,len=30+r()*60;x.strokeStyle='rgba(255,255,255,'+(0.10+r()*0.22)+')';x.lineWidth=1+r()*2.2;
           for(const ox of [-w,0,w]){x.beginPath();x.moveTo(x0+ox,y0);x.bezierCurveTo(x0+ox+len*0.3,y0-6-r()*5,x0+ox+len*0.7,y0+6+r()*5,x0+ox+len,y0);x.stroke();}}
@@ -713,16 +713,17 @@ W.scenes.ballroom={
       /* kolam: dinding marmer, dasar gelap kehijauan, permukaan air beriak */
       const rim=new THREE.Mesh(new THREE.CylinderGeometry(4.3,4.5,0.9,28,1,true),(()=>{const m=stone.clone();m.side=THREE.DoubleSide;return m;})());rim.position.y=0.45;g.add(rim);
       const rg=new THREE.Mesh(new THREE.TorusGeometry(4.34,0.15,6,32).rotateX(Math.PI/2),GOLD());rg.position.y=0.92;g.add(rg);
-      const bed=new THREE.Mesh(new THREE.CircleGeometry(4.15,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x0d4766}));bed.position.y=0.5;g.add(bed);
+      const bed=new THREE.Mesh(new THREE.CircleGeometry(4.15,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x0e5a8a}));bed.position.y=0.5;g.add(bed);
+      const lining=new THREE.Mesh(new THREE.CylinderGeometry(4.26,4.26,0.42,28,1,true),new THREE.MeshBasicMaterial({color:0x1a78b4,side:THREE.DoubleSide}));lining.position.y=0.71;g.add(lining);   /* dinding dalam kolam berubin biru */
       const wg=new THREE.RingGeometry(0.01,4.18,40,12).rotateX(-Math.PI/2);
-      const wm=new THREE.MeshPhongMaterial({color:0x2fa6d6,map:rippleT,emissive:0x0b4f80,emissiveIntensity:0.55,specular:0xffffff,shininess:110,transparent:true,opacity:0.9,depthWrite:false});
+      const wm=new THREE.MeshPhongMaterial({color:0x1f8fd0,map:rippleT,emissive:0x0a5aa0,emissiveIntensity:0.6,specular:0x9fd0ee,shininess:80,transparent:true,opacity:0.94,depthWrite:false});
       const wt=new THREE.Mesh(wg,wm);wt.position.y=WY;wt.renderOrder=3;g.add(wt);
       const wp=wg.attributes.position,wbase=Float32Array.from(wp.array);
-      const foam=new THREE.Mesh(new THREE.RingGeometry(3.7,4.2,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.25,depthWrite:false,fog:false}));foam.position.y=WY+0.01;foam.renderOrder=4;g.add(foam);
+      const foam=new THREE.Mesh(new THREE.RingGeometry(3.7,4.2,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xcfeeff,transparent:true,opacity:0.14,depthWrite:false,fog:false}));foam.position.y=WY+0.01;foam.renderOrder=4;g.add(foam);
       /* mangkuk bertingkat */
       const lathe=(pts,col)=>new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),26),col);
       const bowl=(r,y,col)=>{const b=lathe([[0.01,0],[r*0.4,0.04],[r*0.85,0.28],[r,0.5],[r*0.95,0.54],[r*0.8,0.32],[r*0.38,0.12],[0.01,0.1]],col);b.position.y=y;b.material.side=THREE.DoubleSide;g.add(b);
-        const wr=new THREE.Mesh(new THREE.CircleGeometry(r*0.9,26).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x3db3de,map:rippleT,emissive:0x0b5a8a,emissiveIntensity:0.6,shininess:100,specular:0xffffff,transparent:true,opacity:0.92,depthWrite:false}));wr.position.y=y+0.4;wr.renderOrder=3;g.add(wr);return wr;};
+        const wr=new THREE.Mesh(new THREE.CircleGeometry(r*0.9,26).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x1f8fd0,map:rippleT,emissive:0x0a5aa0,emissiveIntensity:0.6,shininess:80,specular:0x9fd0ee,transparent:true,opacity:0.95,depthWrite:false}));wr.position.y=y+0.4;wr.renderOrder=3;g.add(wr);return wr;};
       const stem=(r0,r1,y0,y1)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,y1-y0,12),GOLD());m.position.y=(y0+y1)/2;g.add(m);};
       stem(0.8,0.5,0.7,2.6);box(g,2.2,0.18,2.2,GOLD(),0,0.8,0);
       bowl(2.2,2.6,stone);stem(0.5,0.3,3.05,4.0);bowl(1.35,4.0,lit('#f6efdf'));stem(0.3,0.2,4.45,4.9);bowl(0.75,4.9,GOLD());
