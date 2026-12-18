@@ -26,7 +26,7 @@
   const $ = id => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  let M = null, voiceOn = false, micOn = false, mic = null, micTrack = null, ctx = null, btn = null;
+  let M = null, voiceOn = false, micAuto = false, autoTried = false, micOn = false, mic = null, micTrack = null, ctx = null, btn = null;
   let self = { an: null, src: null, buf: null, speaking: false, last: 0, ind: null };
   const peers = new Map();   /* id -> {id,pc,sender,init,queue,audio,src,an,gain,pan,buf,speaking,last,ind,lvl} */
 
@@ -187,6 +187,11 @@
     for (const id of M.players.keys()) if (id < M.me() && !peers.has(id)) connectPeer(id);
   }
   setInterval(syncPeers, 3500);
+  /* mikrofon langsung menyala (bila admin mengaktifkan): sekali, setelah tamu masuk ke dunia undangan dan sudah bergabung ke room */
+  setInterval(() => {
+    if (autoTried || !micAuto || !voiceOn || !M || !M.joined() || !W.started || W.busy || W.cine || W.scripting) return;
+    autoTried = true; micEnable();
+  }, 1000);
 
   function setVoice(on) {
     on = !!on;
@@ -243,8 +248,8 @@
   /* --------------------------------------------------- pesan dari multi.js */
   function onMsg(m) {
     switch (m.t) {
-      case 'welcome': closeAll(); voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
-      case 'state': if (m.voice != null) setVoice(m.voice); break;
+      case 'welcome': closeAll(); micAuto = !!m.micAuto; voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
+      case 'state': if (m.micAuto != null) micAuto = !!m.micAuto; if (m.voice != null) setVoice(m.voice); break;
       case 'leave': closePeer(m.id); break;
       case 'rtc': onSignal(m.from, m.d || {}); break;
       case 'closed': case 'kicked': case '_close': closeAll(); voiceOn = false; micDisable(true); refreshBtn(); break;

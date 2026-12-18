@@ -24,6 +24,9 @@ function L(npc,id,vars){
 const sayL=(n,npc,id,vars)=>say(n,L(npc,id,vars));
 const hotelName=()=>(CFG.hotel&&CFG.hotel.nama)||((W.EV&&W.EV.main&&W.EV.main.tempat)||'The Royal Aurelia Hotel');
 const hotelRoom=()=>(CFG.hotel&&CFG.hotel.ruang)||'Grand Ballroom';
+/* sinematik (pembuka dan penutup): bawaan TIDAK bisa dilewati; admin boleh mengizinkannya (config.js -> sinematik.lewati) */
+const canSkipCine=()=>!!(CFG.sinematik&&CFG.sinematik.lewati===true);
+function cineLock(on){W.noSkip=!!on&&!canSkipCine();document.body.classList.toggle('noskip',W.noSkip);}
 const HV=()=>({hotel:hotelName(),ruang:hotelRoom()});
 const SIDE_NAME={pria:'Ruang Tamu Pria',wanita:'Ruang Tamu Wanita'};
 const DOOR_WORD={pria:'kiri',wanita:'kanan'};
@@ -186,6 +189,7 @@ T.foto=async function(n){
   else await sayL(n,'foto','jawab2');
 };
 async function finale(mc){
+  cineLock(true);
   await W.script(async()=>{
     W.sfx.chime();
     await sayL(mc,'mc','finale1',{mulai:W.EV.main.mulai.replace(':','.')});
@@ -193,6 +197,7 @@ async function finale(mc){
     await sayL(mc,'mc','finale2');
     later(()=>story.openCard(true));
   },null);
+  cineLock(false);
 }
 /* skenario tiba di ballroom: papan nama ruang */
 function enteredHall(){
@@ -435,7 +440,8 @@ async function intro(){
   const S=W.S,n=S.sinta;
   let skipped=false,bobT=null;
   const gx=0,gz=19.6;
-  W.cine={skip:()=>skipWalk(),onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){skipWalk();return true;}return false;}};
+  const skipOK=canSkipCine();cineLock(true);
+  W.cine={skip:skipOK?()=>skipWalk():null,onKey:e=>{if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){if(skipOK)skipWalk();return true;}return false;}};
   document.body.classList.add('cine');
   W.chapterCard('',hotelName(),"Walimatul 'Urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan);
   const start={x:0,z:40.6};W.pos.set(start.x,S.H(start.x,start.z),start.z);W.vel.set(0,0,0);
@@ -444,7 +450,7 @@ async function intro(){
   await sleep(2000);
   bobT=setInterval(()=>{W.fpsBob=Math.sin(performance.now()/1000*9.5)*0.05;},16);
   function skipWalk(){if(skipped)return;skipped=true;W.pos.set(gx,S.H(gx,gz),gz);const cm=W.cineMove;W.cineMove=null;cm&&cm.res&&cm.res();}
-  const onPtr=()=>skipWalk();W.canvas.addEventListener('pointerdown',onPtr);
+  const onPtr=()=>{if(skipOK)skipWalk();};W.canvas.addEventListener('pointerdown',onPtr);
   const way=[[0,34.8],[7.4,29.5],[7.4,21.2],[gx,gz]];
   for(const p of way){
     if(skipped)break;
@@ -455,6 +461,7 @@ async function intro(){
   {const ax=n.x-W.pos.x,az=n.z-W.pos.z,l=Math.hypot(ax,az)||1;W.cam.yaw=W.cam.yawT=Math.atan2(-ax/l,-az/l);}
   W.cine.onKey=null;W.cine.skip=null;
   await W.script(()=>T.sinta(n),n);
+  cineLock(false);
   W.fps=false;W.cine=null;document.body.classList.remove('cine');
   W.cam.tx=W.pos.x;W.cam.tz=W.pos.z;W.cam.pitchT=0.42;W.cam.yawT=W.cam.yaw;
   refreshObjective();

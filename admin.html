@@ -509,12 +509,75 @@ function dataEditor(data, onChange, tplId, slug) {
     } catch (e) { err.textContent = 'JSON belum valid: ' + e.message; onChange(false); }
   });
   if (inputs.length) { box.appendChild(h('div', { class: 'sub' }, 'Kolom cepat (mengubah data di bawahnya):')); box.appendChild(quick); }
+  const ex = extrasEditor(data, ta, err, onChange, slug); if (ex.any) { inputs.push({ path: 'extras', sync: ex.sync }); box.appendChild(ex.el); }
   const dlg = dialogEditor(data, ta, err, onChange, tplId); inputs.push({ path: 'dialog', sync: dlg.sync }); box.appendChild(dlg.el);
   const kar = karakterEditor(data, ta, err, onChange, tplId, slug); inputs.push({ path: 'karakter', sync: kar.sync }); box.appendChild(kar.el);
   box.appendChild(h('details', { style: 'margin-top:12px', open: !inputs.length }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Semua data (JSON): kisah, hidangan, susunan acara, dll.'), h('div', { class: 'sub', style: 'margin:6px 0' }, 'Tanggal pakai format YYYY-MM-DD, jam HH:MM (24 jam).'), ta, err));
   return box;
 }
 
+
+/* ---------- pengaturan tambahan template: sinematik bisa dilewati? audio speaker ---------- */
+const AUDIO_MAX = 12 * 1024 * 1024;
+function extrasEditor(data, ta, err, onChange, slug) {
+  const el = h('div', { class: 'card', style: 'margin-top:12px' });
+  const isObj = k => data[k] && typeof data[k] === 'object' && !Array.isArray(data[k]);
+  const touch = () => { ta.value = JSON.stringify(data, null, 2); err.textContent = ''; onChange(true); };
+  const syncs = [];
+  let any = false;
+  if (isObj('sinematik')) {
+    any = true;
+    const cb = h('input', { type: 'checkbox', checked: !!data.sinematik.lewati });
+    cb.addEventListener('change', () => { if (!isObj('sinematik')) data.sinematik = {}; data.sinematik.lewati = cb.checked; touch(); });
+    el.appendChild(h('h3', null, 'Sinematik'));
+    el.appendChild(h('label', { class: 'chk' }, cb, 'Tamu boleh melewati sinematik (tombol Lewati, Esc, atau ketuk layar)'));
+    el.appendChild(h('div', { class: 'sub', style: 'margin:-2px 0 8px 26px' }, 'Bawaan: tidak bisa dilewati. Berlaku untuk sinematik pembuka (jalan masuk lobi dan sapaan penerima tamu) dan penutup acara. Percakapan biasa dengan NPC tetap bisa dilewati.'));
+    syncs.push(() => { cb.checked = !!(isObj('sinematik') && data.sinematik.lewati); });
+  }
+  if (isObj('speaker')) {
+    any = true;
+    const sp = () => { if (!isObj('speaker')) data.speaker = {}; return data.speaker; };
+    const msg = h('div', { class: 'sub' });
+    const player = h('div');
+    const file = h('input', { type: 'file', accept: 'audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav', style: 'display:none' });
+    const bUp = h('button', { type: 'button', class: 'btn sm gold' }, 'Unggah audio');
+    const bDel = h('button', { type: 'button', class: 'btn sm dng' }, 'Hapus audio');
+    const vol = h('input', { type: 'range', min: 0, max: 100, value: Math.round(Number(data.speaker.volume != null ? data.speaker.volume : 80)) });
+    const loop = h('input', { type: 'checkbox', checked: data.speaker.ulang !== false });
+    const show = () => {
+      const u = String(isObj('speaker') && data.speaker.url || '');
+      bDel.classList.toggle('hide', !u);
+      msg.textContent = u ? 'Audio aktif: ' + u.split('?')[0].split('/').pop() : 'Belum ada audio. Speaker di ballroom tidak mengeluarkan suara (bawaan).';
+      player.textContent = '';
+      if (u && slug && /^assets\/audio\//.test(u)) { const a = h('audio', { controls: true, preload: 'none', style: 'width:100%;max-width:360px;margin-top:6px' }); a.src = '/undangan/' + slug + '/' + u; player.appendChild(a); }
+    };
+    bUp.addEventListener('click', () => file.click());
+    file.addEventListener('change', act(async () => {
+      const f = file.files[0]; file.value = ''; if (!f) return;
+      if (!slug) throw new Error('Simpan undangan dulu, lalu buka Kelola > Data untuk mengunggah audio.');
+      if (f.size > AUDIO_MAX) throw new Error('Ukuran audio maksimal 12 MB.');
+      msg.textContent = 'Mengunggah…';
+      const r = await api('POST', '/invitations/' + slug + '/audio', null, await f.arrayBuffer(), f.type || 'audio/mpeg');
+      sp().url = r.path; touch(); show(); toast('Audio terunggah. Klik Simpan agar berlaku di undangan.');
+    }));
+    bDel.addEventListener('click', act(async () => {
+      if (slug) await api('DELETE', '/invitations/' + slug + '/audio');
+      sp().url = ''; touch(); show(); toast('Audio dihapus. Klik Simpan agar berlaku di undangan.');
+    }));
+    vol.addEventListener('input', () => { sp().volume = Number(vol.value); touch(); });
+    loop.addEventListener('change', () => { sp().ulang = loop.checked; touch(); });
+    el.appendChild(h('h3', { style: 'margin-top:14px' }, 'Speaker (musik latar)'));
+    el.appendChild(h('div', { class: 'sub' }, 'Speaker terpasang di panggung dan dinding ballroom. Bawaannya mati (tanpa suara). Unggah MP3, M4A, OGG, atau WAV (maks 12 MB) agar speaker memutar musik; makin dekat ke speaker makin keras. Musik mulai setelah tamu masuk ke dunia undangan.'));
+    el.appendChild(h('div', { class: 'row' }, bUp, bDel, file));
+    el.appendChild(msg); el.appendChild(player);
+    el.appendChild(h('div', { class: 'two', style: 'margin-top:8px' }, h('div', null, h('label', { class: 'f' }, 'Volume (0-100)'), vol), h('div', null, h('label', { class: 'chk', style: 'margin-top:22px' }, loop, 'Ulangi terus'))));
+    if (!slug) el.appendChild(h('div', { class: 'kst-note' }, 'Unggah audio tersedia setelah undangan dibuat (Kelola > Data).'));
+    if (!slug) bUp.disabled = true;
+    syncs.push(() => { vol.value = Math.round(Number(isObj('speaker') && data.speaker.volume != null ? data.speaker.volume : 80)); loop.checked = !(isObj('speaker') && data.speaker.ulang === false); show(); });
+    show();
+  }
+  return { el, any, sync: () => syncs.forEach(f => f()) };
+}
 
 /* ---------- editor percakapan NPC: ubah teks tiap kalimat (alur cerita tetap di kode) ---------- */
 const BAB_DLG = ['Lainnya', 'Gerbang Walimah', 'Taman Kelinci', 'Halaman Walimah', 'Pelaminan'];
@@ -743,7 +806,10 @@ function dlgNew(tplId) {
   const title = h('input', { type: 'text', placeholder: 'mis. Budi & Siti' });
   const slug = h('input', { type: 'text', placeholder: 'budi-siti' });
   const land = h('input', { type: 'checkbox' });
-  const voice = h('input', { type: 'checkbox', checked: !!(S.defaults && S.defaults.voice) });   // obrolan suara: bawaan mati (ikut Pengaturan > Bawaan room)
+  const tplRoomOf = id => { const t = tpls.find(x => x.id === id); return (t && t.room) || {}; };
+  const roomDef = (id, k) => (tplRoomOf(id)[k] != null ? !!tplRoomOf(id)[k] : !!(S.defaults && S.defaults[k]));
+  const voice = h('input', { type: 'checkbox', checked: roomDef(tplId || (tpls[0] && tpls[0].id), 'voice') });
+  const micAuto = h('input', { type: 'checkbox', checked: roomDef(tplId || (tpls[0] && tpls[0].id), 'micAuto') });   // obrolan suara: bawaan mati (ikut Pengaturan > Bawaan room)
   const holder = h('div');
   const err = h('div', { class: 'err' });
   const save = h('button', { class: 'btn gold', onclick: act(async () => {
@@ -751,7 +817,7 @@ function dlgNew(tplId) {
     if (!valid) throw new Error('Perbaiki JSON terlebih dahulu.');
     save.disabled = true;
     try {
-      const r = await api('POST', '/invitations', { slug: slug.value, title: title.value, template: sel.value, data, showOnLanding: land.checked, voice: voice.checked });
+      const r = await api('POST', '/invitations', { slug: slug.value, title: title.value, template: sel.value, data, showOnLanding: land.checked, voice: voice.checked, micAuto: micAuto.checked });
       close(); toast('Undangan dibuat: ' + r.invitation.url); await load(); detail = r.invitation.slug; tab = 'inv'; render();
     } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
   }) }, 'Buat undangan');
@@ -762,7 +828,7 @@ function dlgNew(tplId) {
     try { const r = await api('GET', '/templates/' + t.id + '/data'); data = r.data || {}; holder.textContent = ''; holder.appendChild(dataEditor(data, ok => { valid = ok; }, t.id)); }
     catch (e) { holder.textContent = e.message; }
   }
-  sel.addEventListener('change', loadTpl);
+  sel.addEventListener('change', () => { voice.checked = roomDef(sel.value, 'voice'); micAuto.checked = roomDef(sel.value, 'micAuto'); loadTpl(); });
   title.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(title.value); });
   slug.addEventListener('input', () => { slugTouched = true; });
   const m = modalForm('Buat undangan dari template', 'Template digandakan ke folder undangan/<alamat>/ dengan data yang kamu isi.',
@@ -770,7 +836,8 @@ function dlgNew(tplId) {
       h('label', { class: 'f' }, 'Template'), sel,
       h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul (untuk daftar admin)'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
       h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
-      h('label', { class: 'chk' }, voice, 'Aktifkan obrolan suara antar-tamu (bawaan: mati)'),
+      h('label', { class: 'chk' }, voice, 'Aktifkan obrolan suara antar-tamu (ikut bawaan template; umumnya mati)'),
+      h('label', { class: 'chk' }, micAuto, 'Mikrofon langsung menyala saat tamu masuk'),
       h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
       holder, err),
     [h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save]);
@@ -974,7 +1041,7 @@ function toggleBtn(set, key, body) {
 function paneRoom(b, inv) {
   const c = inv.roomCfg;
   const f = {
-    enabled: h('input', { type: 'checkbox', checked: c.enabled }), chat: h('input', { type: 'checkbox', checked: c.chat }), voice: h('input', { type: 'checkbox', checked: !!c.voice }), auto: h('input', { type: 'checkbox', checked: c.autoCreate }),
+    enabled: h('input', { type: 'checkbox', checked: c.enabled }), chat: h('input', { type: 'checkbox', checked: c.chat }), voice: h('input', { type: 'checkbox', checked: !!c.voice }), micAuto: h('input', { type: 'checkbox', checked: !!c.micAuto }), auto: h('input', { type: 'checkbox', checked: c.autoCreate }),
     min: h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: c.min }), max: h('input', { type: 'number', min: 1, max: S.limits.roomMax, value: c.max }),
     chatMax: h('input', { type: 'number', min: 20, max: 400, value: c.chatMax }), maxRooms: h('input', { type: 'number', min: 1, max: 100, value: c.maxRooms }),
     apply: h('input', { type: 'checkbox', checked: true })
@@ -993,9 +1060,11 @@ function paneRoom(b, inv) {
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Panjang maksimal pesan'), f.chatMax)),
     h('label', { class: 'chk' }, f.voice, 'Aktifkan obrolan suara (suara makin keras bila makin dekat)'),
     h('div', { class: 'sub', style: 'margin:-2px 0 6px 26px' }, 'Tamu saling bicara lewat mikrofon: makin dekat karakternya makin keras, makin jauh makin pelan. Butuh HTTPS dan izin mikrofon; suara langsung antar-peramban (P2P), paling pas untuk room kecil (sekitar 12 tamu). Bawaan: mati.'),
+    h('label', { class: 'chk' }, f.micAuto, 'Mikrofon langsung menyala saat tamu masuk (perlu obrolan suara aktif)'),
+    h('div', { class: 'sub', style: 'margin:-2px 0 6px 26px' }, 'Peramban tetap meminta izin mikrofon sekali. Bila tamu menolak, mikrofon tetap mati dan bisa dinyalakan lewat tombol.'),
     h('label', { class: 'chk' }, f.apply, 'Terapkan min/maks ini ke semua room yang sudah ada'),
     h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: act(async () => {
-      await api('PUT', '/invitations/' + inv.slug, { applyToRooms: f.apply.checked, roomCfg: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, voice: f.voice.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } });
+      await api('PUT', '/invitations/' + inv.slug, { applyToRooms: f.apply.checked, roomCfg: { enabled: f.enabled.checked, min: f.min.value, max: f.max.value, chat: f.chat.checked, voice: f.voice.checked, micAuto: f.micAuto.checked, autoCreate: f.auto.checked, chatMax: f.chatMax.value, maxRooms: f.maxRooms.value } });
       toast('Pengaturan room disimpan.'); await load(); render();
     }) }, 'Simpan pengaturan')));
   b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Pengaturan room'), h('span', { class: 'sp' }), toggleBtn(cfgOpen, inv.slug, cfgBody)), cfgBody));

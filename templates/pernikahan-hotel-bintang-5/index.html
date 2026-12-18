@@ -153,6 +153,7 @@ body.choosing #cineTxt{min-height:0}
 /* ---------- judul bab ---------- */
 #chap{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;opacity:0;transition:opacity .9s;font-family:var(--disp);text-shadow:0 3px 22px rgba(0,0,0,.65)}
 #chap.show{opacity:1}
+body.noskip #cineSkip{display:none!important}
 #chap::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 70% 38% at 50% 50%,rgba(22,14,30,.62),rgba(22,14,30,.28) 55%,rgba(22,14,30,0) 100%)}
 #chap small:empty{display:none}
 #chap small{font:600 13px var(--ui);letter-spacing:5px;color:var(--gold2);text-transform:uppercase}
@@ -483,6 +484,7 @@ setTimeout(function(){if(!document.body.classList.contains('booted'))window.__bo
 <script src="js/story.js"></script>
 <script src="js/multi.js"></script>
 <script src="js/voice.js"></script>
+<script src="js/speaker.js"></script>
 <script src="js/promo.js"></script>
 <script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 </body>

@@ -40,6 +40,11 @@ ulang, lalu buat password baru.
 | `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, dibuat di halaman admin |
 | `TRUST_PROXY=1` | pakai `X-Forwarded-For` di belakang reverse proxy | mati |
 
+**Bawaan room per template.** `template.json` boleh memuat `"room": { "max": 10, "voice": true, "micAuto": true }` (juga `min`, `chat`); nilai itu menjadi bawaan
+undangan baru dari template tersebut dan demo-nya. `micAuto` = mikrofon langsung menyala saat tamu masuk room (perlu `voice`; peramban tetap meminta izin).
+Audio untuk template yang mendukungnya (mis. speaker di template hotel) diunggah admin lewat `POST /api/admin/invitations/<slug>/audio` (MP3/M4A/OGG/WAV, maks 12 MB)
+dan disajikan dengan dukungan Range (dibutuhkan Safari/iOS).
+
 Di belakang reverse proxy (Nginx, Caddy) pastikan **WebSocket** diteruskan untuk path `/ws`.
 
 ## Struktur

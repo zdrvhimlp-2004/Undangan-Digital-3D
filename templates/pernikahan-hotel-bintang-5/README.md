@@ -11,7 +11,7 @@ Tanpa dependensi dan tanpa langkah build: cukup file statis (room tamu butuh `se
 | Bagian | Isi |
 |---|---|
 | **Kaca depan & gapura bunga** | Tamu tiba dari pintu kaca hotel (pemandangan kota senja, atau siang bila acara berlangsung 06.30-16.50), disambut Pak Bram dan gapura bunga. |
-| **Lobi** | Lantai marmer dengan medali emas, **air mancur berbunga** dengan percikan cahaya, kolom emas, kandelir kristal, ruang duduk, troli bellboy, dan **meja penerima tamu** (buku tamu, konfirmasi hadir). |
+| **Lobi** | Lantai marmer dengan medali emas, **air mancur** (air beriak, mangkuk bertingkat dengan tirai air yang jatuh, pancuran lengkung, teratai mengapung), kolom emas, kandelir kristal, ruang duduk, troli bellboy, dan **meja penerima tamu** (buku tamu, konfirmasi hadir). |
 | **Dua pintu ruang** | Pintu kiri = **Ruang Tamu Pria** (Pak Hendra), pintu kanan = **Ruang Tamu Wanita** (Mbak Nadia). Pintu hanya terbuka bagi tamu yang sudah memilih ruangnya. |
 | **Grand Ballroom** | Plafon berpanel emas, 6 kandelir kristal, jendela lengkung berpemandangan kota, tirai beludru, hujan kelopak dan kilau, dan **sekat tengah berukir** motif bintang dari lobi sampai pelaminan. Sisi pria bernuansa **hijau zamrud**, sisi wanita bernuansa **mawar blush**. |
 | **Tiap sisi** | 8 meja bundar (6 kursi emas chiavari yang bisa diduduki), prasmanan sepanjang dinding, rangkaian bunga menggantung, pembawa acara, fotografer, dan tamu. Sisi pria punya sudut kopi, sisi wanita punya dinding foto bunga. |
@@ -46,6 +46,20 @@ Warna amplop pembuka, personalisasi tamu (`?to=Nama`), karakter (NPC) dan studio
 23 NPC bisa diganti nama, peran, tampilan, dan spritenya: staf hotel (resepsionis, penjaga pintu, bellboy, dua penjaga pintu ruang), dua pembawa acara,
 dua fotografer, kedua mempelai dan orang tua, serta tamu.
 
+## Sinematik, room, dan speaker
+
+- **Sinematik tidak bisa dilewati (bawaan).** Jalan masuk lobi + sapaan penerima tamu di awal, dan pembukaan acara di akhir, tidak punya tombol Lewati dan tidak bisa
+  dibatalkan dengan Esc atau ketukan layar. Admin boleh mengizinkannya: *Undangan > Data > Sinematik*, atau `sinematik: { lewati: true }` di `config.js`.
+  Percakapan biasa dengan NPC tetap bisa dilewati.
+- **Room maksimal 10 tamu, obrolan suara aktif, mikrofon langsung menyala.** Bawaan ini ditulis di `template.json` (`"room": { "max": 10, "voice": true, "micAuto": true }`)
+  dan dipakai untuk undangan baru dari template ini (dan demo-nya). Peramban tetap meminta izin mikrofon sekali; bila ditolak mikrofon tetap mati dan bisa
+  dinyalakan lewat tombolnya. Semua bisa diubah per undangan di admin: *Room & obrolan > Pengaturan room* (maks. tamu, obrolan suara, mikrofon otomatis).
+- **Speaker.** Empat speaker terpasang (dua di panggung, dua di dinding ballroom). Bawaannya **diam**: `speaker.url` di `config.js` kosong. Admin dapat mengunggah
+  MP3/M4A/OGG/WAV (maks 12 MB) di *Undangan > Data > Speaker* (volume dan "ulangi terus" juga di sana). Musik mulai setelah tamu masuk ke dunia undangan,
+  makin dekat ke speaker makin keras, woofer berdenyut mengikuti suara, dan tamu bisa mematikannya untuk dirinya sendiri (tekan Aksi di dekat speaker atau tombol suara di HUD).
+  Berkas tersimpan di `undangan/<alamat>/assets/audio/`. Unggah hanya tersedia untuk undangan yang sudah dibuat (bukan demo).
+- **Semua benda besar padat.** Sofa takhta, kolam air mancur, meja jamuan, prasmanan, meja resepsi, speaker, podium, dan sofa lobi tidak bisa ditembus atau dipijak (kursi tamu tetap bisa diduduki).
+
 ## Kontrol
 
 | Aksi | Keyboard | HP |
@@ -75,6 +89,7 @@ js/core.js        mesin: renderer, partikel, audio, input, dialog, manajer scene
 js/sprites.js     pixel-art manusia (tanpa wajah) dan hewan, termasuk tampilan staf hotel
 js/scenes.js      scene `ballroom` (lobi + Grand Ballroom + panggung) dan pembangunnya
 js/dialog.js      teks bawaan percakapan 18 kelompok NPC
+js/speaker.js     musik speaker (diam bawaan), volume menurut jarak, level untuk woofer
 js/story.js       skenario: penerima tamu, pilih ruang, pintu, pelaminan, kartu undangan, buku tamu, RSVP
 vendor/           Three.js r128 (lisensi MIT)
 ```

@@ -308,6 +308,7 @@ W.setVolume=function(k,v){if(!(k in VOL))return;v=clamp(+v||0,0,1);VOL[k]=v;LS.s
 W.setSfx=function(on){sfxOn=on;LS.set('uw_sfx',on?'1':'0');};
 W.initAudio=initAudio;
 W.audioOn=()=>({nature:natureOn,sfx:sfxOn});
+W.audioCtx=()=>AC;   /* dipakai js/speaker.js */
 
 /* ------------------------------------------------------------ keadaan dunia */
 const pos=new THREE.Vector3(0,0,0),vel=new THREE.Vector3();
@@ -509,7 +510,7 @@ W.script=async function(fn,npc){
 };
 $('cineBox').addEventListener('pointerdown',e=>{e.stopPropagation();});
 $('cineBox').addEventListener('click',e=>{e.stopPropagation();advance();});
-$('cineSkip').addEventListener('click',e=>{e.stopPropagation();if(W.cine&&W.cine.skip)W.cine.skip();else abortDialog();});
+$('cineSkip').addEventListener('click',e=>{e.stopPropagation();if(W.noSkip)return;if(W.cine&&W.cine.skip)W.cine.skip();else abortDialog();});
 $('cineSkip').addEventListener('pointerdown',e=>e.stopPropagation());
 W.advance=advance;W.abortDialog=abortDialog;
 
@@ -1080,7 +1081,7 @@ window.addEventListener('keydown',e=>{
   if(W.cine&&W.cine.onKey&&W.cine.onKey(e))return;
   if(W.scripting){
     if(e.code==='Space'||e.code==='Enter'||e.code==='KeyE'){e.preventDefault();advance();}
-    else if(e.code==='Escape'){abortDialog();}
+    else if(e.code==='Escape'){if(!W.noSkip)abortDialog();}
     else if(/^Digit[1-4]$/.test(e.code)&&D.state==='choose'){pickChoice(+e.code.slice(5)-1);}
     return;
   }

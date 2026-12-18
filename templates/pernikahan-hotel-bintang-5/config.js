@@ -80,6 +80,17 @@ window.UNDANGAN = {
      Hapus komentar untuk memaksa tampil (true) atau sembunyi (false), atau mengganti tulisan/jeda/tujuan tombol. */
   // iklan: { popup: true, detik: 20, headline: 'Mau buat undangan digital multiplayer kayak gini?', tombol: 'Klik di sini', link: '/' },
 
+  /* ---------- sinematik ----------
+     lewati: false = sinematik pembuka dan penutup TIDAK bisa dilewati tamu (bawaan). true = tamu boleh melewati
+     (tombol Lewati, Esc, atau ketuk layar). Bisa diubah di admin: Undangan > Data > Sinematik. */
+  sinematik: { lewati: false },
+
+  /* ---------- speaker (musik latar) ----------
+     Speaker terpasang di panggung dan dinding ballroom. url kosong = speaker diam (bawaan).
+     Isi lewat admin (Undangan > Data > Speaker: unggah MP3/M4A/OGG/WAV), atau tulis alamat berkas:
+     'assets/audio/musik.mp3'. volume 0-100; ulang: true = diputar berulang. */
+  speaker: { url: '', volume: 80, ulang: true },
+
   /* ---------- hotel (opsional) ----------
      nama: nama hotel di papan resepsi dan kaca depan; ruang: nama ballroom. Kosong = memakai nama tempat acara utama. */
   hotel: { nama: 'The Royal Aurelia Hotel', ruang: 'Grand Ballroom' },

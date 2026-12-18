@@ -5,11 +5,11 @@
      langsung terlihat, dan salinan lama hanya dipakai saat offline.
    - Permintaan API dan WebSocket tidak pernah disentuh.
    Naikkan VERSI kalau ingin memaksa semua perangkat membuang cache lama. */
-const VERSI = 'v1';
+const VERSI = 'v2';
 const CACHE = 'uw-' + VERSI + '-' + new URL(self.registration.scope).pathname;
 const INTI = [
   './', 'config.js', 'logo.svg', 'vendor/three.min.js',
-  'js/core.js', 'js/sprites.js', 'js/scenes.js', 'js/dialog.js', 'js/story.js', 'js/multi.js', 'js/voice.js', 'js/promo.js'
+  'js/core.js', 'js/sprites.js', 'js/scenes.js', 'js/dialog.js', 'js/story.js', 'js/multi.js', 'js/voice.js', 'js/speaker.js', 'js/promo.js'
 ];
 const FONT_HOST = /^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 

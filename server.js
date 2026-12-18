@@ -39,6 +39,7 @@ const TEMPLATES_DIR = path.resolve(process.env.TEMPLATES_DIR || path.join(ROOT, 
 const INVITES_DIR = path.resolve(process.env.INVITES_DIR || path.join(ROOT, 'undangan'));
 const MAX_UPLOAD = (parseInt(process.env.MAX_UPLOAD_MB, 10) || 60) * 1024 * 1024;
 const MAX_UNZIPPED = 300 * 1024 * 1024;
+const MAX_AUDIO = 12 * 1024 * 1024;   // audio speaker unggahan
 const MAX_SPRITE = 800 * 1024;   // sprite karakter unggahan
 const MAX_ZIP_FILES = 4000;
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
@@ -92,7 +93,7 @@ function rmrf(p) { try { fs.rmSync(p, { recursive: true, force: true }); } catch
 /* ====================================================================
  *  DATA (JSON di disk)
  * ==================================================================== */
-const ROOM_DEFAULTS = { enabled: true, min: 1, max: 20, chat: true, chatMax: 140, autoCreate: true, maxRooms: 10, voice: false };   // voice = obrolan suara (WebRTC), bawaan MATI
+const ROOM_DEFAULTS = { enabled: true, min: 1, max: 20, chat: true, chatMax: 140, autoCreate: true, maxRooms: 10, voice: false, micAuto: false };   // voice = obrolan suara (WebRTC), bawaan MATI
 
 function normRoomCfg(c, base) {
   const b = Object.assign({}, ROOM_DEFAULTS, base || {});
@@ -104,6 +105,7 @@ function normRoomCfg(c, base) {
     min, max,
     chat: c.chat != null ? !!c.chat : !!b.chat,
     voice: c.voice != null ? !!c.voice : !!b.voice,
+    micAuto: c.micAuto != null ? !!c.micAuto : !!b.micAuto,   // mikrofon langsung menyala saat tamu masuk room (butuh obrolan suara aktif)
     chatMax: num(c.chatMax != null ? c.chatMax : b.chatMax, 20, 400, b.chatMax),
     autoCreate: c.autoCreate != null ? !!c.autoCreate : !!b.autoCreate,
     maxRooms: num(c.maxRooms != null ? c.maxRooms : b.maxRooms, 1, 100, b.maxRooms)
@@ -156,6 +158,17 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); proc
 function templateDir(id) { return validSlug(id) ? path.join(TEMPLATES_DIR, id) : null; }
 function inviteDir(slug) { return validSlug(slug) ? path.join(INVITES_DIR, slug) : null; }
 
+/* bawaan room khusus template (template.json -> "room": { "max": 10, "voice": true, "micAuto": true }) */
+function tplRoom(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const o = {};
+  if (r.max != null) o.max = num(r.max, 1, ROOM_LIMIT, 20);
+  if (r.min != null) o.min = num(r.min, 1, ROOM_LIMIT, 1);
+  if (r.voice != null) o.voice = !!r.voice;
+  if (r.micAuto != null) o.micAuto = !!r.micAuto;
+  if (r.chat != null) o.chat = !!r.chat;
+  return Object.keys(o).length ? o : null;
+}
 function readTemplateMeta(id) {
   const dir = templateDir(id);
   if (!dir || !isFile(path.join(dir, 'index.html'))) return null;
@@ -167,6 +180,7 @@ function readTemplateMeta(id) {
     name: cleanText(m.name || id, 80),
     description: cleanText(m.description || '', 300),
     category: cleanText(m.category || 'Pernikahan', 40),
+    room: tplRoom(m.room),
     hasConfig: isFile(path.join(dir, 'config.js')),
     demo: '/templates/' + id + '/',
     preview: preview ? '/templates/' + id + '/' + preview : null
@@ -319,7 +333,7 @@ function getInv(slug) {
   if (slug.startsWith('demo-')) {
     const tid = slug.slice(5);
     const meta = validSlug(tid) && readTemplateMeta(tid);
-    if (meta) return newInvitation(slug, 'Demo ' + meta.name, tid, { demo: true });
+    if (meta) return newInvitation(slug, 'Demo ' + meta.name, tid, { demo: true, roomCfg: normRoomCfg({}, Object.assign({}, DB.defaults, meta.room || {})) });
     return null;
   }
   if (validSlug(slug) && isFile(path.join(INVITES_DIR, slug, 'index.html'))) return newInvitation(slug, slug, null);
@@ -368,7 +382,7 @@ function broadcastState(slug, id) {
   const room = liveRoom(slug, id), def = roomDef(slug, id);
   if (!room || !def) return;
   const inv = DB.invitations[slug];
-  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && inv.roomCfg.chat), voice: !!(inv && inv.roomCfg.voice) }, roomState(slug, def)));
+  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && inv.roomCfg.chat), voice: !!(inv && inv.roomCfg.voice), micAuto: !!(inv && inv.roomCfg.micAuto) }, roomState(slug, def)));
 }
 function pickRoom(slug, inv, wantId) {
   const defs = ensureRooms(slug);
@@ -441,7 +455,7 @@ function onJoin(ws, msg) {
   ws.player = p;
   room.players.set(p.id, p);
   ws.send(JSON.stringify({
-    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax, voice: !!inv.roomCfg.voice,
+    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax, voice: !!inv.roomCfg.voice, micAuto: !!inv.roomCfg.micAuto,
     room: roomState(slug, def),
     players: [...room.players.values()].filter(o => o.id !== p.id).map(pubPlayer),
     seats: room.seats ? [...room.seats.entries()] : [],
@@ -686,7 +700,7 @@ async function readJson(req) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf'
 };
@@ -697,7 +711,7 @@ const ADMIN_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-
 function sendFile(req, res, file, st, extraHeaders) {
   const ext = path.extname(file).toLowerCase();
   const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
-  const heavy = /\.(png|jpe?g|webp|gif|woff2?|ttf|mp3|ogg|wav|mp4|webm)$/.test(ext);
+  const heavy = /\.(png|jpe?g|webp|gif|woff2?|ttf|mp3|m4a|ogg|wav|mp4|webm)$/.test(ext);
   const h = Object.assign({
     'Content-Type': MIME[ext] || 'application/octet-stream', 'ETag': etag,
     'Cache-Control': heavy ? 'public, max-age=86400' : 'no-cache', 'Vary': 'Accept-Encoding'
@@ -715,6 +729,20 @@ function sendFile(req, res, file, st, extraHeaders) {
     h['Content-Encoding'] = 'gzip'; h['Content-Length'] = buf.length;
     res.writeHead(200, h);
     return res.end(req.method === 'HEAD' ? undefined : buf);
+  }
+  /* Range: perlu untuk audio/video di Safari/iOS dan untuk memajukan lagu */
+  if (/^\.(mp3|m4a|ogg|wav|mp4|webm)$/.test(ext)) {
+    h['Accept-Ranges'] = 'bytes';
+    const mr = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (mr && (mr[1] || mr[2]) && st.size > 0) {
+      let a = mr[1] ? parseInt(mr[1], 10) : Math.max(0, st.size - parseInt(mr[2], 10)), b = mr[1] && mr[2] ? parseInt(mr[2], 10) : st.size - 1;
+      b = Math.min(b, st.size - 1);
+      if (a > b || a >= st.size) { res.writeHead(416, Object.assign({}, h, { 'Content-Range': 'bytes */' + st.size })); return res.end(); }
+      h['Content-Range'] = 'bytes ' + a + '-' + b + '/' + st.size; h['Content-Length'] = b - a + 1;
+      res.writeHead(206, h);
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file, { start: a, end: b }).on('error', () => res.destroy()).pipe(res);
+    }
   }
   h['Content-Length'] = st.size;
   res.writeHead(200, h);
@@ -956,7 +984,7 @@ async function apiAdmin(req, res, u) {
       if (tpl.hasConfig && b.data && typeof b.data === 'object') fs.writeFileSync(path.join(tmp, 'config.js'), configJs(b.data, cleanText(b.title || slug, 80)));
       fs.renameSync(tmp, inviteDir(slug));
     } finally { rmrf(tmp); }
-    const inv = newInvitation(slug, b.title, tpl.id, { showOnLanding: !!b.showOnLanding, roomCfg: normRoomCfg({ voice: b.voice == null ? undefined : b.voice === true }, DB.defaults) });   // obrolan suara: ikut bawaan (bawaan awal: mati)
+    const inv = newInvitation(slug, b.title, tpl.id, { showOnLanding: !!b.showOnLanding, roomCfg: normRoomCfg({ voice: b.voice == null ? undefined : b.voice === true, micAuto: b.micAuto == null ? undefined : b.micAuto === true }, Object.assign({}, DB.defaults, tpl.room || {})) });   // obrolan suara: ikut bawaan (bawaan awal: mati)
     return json(res, 200, { ok: true, invitation: invAdmin(inv) });
   }
   if (p === '/invitations/upload' && method === 'POST') {     // dari ZIP
@@ -1030,6 +1058,29 @@ async function apiAdmin(req, res, u) {
       clear();
       fs.writeFileSync(path.join(dir, key + '.' + ext), buf);
       return json(res, 200, { ok: true, path: 'assets/karakter/' + key + '.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length });
+    }
+  }
+
+  /* ---------- audio speaker unggahan: undangan/<slug>/assets/audio/musik.<mp3|m4a|ogg|wav> ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/audio$/))) {
+    const inv = mustInv(m[1]);
+    if (inv.demo) throw httpErr(400, 'Undangan demo tidak bisa diunggahi berkas. Buat undangan dari template dulu.');
+    const dir = path.join(inviteDir(inv.slug), 'assets', 'audio');
+    const clear = () => ['mp3', 'm4a', 'ogg', 'wav'].forEach(x => { try { fs.unlinkSync(path.join(dir, 'musik.' + x)); } catch (e) { } });
+    if (method === 'DELETE') { clear(); return json(res, 200, { ok: true }); }
+    if (method === 'POST') {
+      const buf = await readBody(req, MAX_AUDIO);
+      let ext = null;
+      if (buf.length > 16 && buf.slice(0, 3).toString('latin1') === 'ID3') ext = 'mp3';
+      else if (buf.length > 4 && buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) ext = 'mp3';
+      else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'OggS') ext = 'ogg';
+      else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WAVE') ext = 'wav';
+      else if (buf.length > 16 && buf.slice(4, 8).toString('latin1') === 'ftyp') ext = 'm4a';
+      if (!ext) throw httpErr(400, 'Hanya audio MP3, M4A, OGG, atau WAV yang diterima.');
+      fs.mkdirSync(dir, { recursive: true });
+      clear();
+      fs.writeFileSync(path.join(dir, 'musik.' + ext), buf);
+      return json(res, 200, { ok: true, path: 'assets/audio/musik.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length });
     }
   }
 
