@@ -80,6 +80,10 @@ window.UNDANGAN = {
      Hapus komentar untuk memaksa tampil (true) atau sembunyi (false), atau mengganti tulisan/jeda/tujuan tombol. */
   // iklan: { popup: true, detik: 20, headline: 'Mau buat undangan digital multiplayer kayak gini?', tombol: 'Klik di sini', link: '/' },
 
+  /* ---------- obrolan suara: jarak dengar (satuan dunia) ----------
+     penuh sampai 'dekat', makin jauh makin pelan, hening di 'jauh'. Ballroom ini lebar 64 dan panjang 76, jadi jangkauannya dibuat lebih jauh. */
+  multi: { suara: { dekat: 6, jauh: 70 } },
+
   /* ---------- sinematik ----------
      lewati: false = sinematik pembuka dan penutup TIDAK bisa dilewati tamu (bawaan). true = tamu boleh melewati
      (tombol Lewati, Esc, atau ketuk layar). Bisa diubah di admin: Undangan > Data > Sinematik. */

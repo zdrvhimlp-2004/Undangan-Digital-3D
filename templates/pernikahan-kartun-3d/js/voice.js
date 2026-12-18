@@ -23,7 +23,8 @@
   const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
   let serverIce = null;   /* dari admin (Pengaturan > Server suara), dikirim server saat bergabung */
   const iceServers = () => (Array.isArray(MC.ice) && MC.ice.length ? MC.ice : (serverIce && serverIce.length ? serverIce : STUN));
-  const NEAR = 2.5, FAR = 30, MAX_PEERS = 12;    /* penuh sampai NEAR m; hilang di FAR m; maksimal sambungan suara */
+  const SND = (MC.suara && typeof MC.suara === 'object') ? MC.suara : {};   /* config.js: multi: { suara: { dekat: 6, jauh: 70 } } */
+  const NEAR = Number(SND.dekat) > 0 ? Number(SND.dekat) : 2.5, FAR = Number(SND.jauh) > NEAR ? Number(SND.jauh) : 30, MAX_PEERS = 12;    /* penuh sampai NEAR m; hilang di FAR m; maksimal sambungan suara */
   const SPEAK_ON = 0.03, HOLD_MS = 380;
   const $ = id => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -102,12 +103,13 @@
     micTrack = mic.getAudioTracks()[0]; micOn = true;
     micTrack.onended = () => micDisable(true);
     peers.forEach(p => { if (p.sender) p.sender.replaceTrack(micTrack).catch(() => { }); });
-    self.src = c.createMediaStreamSource(mic); self.an = c.createAnalyser(); self.an.fftSize = 512; self.buf = new Uint8Array(self.an.fftSize); self.src.connect(self.an);
+    self.src = c.createMediaStreamSource(mic); self.an = c.createAnalyser(); self.an.fftSize = 512; self.buf = new Uint8Array(self.an.fftSize); self.src.connect(self.an); startRelayCapture(c);
     refreshBtn(); W.toast('Mikrofon menyala. Makin dekat dengan tamu lain, suaramu makin keras.', 2.8);
   }
   function micDisable(silent) {
     if (!micOn && !mic) return;
     micOn = false;
+    stopRelayCapture();
     peers.forEach(p => { if (p.sender) p.sender.replaceTrack(null).catch(() => { }); });
     if (mic) mic.getTracks().forEach(t => t.stop());
     mic = null; micTrack = null;
@@ -116,6 +118,75 @@
     refreshBtn(); if (!silent) W.toast('Mikrofon dimatikan.', 1.6);
   }
   function toggleMic() { if (micOn) micDisable(); else micEnable(); }
+
+  /* ------------------------------------------- audio cadangan lewat server
+     Bila sambungan P2P dengan seorang tamu tidak tersambung (NAT ketat, tanpa TURN), suara tetap sampai lewat server:
+     mikrofon diambil per 100 ms, diturunkan ke 16 kHz mono, dikodekan μ-law 8-bit, dikirim sebagai base64 lewat WebSocket
+     (hanya saat sedang bicara, dan hanya ke tamu yang tidak tersambung P2P), lalu diputar dengan penyangga kecil. Volume dan arah tetap menurut jarak. */
+  const RSR = 16000, RFR = 1600;
+  function mulawEnc(x) {
+    let v = Math.max(-1, Math.min(1, x)) * 32767 | 0; const sign = v < 0 ? 0x80 : 0; if (v < 0) v = -v;
+    if (v > 32635) v = 32635; v += 132;
+    let e = 7; for (let m = 0x4000; (v & m) === 0 && e > 0; e--, m >>= 1);
+    return (~(sign | (e << 4) | ((v >> (e + 3)) & 0x0f))) & 0xff;
+  }
+  function mulawDec(u) { u = ~u & 0xff; const e = (u >> 4) & 7; let v = (((u & 0x0f) << 3) + 132) << e; v -= 132; return ((u & 0x80) ? -v : v) / 32768; }
+  let proc = null, muteG = null, rsCarry = 0, rsBuf = [], prevChunk = null, gateOpen = false;
+  const relays = new Map();   /* id -> {gain,pan,an,buf,next,last,vol,lvl} */
+  function relayTargets() {
+    if (!M || !M.players) return [];
+    const out = []; M.players.forEach((_, id) => { if (id === M.me()) return; const p = peers.get(id); if (!(p && p.pc.connectionState === 'connected')) out.push(id); });
+    return out.slice(0, 12);
+  }
+  function b64(u8) { let t = ''; for (let i = 0; i < u8.length; i++) t += String.fromCharCode(u8[i]); return btoa(t); }
+  function relaySend(chunk, to) { const u = new Uint8Array(chunk.length); for (let i = 0; i < chunk.length; i++) u[i] = mulawEnc(chunk[i]); M.send({ t: 'va', to, d: b64(u) }); }
+  function startRelayCapture(c) {
+    if (proc || !c.createScriptProcessor || !self.src) return;
+    try {
+      proc = c.createScriptProcessor(2048, 1, 1); muteG = c.createGain(); muteG.gain.value = 0;
+      self.src.connect(proc); proc.connect(muteG); muteG.connect(c.destination);
+      const ratio = c.sampleRate / RSR; rsCarry = 0; rsBuf = []; prevChunk = null; gateOpen = false;
+      proc.onaudioprocess = e => {
+        const inp = e.inputBuffer.getChannelData(0); let pos = rsCarry;
+        while (pos < inp.length - 1) { const i = Math.max(0, pos | 0), f = Math.max(0, pos - i); rsBuf.push(inp[i] * (1 - f) + inp[i + 1] * f); pos += ratio; }
+        rsCarry = pos - inp.length;
+        while (rsBuf.length >= RFR) {
+          const chunk = rsBuf.splice(0, RFR);
+          const now = performance.now(), gate = micOn && self.last > 0 && now - self.last < 500, to = gate && M && M.joined() ? relayTargets() : [];
+          if (gate && to.length) { if (!gateOpen && prevChunk) relaySend(prevChunk, to); relaySend(chunk, to); gateOpen = true; }
+          else { gateOpen = false; prevChunk = chunk; }
+        }
+      };
+    } catch (e) { proc = null; }
+  }
+  function stopRelayCapture() {
+    try { if (proc) { proc.onaudioprocess = null; proc.disconnect(); } if (muteG) muteG.disconnect(); } catch (e) { }
+    proc = muteG = null; rsBuf = []; prevChunk = null; gateOpen = false;
+  }
+  function relayFor(id, c) {
+    let rl = relays.get(id); if (rl) return rl;
+    rl = { gain: c.createGain(), pan: c.createStereoPanner ? c.createStereoPanner() : null, an: c.createAnalyser(), next: 0, last: 0, vol: 0, lvl: 0 };
+    rl.an.fftSize = 512; rl.buf = new Uint8Array(512); rl.gain.gain.value = 0; rl.gain.connect(rl.an);
+    if (rl.pan) { rl.gain.connect(rl.pan); rl.pan.connect(c.destination); } else rl.gain.connect(c.destination);
+    relays.set(id, rl); return rl;
+  }
+  function playRelay(from, d) {
+    if (!voiceOn || typeof d !== 'string') return;
+    const pr = peers.get(from); if (pr && pr.pc.connectionState === 'connected') return;   /* sudah ada suara P2P: jangan dobel */
+    const c = getCtx(); if (!c) return;
+    let bin; try { bin = atob(d); } catch (e) { return; }
+    const n = bin.length; if (!n || n > 3200) return;
+    const ab = c.createBuffer(1, n, RSR), ch = ab.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = mulawDec(bin.charCodeAt(i));
+    const rl = relayFor(from, c), src = c.createBufferSource(); src.buffer = ab; src.connect(rl.gain);
+    const t = c.currentTime; if (rl.next < t + 0.02 || rl.next > t + 1.2) rl.next = t + 0.16;
+    src.start(rl.next); rl.next += ab.duration; rl.last = performance.now(); vox.set(from, rl.last);
+  }
+  function dropRelay(id) {
+    const rl = relays.get(id); if (!rl) return; relays.delete(id);
+    try { rl.gain.disconnect(); rl.pan && rl.pan.disconnect(); rl.an.disconnect(); } catch (e) { }
+  }
+  function closeRelays() { [...relays.keys()].forEach(dropRelay); }
 
   /* ----------------------------------------------------- sambungan P2P */
   const send = (to, d) => M && M.send({ t: 'rtc', to, d });
@@ -180,7 +251,7 @@
     if (p.audio) { p.audio.srcObject = null; p.audio = null; }
     dropIndicator(p);
   }
-  function closeAll() { [...peers.keys()].forEach(closePeer); }
+  function closeAll() { [...peers.keys()].forEach(closePeer); closeRelays(); }
   /* id lebih kecil = ditunggu menawar; id lebih besar = menawar (tidak pernah dua arah sekaligus). Dijalankan berkala: memulihkan sambungan yang gagal. */
   const fails = new Map();   /* id -> jumlah percobaan sambung yang gagal */
   let warned = false;
@@ -222,6 +293,12 @@
     let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
     return Math.sqrt(s / buf.length);
   }
+  function spatial(r, px, pz, right) {
+    const dx = r.x - px, dz = r.z - pz, d = Math.hypot(dx, dz);
+    const g = d <= NEAR ? 1 : d >= FAR ? 0 : Math.pow((FAR - d) / (FAR - NEAR), 2);   /* makin jauh makin pelan (kuadrat: terasa alami) */
+    const pan = (right && d > 0.4) ? clamp((dx * right.x + dz * right.z) / d * Math.min(1, d / 4), -0.85, 0.85) : 0;
+    return { g, pan };
+  }
   let tickT = 0, voxSent = false, voxAt = 0;
   const inds = new Map();   /* id -> ikon bicara tamu lain */
   const vox = new Map();   /* id -> waktu terakhir (ms) tamu itu dilaporkan sedang bicara */
@@ -250,16 +327,20 @@
       const here = !!(S && r && r.sceneId === S.id && now - (r.seen || 0) < 3000);
       if (doTick && c && p.gain) {
         let g = 0, pan = 0;
-        if (here) {
-          const dx = r.x - px, dz = r.z - pz, d = Math.hypot(dx, dz);
-          g = d <= NEAR ? 1 : d >= FAR ? 0 : Math.pow((FAR - d) / (FAR - NEAR), 2);   /* makin jauh makin pelan (kuadrat: terasa alami) */
-          if (right && d > 0.4) pan = clamp((dx * right.x + dz * right.z) / d * Math.min(1, d / 4), -0.85, 0.85);
-        }
+        if (here) { const sp = spatial(r, px, pz, right); g = sp.g; pan = sp.pan; }
         p.gain.gain.setTargetAtTime(g, c.currentTime, 0.1);
         if (p.pan) p.pan.pan.setTargetAtTime(pan, c.currentTime, 0.1);
         p.vol = g;
         if (p.an) { const l = level(p.an, p.buf); if (l > SPEAK_ON) p.last = now; p.speaking = p.last > 0 && now - p.last < HOLD_MS; }
       }
+    });
+    /* volume dan arah suara cadangan (relay) menurut jarak, sama seperti suara P2P */
+    if (doTick && c) relays.forEach((rl, id) => {
+      const r = M.remotes.get(id), here = !!(S && r && r.sceneId === S.id && now - (r.seen || 0) < 3000);
+      const sp = here ? spatial(r, px, pz, right) : { g: 0, pan: 0 };
+      rl.gain.gain.setTargetAtTime(sp.g, c.currentTime, 0.1); if (rl.pan) rl.pan.pan.setTargetAtTime(sp.pan, c.currentTime, 0.1);
+      rl.vol = sp.g; rl.lvl = level(rl.an, rl.buf);
+      if (now - rl.last > 15000) dropRelay(id);
     });
     /* ikon "sedang bicara" di atas kepala tamu lain: dari analisis audio P2P ATAU laporan lewat WebSocket (vox), jadi tetap muncul bila sambungan suara belum tersambung */
     M.remotes.forEach((r, id) => {
@@ -277,9 +358,10 @@
   /* --------------------------------------------------- pesan dari multi.js */
   function onMsg(m) {
     switch (m.t) {
-      case 'welcome': closeAll(); serverIce = Array.isArray(m.ice) ? m.ice : null; warned = false; fails.clear(); vox.clear(); micAuto = !!m.micAuto; voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
+      case 'welcome': closeAll(); serverIce = Array.isArray(m.ice) ? m.ice : null; warned = false; fails.clear(); vox.clear(); closeRelays(); micAuto = !!m.micAuto; voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
       case 'state': if (m.micAuto != null) micAuto = !!m.micAuto; if (m.voice != null) setVoice(m.voice); break;
-      case 'leave': closePeer(m.id); vox.delete(m.id); fails.delete(m.id); break;
+      case 'va': playRelay(m.from, m.d); break;
+      case 'leave': closePeer(m.id); dropRelay(m.id); vox.delete(m.id); fails.delete(m.id); break;
       case 'vox': if (m.on) vox.set(m.from, performance.now()); else vox.delete(m.from); break;
       case 'rtc': onSignal(m.from, m.d || {}); break;
       case 'closed': case 'kicked': case '_close': closeAll(); voiceOn = false; micDisable(true); refreshBtn(); break;
@@ -291,5 +373,5 @@
   }, 400);
 
   /* untuk pengujian/diagnosis */
-  W.voice = { state: () => ({ voiceOn, micOn, ice: iceServers().length, inds: [...inds].filter(e => e[1].visible).map(e => e[0]), ctx: ctx ? ctx.state : 'none', micTrack: micTrack ? micTrack.readyState + (micTrack.muted ? '/muted' : '') : null, self: self.speaking, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
+  W.voice = { state: () => ({ voiceOn, micOn, ice: iceServers().length, inds: [...inds].filter(e => e[1].visible).map(e => e[0]), relays: [...relays].map(([id, rl]) => ({ id, ago: Math.round(performance.now() - rl.last), vol: +rl.vol.toFixed(2), lvl: +rl.lvl.toFixed(3) })), ctx: ctx ? ctx.state : 'none', micTrack: micTrack ? micTrack.readyState + (micTrack.muted ? '/muted' : '') : null, self: self.speaking, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
 })();

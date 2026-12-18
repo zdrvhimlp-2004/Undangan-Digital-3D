@@ -44,6 +44,9 @@ ulang, lalu buat password baru.
 sambungan langsung itu gagal tanpa server TURN. Isi server TURN di admin: *Pengaturan > Server suara (TURN/STUN)* (daftar JSON, mis. coturn di VPS sendiri); server mengirimnya ke tamu saat bergabung
 (atau tulis `multi: { ice: [...] }` di `config.js`). Tamu yang sambungannya gagal otomatis dicoba ulang dan mendapat pemberitahuan. Ikon bicara di atas kepala tamu lain kini juga dikirim lewat WebSocket
 (`vox`), jadi tetap muncul walau suara P2P belum tersambung.
+**Audio cadangan lewat server.** Bila sambungan P2P dengan seorang tamu tidak tersambung (tanpa TURN), suara tetap sampai lewat server: potongan 100 ms (16 kHz mono, μ-law, sekitar 16 KB/dtk per pembicara)
+dikirim lewat WebSocket hanya saat sedang bicara dan hanya ke tamu yang tidak tersambung P2P, lalu diputar dengan volume menurut jarak. Begitu P2P tersambung, cadangan berhenti otomatis (tidak dobel).
+Jarak dengar diatur di `config.js`: `multi: { suara: { dekat: 6, jauh: 70 } }` (penuh sampai `dekat`, hening di `jauh`; bawaan 2,5 dan 30).
 
 **Bawaan room per template.** `template.json` boleh memuat `"room": { "max": 10, "voice": true, "micAuto": true }` (juga `min`, `chat`); nilai itu menjadi bawaan
 undangan baru dari template tersebut dan demo-nya. `micAuto` = mikrofon langsung menyala saat tamu masuk room (perlu `voice`; peramban tetap meminta izin).

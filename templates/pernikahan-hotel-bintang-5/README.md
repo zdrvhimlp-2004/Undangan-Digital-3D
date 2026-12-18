@@ -54,6 +54,7 @@ dua fotografer, kedua mempelai dan orang tua, serta tamu.
 - **Room maksimal 10 tamu dan obrolan suara aktif; mikrofon TIDAK menyala otomatis.** Bawaan ini ditulis di `template.json` (`"room": { "max": 10, "voice": true, "micAuto": false }`)
   dan dipakai untuk undangan baru dari template ini (dan demo-nya). Tamu menyalakan mikrofon sendiri lewat tombolnya (atau tombol V); tamu yang mikrofonnya mati tetap bisa
   **mendengar** tamu lain. Admin dapat membuat mikrofon langsung menyala per undangan: *Room & obrolan > Pengaturan room > Mikrofon langsung menyala*.
+- **Jarak dengar suara** diatur di `config.js` (`multi.suara`: penuh sampai 6, hening di 70; ballroom 64 x 76), dan suara tetap sampai lewat server bila sambungan P2P gagal.
 - **Layar penuh otomatis.** Membuka amplop masuk ke layar penuh (di HP dikunci tegak). Di HP, bila layar belum penuh (atau baru keluar tanpa menekan tombol layar penuh),
   ketukan berikutnya memasukkannya lagi; berhenti bila tamu sendiri keluar lewat tombol layar penuh di menu. iPhone Safari tidak mendukung layar penuh untuk halaman web.
 - **Speaker.** Empat speaker terpasang (dua di panggung, dua di dinding ballroom). Bawaannya **diam**: `speaker.url` di `config.js` kosong. Admin dapat mengunggah

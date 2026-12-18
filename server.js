@@ -50,7 +50,7 @@ const ROOM_LIMIT = 200;           // batas keras kapasitas satu room
 const CHAT_HISTORY = 40;
 const TICK_MS = 100;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const WS_MAX_PAYLOAD = 8192;   // cukup untuk SDP WebRTC (obrolan suara)
+const WS_MAX_PAYLOAD = 12288;   // cukup untuk SDP WebRTC dan potongan audio cadangan (obrolan suara)
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const now = () => Date.now();
 
@@ -501,6 +501,9 @@ function onMessage(ws, str) {
   if (msg.t === 'rtc') {   // sinyal WebRTC (obrolan suara): ember sendiri, karena satu tamu baru bisa mengirim puluhan offer/ICE sekaligus
     ws.rtcTok = Math.min(300, (ws.rtcTok == null ? 300 : ws.rtcTok) + (t - (ws.rtcT || t)) / 1000 * 80); ws.rtcT = t;
     if (--ws.rtcTok < 0) return;   // lewat batas: buang saja
+  } else if (msg.t === 'va') {   // audio cadangan lewat server (bila sambungan P2P gagal): ember sendiri, sekitar 10 potongan per detik per pembicara
+    ws.vaTok = Math.min(60, (ws.vaTok == null ? 60 : ws.vaTok) + (t - (ws.vaT || t)) / 1000 * 30); ws.vaT = t;
+    if (--ws.vaTok < 0) return;
   } else {
     ws.bucket = Math.min(60, (ws.bucket == null ? 60 : ws.bucket) + (t - (ws.bucketT || t)) / 1000 * 30);
     ws.bucketT = t;
@@ -515,6 +518,14 @@ function onMessage(ws, str) {
       const to = p.room.players.get(Number(msg.to));
       if (!to || to === p || !to.joined || !msg.d || typeof msg.d !== 'object') return;
       to.ws.send(JSON.stringify({ t: 'rtc', from: p.id, d: msg.d }));
+      return;
+    }
+    case 'va': {   // relay audio cadangan: potongan μ-law 16 kHz (base64) diteruskan hanya ke tamu yang tidak tersambung P2P dengan pengirim
+      if (!p || !p.joined) return;
+      const inv = DB.invitations[p.room.slug];
+      if (!inv || !inv.roomCfg.voice || typeof msg.d !== 'string' || msg.d.length > 4400 || !Array.isArray(msg.to)) return;
+      const out = JSON.stringify({ t: 'va', from: p.id, d: msg.d });
+      for (const id of msg.to.slice(0, 12)) { const q = p.room.players.get(Number(id)); if (q && q !== p && q.joined) q.ws.send(out); }
       return;
     }
     case 'vox': {   // penanda "sedang bicara" lewat WebSocket: tetap muncul walau sambungan suara P2P belum tersambung
