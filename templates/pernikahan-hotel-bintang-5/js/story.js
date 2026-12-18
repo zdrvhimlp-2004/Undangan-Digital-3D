@@ -121,22 +121,41 @@ T.joko=async function(n){await sayL(n,'joko','sapa');await sayL(n,'joko','menu',
 T.siti=async function(n){await sayL(n,'siti','sapa');await sayL(n,'siti','menu',{hidangan:CFG.hidangan.join(', ')});};
 story.act.guestbook=function(){renderGuestbook();W.openModal('mGuest');};
 story.act.rsvp=function(){W.openModal('mRsvp');};
+/* foto: dirender ulang beresolusi lebih tinggi, diberi pita keterangan yang muat di lebar gambar (HP tegak maupun layar lebar), lalu
+   ditampilkan di jendela pratinjau (Simpan / Bagikan / Foto lagi). Format JPEG supaya kecil; di iPhone tamu menekan lama gambar untuk menyimpan. */
+let photoUrl=null,photoBlob=null;
 story.act.photo=function(){
-  if(W.scripting||W.busy)return;
+  if(W.scripting||W.busy||W.modalOpen)return;
   W.st.wave=1.4;W.sfx.flash();
   const f=document.createElement('div');f.style.cssText='position:fixed;inset:0;background:#fff;z-index:95;opacity:.9;pointer-events:none;transition:opacity .5s';document.body.appendChild(f);
   setTimeout(()=>{f.style.opacity=0;setTimeout(()=>f.remove(),600);},90);
   setTimeout(()=>{try{
-    W.renderer.render(W.scene,W.camera);
+    const R=W.renderer,old=R.getPixelRatio(),w0=innerWidth,h0=innerHeight;
+    let pr=Math.min(2.5,Math.max(2,window.devicePixelRatio||1));while((w0*pr>3000||h0*pr>3000)&&pr>1)pr-=0.25;
+    R.setPixelRatio(pr);R.setSize(w0,h0,false);R.render(W.scene,W.camera);
     const src=W.canvas,c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
-    const bh=Math.round(c.height*0.09);x.fillStyle='rgba(36,26,46,.78)';x.fillRect(0,c.height-bh,c.width,bh);
-    x.fillStyle='#e8cd82';x.textAlign='center';x.textBaseline='middle';x.font='700 '+Math.round(bh*0.42)+'px '+W.FF;
-    x.fillText("Walimatul 'Urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan,c.width/2,c.height-bh*0.62);
-    x.fillStyle='#fff';x.font='500 '+Math.round(bh*0.26)+'px '+W.FF;x.fillText(W.guest+' · '+W.EV.fmtTgl(W.EV.main),c.width/2,c.height-bh*0.24);
-    c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='foto-walimah.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);},'image/png');
-    W.toast('Cekrek! Foto tersimpan ke perangkatmu.',2.6);
+    R.setPixelRatio(old);R.setSize(w0,h0,false);   /* kembalikan resolusi permainan; bingkai berikutnya digambar ulang oleh loop */
+    const bh=Math.round(Math.min(c.height*0.09,c.width*0.17));
+    x.fillStyle='rgba(36,26,46,.78)';x.fillRect(0,c.height-bh,c.width,bh);
+    x.textAlign='center';x.textBaseline='middle';
+    const fit=(txt,w,fs0,wt,col,cy)=>{let fs=fs0;x.font=wt+' '+fs+'px '+W.FF;while(x.measureText(txt).width>c.width*0.9&&fs>9){fs--;x.font=wt+' '+fs+'px '+W.FF;}x.fillStyle=col;x.fillText(txt,c.width/2,cy);};
+    fit("Walimatul 'Urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan,0,Math.round(bh*0.42),'700','#e8cd82',c.height-bh*0.62);
+    fit(W.guest+' · '+W.EV.fmtTgl(W.EV.main),0,Math.round(bh*0.26),'500','#fff',c.height-bh*0.24);
+    c.toBlob(b=>{if(!b){W.toast('Cekrek! Tapi foto gagal dibuat.',2.2);return;}
+      if(photoUrl)URL.revokeObjectURL(photoUrl);photoBlob=b;photoUrl=URL.createObjectURL(b);
+      $('phImg').src=photoUrl;
+      $('phHint').style.display=/iP(hone|ad|od)/.test(navigator.userAgent)?'block':'none';
+      W.openModal('mPhoto');
+    },'image/jpeg',0.92);
   }catch(e){W.toast('Cekrek!',1.6);}},140);
 };
+$('phSave').addEventListener('click',async()=>{
+  if(!photoBlob)return;
+  const file=(typeof File==='function')?new File([photoBlob],'foto-walimah.jpg',{type:'image/jpeg'}):null;
+  try{if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer:coarse)').matches){await navigator.share({files:[file],title:'Foto walimah'});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=photoUrl;a.download='foto-walimah.jpg';document.body.appendChild(a);a.click();a.remove();W.toast('Foto tersimpan ke perangkatmu.',2.2);
+});
+$('phAgain').addEventListener('click',()=>{W.closeModals();setTimeout(()=>story.act.photo(),350);});
 
 /* ----------------------------------------------------------- pelaminan */
 function checkFinale(){

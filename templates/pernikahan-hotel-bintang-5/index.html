@@ -473,6 +473,14 @@ setTimeout(function(){if(!document.body.classList.contains('booted'))window.__bo
   <div class="help"><b>Kontrol.</b> <kbd>WASD</kbd>/panah jalan, <kbd>Shift</kbd> lari, <kbd>Spasi</kbd> lompat, <kbd>E</kbd> bicara atau aksi, seret mouse untuk memutar kamera. Di HP: joystick di kiri layar, geser layar kanan untuk kamera, tombol <b>Aksi</b> untuk berbicara.</div>
 </div></div>
 <!-- buku tamu -->
+<div class="modal" id="mPhoto"><div class="mcard">
+  <button class="mx" data-close="mPhoto" aria-label="Tutup">×</button>
+  <h2>Foto Kenangan</h2>
+  <img id="phImg" alt="Foto kenangan" style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#1b1426;margin:8px 0 12px">
+  <button class="act gold" id="phSave">Simpan foto</button>
+  <button class="act soft" id="phAgain">Foto lagi</button>
+  <p id="phHint" style="display:none;text-align:center;font-size:12px;opacity:.7;margin:8px 0 0">Di iPhone: tekan lama gambar di atas, lalu pilih "Simpan ke Foto".</p>
+</div></div>
 <div class="modal" id="mGuest"><div class="mcard">
   <button class="mx" data-close="mGuest" aria-label="Tutup">×</button>
   <h2>Buku Tamu</h2>
