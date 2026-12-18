@@ -2,7 +2,7 @@
    speaker.js — musik dari speaker ballroom
    Bawaan MATI: config.js -> speaker.url kosong, jadi tidak ada suara. Admin mengunggah audio
    (Undangan > Data > Speaker) atau menulis alamat berkas di speaker.url; setelah tamu masuk ke dunia undangan,
-   audio diputar. Volume mengikuti jarak ke speaker terdekat (S.speakers di js/scenes.js), tidak pernah hening total.
+   audio diputar. Volume mengikuti jarak ke speaker terdekat (S.speakers di js/scenes.js): makin jauh makin pelan, hening di jarak 34.
    W.speakerFx = { hasAudio, playing, muted, level, toggle() }; woofer di scene berdenyut mengikuti level.
    ===================================================================== */
 (function () {
@@ -16,6 +16,7 @@
   if (!ok) return;
 
   const base = Math.max(0, Math.min(100, Number(cfg.volume != null ? cfg.volume : 80))) / 100;
+  const NEAR = 3, FAR = 34;   /* jarak (satuan dunia): penuh sampai NEAR, hening mulai FAR */
   let el = null, an = null, buf = null, begun = false, failed = false;
 
   function begin() {
@@ -53,7 +54,8 @@
     let vol = 0;
     if (sp && sp.length) {
       let d = 1e9; for (const s of sp) d = Math.min(d, Math.hypot(W.pos.x - s.x, W.pos.z - s.z));
-      vol = base * (d <= 7 ? 1 : Math.max(0.22, 1 - (d - 7) / 38));   /* dekat = penuh, jauh = pelan tapi tetap terdengar */
+      const t = Math.min(1, Math.max(0, (d - NEAR) / (FAR - NEAR)));
+      vol = base * (1 - t) * (1 - t);   /* makin jauh dari speaker makin pelan, hening di jarak FAR */
     }
     const A = W.audioOn ? W.audioOn() : { nature: true, sfx: true };
     if (!A.nature && !A.sfx) vol = 0;   /* tombol speaker di HUD (suara mati) ikut membisukan musik */

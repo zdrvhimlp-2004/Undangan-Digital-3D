@@ -56,7 +56,7 @@ dua fotografer, kedua mempelai dan orang tua, serta tamu.
   dinyalakan lewat tombolnya. Semua bisa diubah per undangan di admin: *Room & obrolan > Pengaturan room* (maks. tamu, obrolan suara, mikrofon otomatis).
 - **Speaker.** Empat speaker terpasang (dua di panggung, dua di dinding ballroom). Bawaannya **diam**: `speaker.url` di `config.js` kosong. Admin dapat mengunggah
   MP3/M4A/OGG/WAV (maks 12 MB) di *Undangan > Data > Speaker* (volume dan "ulangi terus" juga di sana). Musik mulai setelah tamu masuk ke dunia undangan,
-  makin dekat ke speaker makin keras, woofer berdenyut mengikuti suara, dan tamu bisa mematikannya untuk dirinya sendiri (tekan Aksi di dekat speaker atau tombol suara di HUD).
+  makin jauh dari speaker makin pelan (hening di jarak sekitar 34 satuan dunia, mis. di lobi), woofer berdenyut mengikuti suara, dan tamu bisa mematikannya untuk dirinya sendiri (tekan Aksi di dekat speaker atau tombol suara di HUD).
   Berkas tersimpan di `undangan/<alamat>/assets/audio/`. Unggah hanya tersedia untuk undangan yang sudah dibuat (bukan demo).
 - **Semua benda besar padat.** Sofa takhta, kolam air mancur, meja jamuan, prasmanan, meja resepsi, speaker, podium, dan sofa lobi tidak bisa ditembus atau dipijak (kursi tamu tetap bisa diduduki).
 
