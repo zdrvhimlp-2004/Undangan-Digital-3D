@@ -193,7 +193,7 @@ function ambientPetals(dt){
 }
 
 /* ------------------------------------------------------------------- audio */
-let AC=null,master=null,noiseBuf=null,natBus=null,sfxBus=null,voiceBus=null,windG=null,sfxOn=LS.get('uw_sfx')!=='0',natureOn=LS.get('uw_nature')!=='0';
+let AC=null,master=null,noiseBuf=null,natBus=null,sfxBus=null,voiceBus=null,windG=null,windOut=null,sfxOn=LS.get('uw_sfx')!=='0',natureOn=LS.get('uw_nature')!=='0';
 /* volume per kategori (0..1): dialog = suara bicara NPC, sfx = efek, nat = suara alam */
 const VOL={voice:volLoad('voice'),sfx:volLoad('sfx'),nat:volLoad('nat')};
 function volLoad(k){const v=parseFloat(LS.get('uw_vol_'+k));return isFinite(v)?clamp(v,0,1):1;}
@@ -210,7 +210,8 @@ function initAudio(){
     const wf=AC.createBiquadFilter();wf.type='bandpass';wf.frequency.value=520;wf.Q.value=0.45;
     windG=AC.createGain();windG.gain.value=0.045;
     [[0.11,0.022],[0.27,0.012]].forEach(([hz,depth])=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=hz;g.gain.value=depth;o.connect(g);g.connect(windG.gain);o.start();});
-    ws.connect(wf);wf.connect(windG);windG.connect(natBus);ws.start();
+    windOut=AC.createGain();windOut.gain.value=(W.S&&W.S.indoor)?0:1;   /* di dalam ruangan (S.indoor): tanpa angin sama sekali */
+    ws.connect(wf);wf.connect(windG);windG.connect(windOut);windOut.connect(natBus);ws.start();
   }catch(e){AC=null;}
 }
 let SV=1,NM=false,VC=false;   /* NM: suara alam (jalur & sakelar sendiri); VC: suara bicara dialog (jalur & volume sendiri) */
@@ -250,6 +251,7 @@ const sfx={
   wind(){noiseHit(1.8,0.05,rnd(400,700),0,'bandpass',0.6);},
   lap(){noiseHit(0.8,0.05,900,0,'bandpass',0.9);},
   fountain(){noiseHit(0.6,0.04,3000,0,'highpass');},
+  trickle(){for(let i=0;i<3;i++){const f=rnd(650,1300);tone(f,f*rnd(1.25,1.6),rnd(0.05,0.09),'sine',0.009,i*rnd(0.05,0.14));}noiseHit(0.5,0.006,700,0,'lowpass');},   /* percikan air yang pelan, untuk ruangan sepi */
   fall(){noiseHit(1.3,0.11,1500,0,'bandpass',0.35);noiseHit(1.3,0.08,420,0,'lowpass',0.5);noiseHit(1.0,0.05,5200,0.1,'highpass');},   /* air terjun: desir panjang bertumpuk (diputar tiap ~1 detik) */
   applause(){for(let i=0;i<24;i++)noiseHit(0.05,0.1,rnd(1500,4000),i*0.07+rnd(0,.04),'bandpass',0.8);},
   /* --- dialog: suara "bicara" per huruf (nada khas tiap NPC), sapaan, dan tanda baris selesai --- */
@@ -282,7 +284,7 @@ const sfx={
 /* suara alam: jalur dan sakelarnya sendiri */
 function nat(fn){return function(){const p=NM;NM=true;try{return fn.apply(null,arguments);}finally{NM=p;}};}
 function voice(fn){return function(){const p=VC;VC=true;try{return fn.apply(null,arguments);}finally{VC=p;}};}
-['bird','cricket','wind','lap','fountain','dove','warble','rustle','mbee','creak','murmur','quack','meow','windchime','shutter','clink','pages'].forEach(k=>{sfx[k]=nat(sfx[k]);});
+['bird','cricket','wind','lap','fountain','trickle','dove','warble','rustle','mbee','creak','murmur','quack','meow','windchime','shutter','clink','pages'].forEach(k=>{sfx[k]=nat(sfx[k]);});
 ['type','greet','next'].forEach(k=>{sfx[k]=voice(sfx[k]);});
 W.sfx=sfx;
 /* langkah makhluk lain (NPC, tamu lain): terdengar pelan hanya bila dekat */
@@ -293,7 +295,9 @@ W.sfxAt=function(name,x,z,R){if(!AC||!sfx[name])return;const v=distVol(Math.hypo
 let birdT=2,cricT=1,rustT=6,windT=0,gustT=7;
 function natureTick(dt){
   if(!AC||!W.started||!natureOn||AC.state!=='running')return;
-  const nf=envC.nf;
+  const nf=envC.nf,indoor=!!(W.S&&W.S.indoor);
+  if(windOut)windOut.gain.setTargetAtTime(indoor?0:1,AC.currentTime,0.4);
+  if(indoor){const A0=W.S.amb;if(A0)for(const a of A0){a.t=(a.t==null?rnd(a.every[0],a.every[1]):a.t)-dt;if(a.t<=0){a.t=rnd(a.every[0],a.every[1]);W.sfxAt(a.name,a.x,a.z,a.R);}}return;}   /* ruangan tertutup: tanpa angin, burung, jangkrik, dan gemerisik; hanya suara sumber milik scene */
   windT-=dt;if(windT<=0){windT=1.5;if(windG)windG.gain.setTargetAtTime(0.05-nf*0.015,AC.currentTime,1.5);}
   birdT-=dt;if(birdT<=0){birdT=rnd(1.4,4.2);const day=1-clamp((nf-0.3)/0.3,0,1);if(Math.random()<day){SV=rnd(0.25,0.7);pick([sfx.bird,sfx.bird,sfx.warble,sfx.dove])();SV=1;}}
   cricT-=dt;if(cricT<=0){cricT=rnd(0.45,1.3);const ng=clamp((nf-0.35)/0.3,0,1);if(Math.random()<ng){SV=rnd(0.3,0.8);sfx.cricket();SV=1;}}
@@ -308,7 +312,7 @@ W.setVolume=function(k,v){if(!(k in VOL))return;v=clamp(+v||0,0,1);VOL[k]=v;LS.s
 W.setSfx=function(on){sfxOn=on;LS.set('uw_sfx',on?'1':'0');};
 W.initAudio=initAudio;
 W.audioOn=()=>({nature:natureOn,sfx:sfxOn});
-W.audioCtx=()=>AC;   /* dipakai js/speaker.js */
+W.audioCtx=()=>AC;W.audioDebug=()=>({wind:windOut?+windOut.gain.value.toFixed(3):null,indoor:!!(W.S&&W.S.indoor)});   /* dipakai js/speaker.js */
 
 /* ------------------------------------------------------------ keadaan dunia */
 const pos=new THREE.Vector3(0,0,0),vel=new THREE.Vector3();

@@ -924,7 +924,8 @@ W.scenes.ballroom={
     S.wati=N({id:21,key:'wati',name:'Bu Wati',role:'Tamu',look:'tamu2',x:10.6,z:-8.8,fx:0.2,fz:0.9,still:true,pitch:600,talk:n=>W.story.talk.wati(n)});
     S.siti=N({id:22,key:'siti',name:'Bu Siti',role:'Seksi Konsumsi',look:'siti',x:27.1,z:-5.6,fx:1,fz:0,still:true,pitch:560,talk:n=>W.story.talk.siti(n)});
     S.salsa=N({id:23,key:'salsa',name:'Salsa',role:'Anak Tamu',look:'anak2',x:10.5,z:4.5,fx:-1,fz:0,wander:3,scale:0.78,pitch:800,talk:n=>W.story.talk.salsa(n)});
-    S.amb=[{name:'fountain',x:0,z:26,R:24,every:[1.1,2.0]},{name:'murmur',x:-14,z:0,R:34,every:[2.5,5]},{name:'murmur',x:14,z:0,R:34,every:[3,6]},{name:'clink',x:-28,z:-3,R:20,every:[5,10]},{name:'clink',x:28,z:-3,R:20,every:[6,11]},{name:'shutter',x:-9.8,z:-14.9,R:24,every:[8,15]},{name:'shutter',x:9.8,z:-14.9,R:24,every:[9,16]}];
+    S.indoor=true;   /* suasana sepi: tanpa angin, burung, jangkrik; hanya percikan air mancur yang pelan (dan dentingan piring yang jarang) */
+    S.amb=[{name:'trickle',x:0,z:26,R:11,every:[0.7,1.5]},{name:'clink',x:-28,z:-3,R:14,every:[22,40]},{name:'clink',x:28,z:-3,R:14,every:[26,44]}];
     /* ---------- pintu ruang: terkunci sampai tamu mendaftar & memilih ruangnya ---------- */
     S.gates={};
     [['pria',-14],['wanita',14]].forEach(p=>{S.gates[p[0]]=W.addOBB(S,p[1],14,3.3,0.8,0,true);});
