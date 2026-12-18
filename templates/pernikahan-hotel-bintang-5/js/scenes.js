@@ -490,15 +490,15 @@ function sofa(S,x,z,rot,w,col){
 function pilaster(S,x,z,rot,h,col){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;S.g.add(g);
   const gd=GOLD();
-  box(g,1.5,0.5,0.6,lit('#e9dcc2'),0,0.25,0);box(g,1.1,h-1.4,0.4,mat(col||HX.marble),0,h/2,-0.05);
-  for(let i=-1;i<=1;i++)box(g,0.05,h-1.8,0.06,gd,i*0.3,h/2,0.18);
+  box(g,1.5,0.5,0.6,lit('#e9dcc2'),0,0.25,0);box(g,1.1,h-1.25,0.4,mat(col||HX.marble),0,(h-0.25)/2,-0.05);
+  for(let i=-1;i<=1;i++)box(g,0.05,h-1.65,0.06,gd,i*0.3,(h-0.25)/2,0.18);
   box(g,1.5,0.5,0.6,gd,0,h-0.5,0);box(g,1.7,0.28,0.7,lit('#e9dcc2'),0,h-0.15,0);
 }
 function column(S,x,z,h){
   const g=new THREE.Group();g.position.set(x,0,z);S.g.add(g);const gd=GOLD();
   box(g,2.1,0.45,2.1,lit('#e5d8bd'),0,0.22,0);box(g,1.7,0.3,1.7,gd,0,0.6,0);
-  const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.8,h-2.2,14),lit(HX.marble));sh.position.y=h/2;g.add(sh);
-  for(let i=0;i<8;i++){const a=i*Math.PI/4,fl=new THREE.Mesh(new THREE.BoxGeometry(0.06,h-2.8,0.08),gd);fl.position.set(Math.cos(a)*0.77,h/2,Math.sin(a)*0.77);fl.rotation.y=-a;g.add(fl);}
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.8,h-1.77,14),lit(HX.marble));sh.position.y=(h-0.27)/2;g.add(sh);   /* batang: dari atas plinth (0,75) sampai bawah kepala kolom (h-1,02), tanpa celah */
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,fl=new THREE.Mesh(new THREE.BoxGeometry(0.06,h-2.3,0.08),gd);fl.position.set(Math.cos(a)*0.77,(h-0.27)/2,Math.sin(a)*0.77);fl.rotation.y=-a;g.add(fl);}
   box(g,1.8,0.34,1.8,gd,0,h-0.85,0);box(g,2.2,0.3,2.2,lit('#e5d8bd'),0,h-0.5,0);box(g,2.5,0.3,2.5,gd,0,h-0.2,0);
   W.addCircle(S,x,z,1.05);
 }
@@ -541,7 +541,7 @@ function partition(S,L,x,z0,z1,top,wain){
   }
   for(let i=0;i<=n;i++){
     const zc=z0+bay*i,g=new THREE.Group();g.position.set(x,wain,zc);S.g.add(g);
-    const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,top-0.8,10),gd);sh.position.y=(top-0.8)/2+0.4;g.add(sh);
+    const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,top-0.56,10),gd);sh.position.y=(top+0.44)/2;g.add(sh);
     box(g,0.78,0.5,0.78,lit('#e5d8bd'),0,0.25,0);box(g,0.7,0.22,0.7,gd,0,top+0.05,0);box(g,0.9,0.18,0.9,gd,0,top+0.25,0);
     const fb=new THREE.Mesh(new THREE.IcosahedronGeometry(0.34,0),mat(i%2?'#f7b8c9':'#9fc8a2'));fb.position.set(0,top+0.7,0);g.add(fb);
     [-1,1].forEach(sg=>sconce(S,x+sg*0.62,wain+4.6,zc,sg>0?Math.PI/2:-Math.PI/2));
@@ -646,7 +646,7 @@ W.scenes.ballroom={
       /* lintel di atas pintu */
       [-14,14].forEach(x=>{box(S.g,6.4,BH-8.4,0.8,lit('#f0e6cf'),x,8.4+(BH-8.4)/2,DZ);box(S.g,7.2,0.5,1.1,gd,x,8.55,DZ);box(S.g,6.6,0.22,1.2,gd,x,9.0,DZ);});
       [-14,14].forEach(cx=>[-1,1].forEach(sg=>{const x=cx+sg*3.4,g=new THREE.Group();g.position.set(x,0,DZ);S.g.add(g);
-        const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.44,7.6,10),gd);sh.position.y=3.9;g.add(sh);box(g,1.2,0.5,1.2,lit('#e5d8bd'),0,0.25,0);box(g,1.1,0.4,1.1,gd,0,8.1,0);}));
+        const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.44,7.4,10),gd);sh.position.y=4.2;g.add(sh);box(g,1.2,0.5,1.2,lit('#e5d8bd'),0,0.25,0);box(g,1.1,0.4,1.1,gd,0,8.1,0);}));
       /* papan nama di atas pintu (sisi lobi) */
       [[-14,'RUANG TAMU PRIA','Pintu masuk tamu pria',['#1f5a4a','#123a2f']],[14,'RUANG TAMU WANITA','Pintu masuk tamu wanita',['#a8486a','#702e46']]].forEach(d=>{
         const m=new THREE.Mesh(new THREE.PlaneGeometry(6.6,1.7),new THREE.MeshBasicMaterial({map:nameTex(660,170,d[1],d[2],{c1:d[3][0],c2:d[3][1]})}));m.position.set(d[0],10.6,DZ+0.62);S.g.add(m);
