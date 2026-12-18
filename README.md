@@ -40,6 +40,11 @@ ulang, lalu buat password baru.
 | `ADMIN_USER`, `ADMIN_PASSWORD` | akun admin awal | `admin`, dibuat di halaman admin |
 | `TRUST_PROXY=1` | pakai `X-Forwarded-For` di belakang reverse proxy | mati |
 
+**Obrolan suara tidak tersambung / ikon bicara tidak muncul.** Suara mengalir langsung antar-peramban (WebRTC); di jaringan tertentu (data seluler, WiFi kantor atau kampus)
+sambungan langsung itu gagal tanpa server TURN. Isi server TURN di admin: *Pengaturan > Server suara (TURN/STUN)* (daftar JSON, mis. coturn di VPS sendiri); server mengirimnya ke tamu saat bergabung
+(atau tulis `multi: { ice: [...] }` di `config.js`). Tamu yang sambungannya gagal otomatis dicoba ulang dan mendapat pemberitahuan. Ikon bicara di atas kepala tamu lain kini juga dikirim lewat WebSocket
+(`vox`), jadi tetap muncul walau suara P2P belum tersambung.
+
 **Bawaan room per template.** `template.json` boleh memuat `"room": { "max": 10, "voice": true, "micAuto": true }` (juga `min`, `chat`); nilai itu menjadi bawaan
 undangan baru dari template tersebut dan demo-nya. `micAuto` = mikrofon langsung menyala saat tamu masuk room (perlu `voice`; peramban tetap meminta izin).
 Audio untuk template yang mendukungnya (mis. speaker di template hotel) diunggah admin lewat `POST /api/admin/invitations/<slug>/audio` (MP3/M4A/OGG/WAV, maks 12 MB)

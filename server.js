@@ -112,6 +112,22 @@ function normRoomCfg(c, base) {
   };
 }
 
+/* server ICE (STUN/TURN) untuk obrolan suara; dikirim ke tamu saat bergabung ke room. Kredensial TURN statis memang terlihat oleh peramban tamu. */
+function normIce(v) {
+  if (typeof v === 'string') { const t = v.trim(); if (!t) return []; try { v = JSON.parse(t); } catch (e) { throw httpErr(400, 'Daftar server ICE harus berupa JSON yang valid.'); } }
+  if (v == null || v === '') return [];
+  if (!Array.isArray(v)) throw httpErr(400, 'Daftar server ICE harus berupa array JSON.');
+  if (v.length > 6) throw httpErr(400, 'Maksimal 6 server ICE.');
+  return v.map(e => {
+    if (!e || typeof e !== 'object') throw httpErr(400, 'Tiap server ICE harus berupa objek {urls, username, credential}.');
+    const urls = (Array.isArray(e.urls) ? e.urls : [e.urls]).map(String);
+    if (!urls.length || urls.length > 6 || urls.some(x => !/^(stun|stuns|turn|turns):[^\s"'<>]{3,200}$/i.test(x))) throw httpErr(400, 'Alamat server ICE harus diawali stun:, turn:, atau turns:.');
+    const o = { urls: urls.length === 1 ? urls[0] : urls };
+    if (e.username != null && e.username !== '') o.username = String(e.username).slice(0, 200);
+    if (e.credential != null && e.credential !== '') o.credential = String(e.credential).slice(0, 200);
+    return o;
+  });
+}
 function freshDB() {
   const first = !process.env.ADMIN_PASSWORD;
   const pw = process.env.ADMIN_PASSWORD || rid(24); // tanpa ADMIN_PASSWORD: password dibuat pemilik di halaman admin (/setup)
@@ -466,7 +482,7 @@ function onJoin(ws, msg) {
   ws.player = p;
   room.players.set(p.id, p);
   ws.send(JSON.stringify({
-    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax, voice: !!inv.roomCfg.voice, micAuto: !!inv.roomCfg.micAuto,
+    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax, voice: !!inv.roomCfg.voice, micAuto: !!inv.roomCfg.micAuto, ice: (DB.settings.ice && DB.settings.ice.length) ? DB.settings.ice : undefined,
     room: roomState(slug, def),
     players: [...room.players.values()].filter(o => o.id !== p.id).map(pubPlayer),
     seats: room.seats ? [...room.seats.entries()] : [],
@@ -499,6 +515,17 @@ function onMessage(ws, str) {
       const to = p.room.players.get(Number(msg.to));
       if (!to || to === p || !to.joined || !msg.d || typeof msg.d !== 'object') return;
       to.ws.send(JSON.stringify({ t: 'rtc', from: p.id, d: msg.d }));
+      return;
+    }
+    case 'vox': {   // penanda "sedang bicara" lewat WebSocket: tetap muncul walau sambungan suara P2P belum tersambung
+      if (!p || !p.joined) return;
+      const inv = DB.invitations[p.room.slug];
+      if (!inv || !inv.roomCfg.voice) return;
+      const nowMs = Date.now();
+      if (p.lastVox && nowMs - p.lastVox < 150) return;
+      p.lastVox = nowMs;
+      const out = JSON.stringify({ t: 'vox', from: p.id, on: !!msg.on });
+      for (const q of p.room.players.values()) if (q !== p && q.joined) q.ws.send(out);
       return;
     }
     case 'join': return onJoin(ws, msg);
@@ -949,6 +976,7 @@ async function apiAdmin(req, res, u) {
       if (!w) throw httpErr(400, 'Nomor WhatsApp tidak valid. Contoh: 082132503180');
       DB.settings.whatsapp = w;
     }
+    if (b.ice !== undefined) DB.settings.ice = normIce(b.ice);
     if (b.defaults) { validateRoomInput(b.defaults, DB.defaults.min, DB.defaults.max); DB.defaults = normRoomCfg(b.defaults, DB.defaults); }
     save();
     return json(res, 200, { ok: true, settings: DB.settings, defaults: DB.defaults });

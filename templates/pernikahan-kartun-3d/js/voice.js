@@ -20,13 +20,15 @@
   const W = window.W, CFG = window.UNDANGAN || {};
   if (!W || !window.RTCPeerConnection || location.protocol === 'file:') return;
   const MC = CFG.multi || {};
-  const ICE = Array.isArray(MC.ice) && MC.ice.length ? MC.ice : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+  const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  let serverIce = null;   /* dari admin (Pengaturan > Server suara), dikirim server saat bergabung */
+  const iceServers = () => (Array.isArray(MC.ice) && MC.ice.length ? MC.ice : (serverIce && serverIce.length ? serverIce : STUN));
   const NEAR = 2.5, FAR = 30, MAX_PEERS = 12;    /* penuh sampai NEAR m; hilang di FAR m; maksimal sambungan suara */
   const SPEAK_ON = 0.03, HOLD_MS = 380;
   const $ = id => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  let M = null, voiceOn = false, micOn = false, mic = null, micTrack = null, ctx = null, btn = null;
+  let M = null, voiceOn = false, micAuto = false, autoTried = false, micOn = false, mic = null, micTrack = null, ctx = null, btn = null;
   let self = { an: null, src: null, buf: null, speaking: false, last: 0, ind: null };
   const peers = new Map();   /* id -> {id,pc,sender,init,queue,audio,src,an,gain,pan,buf,speaking,last,ind,lvl} */
 
@@ -118,8 +120,8 @@
   /* ----------------------------------------------------- sambungan P2P */
   const send = (to, d) => M && M.send({ t: 'rtc', to, d });
   function newPeer(id, init) {
-    const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { id, pc, sender: null, init, queue: [], remoteSet: false, audio: null, src: null, an: null, gain: null, pan: null, buf: null, speaking: false, last: 0, ind: null };
+    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    const p = { id, pc, t0: performance.now(), sender: null, init, queue: [], remoteSet: false, audio: null, src: null, an: null, gain: null, pan: null, buf: null, speaking: false, last: 0, ind: null };
     pc.onicecandidate = e => { if (e.candidate) send(id, { c: e.candidate }); };
     pc.ontrack = e => attachAudio(p, e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]));
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') { if (peers.get(id) === p) closePeer(id); } };
@@ -153,7 +155,6 @@
     try {
       if (d.s) {
         if (d.s.type === 'offer') {
-          if (!M.players.has(from)) return;
           if (p) closePeer(from);                               /* sambungan ulang dari tamu yang sama */
           if (peers.size >= MAX_PEERS) return;
           p = newPeer(from, false);
@@ -181,12 +182,30 @@
   }
   function closeAll() { [...peers.keys()].forEach(closePeer); }
   /* id lebih kecil = ditunggu menawar; id lebih besar = menawar (tidak pernah dua arah sekaligus). Dijalankan berkala: memulihkan sambungan yang gagal. */
+  const fails = new Map();   /* id -> jumlah percobaan sambung yang gagal */
+  let warned = false;
   function syncPeers() {
     if (!voiceOn || !M || !M.joined()) return;
     for (const id of [...peers.keys()]) if (!M.players.has(id)) closePeer(id);
+    /* sambungan yang macet (tawaran hilang, jaringan menolak) dibuang dan dicoba lagi; tanpa ini ia diam selamanya di status "baru/menyambung" */
+    const nowT = performance.now();
+    for (const [id, p] of [...peers]) {
+      const st = p.pc.connectionState;
+      if (st === 'connected') { fails.delete(id); continue; }
+      if (nowT - p.t0 > 10000) {
+        const n = (fails.get(id) || 0) + 1; fails.set(id, n);
+        closePeer(id);
+        if (n >= 2 && !warned) { warned = true; W.toast('Suara belum tersambung dengan tamu lain. Jaringan kamu atau mereka membatasi sambungan langsung; pemilik undangan perlu menyiapkan server TURN (admin > Pengaturan).', 6); }
+      }
+    }
     for (const id of M.players.keys()) if (id < M.me() && !peers.has(id)) connectPeer(id);
   }
   setInterval(syncPeers, 3500);
+  /* mikrofon langsung menyala (bila admin mengaktifkan): sekali, setelah tamu masuk ke dunia undangan dan sudah bergabung ke room */
+  setInterval(() => {
+    if (autoTried || !micAuto || !voiceOn || !M || !M.joined() || !W.started || W.busy || W.cine || W.scripting) return;
+    autoTried = true; micEnable();
+  }, 1000);
 
   function setVoice(on) {
     on = !!on;
@@ -203,7 +222,9 @@
     let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
     return Math.sqrt(s / buf.length);
   }
-  let tickT = 0;
+  let tickT = 0, voxSent = false, voxAt = 0;
+  const inds = new Map();   /* id -> ikon bicara tamu lain */
+  const vox = new Map();   /* id -> waktu terakhir (ms) tamu itu dilaporkan sedang bicara */
   function frame(now) {
     requestAnimationFrame(frame);
     if (!voiceOn || !M) return;
@@ -212,6 +233,11 @@
     const c = ctx, px = W.pos.x, pz = W.pos.z, right = W.camVec && W.camVec.right;
     if (doTick && self.an && micOn) {
       const l = level(self.an, self.buf); if (l > SPEAK_ON) self.last = now; self.speaking = now - self.last < HOLD_MS && self.last > 0;
+    }
+    /* beri tahu tamu lain lewat WebSocket (perubahan status + ulang tiap 1,2 dtk saat bicara) */
+    if (doTick && M.joined()) {
+      const on = !!(micOn && self.speaking);
+      if (on !== voxSent || (on && now - voxAt > 1200)) { voxSent = on; voxAt = now; M.send({ t: 'vox', on }); }
     }
     /* ikon di atas kepala sendiri (disembunyikan saat kamera orang pertama) */
     {
@@ -234,18 +260,27 @@
         p.vol = g;
         if (p.an) { const l = level(p.an, p.buf); if (l > SPEAK_ON) p.last = now; p.speaking = p.last > 0 && now - p.last < HOLD_MS; }
       }
-      const show = here && p.speaking && r.mesh && r.mesh.visible;
-      if (show && !p.ind) p.ind = makeIndicator();
-      if (p.ind) { p.ind.visible = !!show; if (show) { p.ind.position.set(r.x, r.y + 3.05, r.z); p.ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
     });
+    /* ikon "sedang bicara" di atas kepala tamu lain: dari analisis audio P2P ATAU laporan lewat WebSocket (vox), jadi tetap muncul bila sambungan suara belum tersambung */
+    M.remotes.forEach((r, id) => {
+      const p = peers.get(id), vx = vox.get(id);
+      const here = !!(S && r && r.sceneId === S.id && now - (r.seen || 0) < 3000);
+      const talking = (p && p.speaking) || (vx && now - vx < 2600);
+      const show = here && talking && r.mesh && r.mesh.visible;
+      let ind = inds.get(id);
+      if (show && !ind) { ind = makeIndicator(); inds.set(id, ind); }
+      if (ind) { ind.visible = !!show; if (show) { ind.position.set(r.x, r.y + 3.05, r.z); ind.scale.set(0.95 * pulse, 0.95 * pulse, 1); } }
+    });
+    for (const [id, ind] of [...inds]) if (!M.remotes.has(id)) { W.scene.remove(ind); ind.material.dispose(); inds.delete(id); }
   }
 
   /* --------------------------------------------------- pesan dari multi.js */
   function onMsg(m) {
     switch (m.t) {
-      case 'welcome': closeAll(); voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
-      case 'state': if (m.voice != null) setVoice(m.voice); break;
-      case 'leave': closePeer(m.id); break;
+      case 'welcome': closeAll(); serverIce = Array.isArray(m.ice) ? m.ice : null; warned = false; fails.clear(); vox.clear(); micAuto = !!m.micAuto; voiceOn = !!m.voice; if (voiceOn) injectUI(); refreshBtn(); if (voiceOn) syncPeers(); else micDisable(true); break;
+      case 'state': if (m.micAuto != null) micAuto = !!m.micAuto; if (m.voice != null) setVoice(m.voice); break;
+      case 'leave': closePeer(m.id); vox.delete(m.id); fails.delete(m.id); break;
+      case 'vox': if (m.on) vox.set(m.from, performance.now()); else vox.delete(m.from); break;
       case 'rtc': onSignal(m.from, m.d || {}); break;
       case 'closed': case 'kicked': case '_close': closeAll(); voiceOn = false; micDisable(true); refreshBtn(); break;
     }
@@ -256,5 +291,5 @@
   }, 400);
 
   /* untuk pengujian/diagnosis */
-  W.voice = { state: () => ({ voiceOn, micOn, self: self.speaking, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
+  W.voice = { state: () => ({ voiceOn, micOn, ice: iceServers().length, inds: [...inds].filter(e => e[1].visible).map(e => e[0]), ctx: ctx ? ctx.state : 'none', micTrack: micTrack ? micTrack.readyState + (micTrack.muted ? '/muted' : '') : null, self: self.speaking, peers: [...peers.values()].map(p => ({ id: p.id, state: p.pc.connectionState, vol: +(p.vol || 0).toFixed(3), speaking: p.speaking })) }), toggleMic };
 })();

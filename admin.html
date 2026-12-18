@@ -1159,6 +1159,11 @@ function viewSettings(v) {
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Kontak penjual (landing page)'), h('div', { class: 'sub' }, 'Nomor WhatsApp untuk tombol "Hubungi penjual".'),
     h('label', { class: 'f' }, 'Nomor WhatsApp'), wa,
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { whatsapp: wa.value }); S.settings = r.settings; wa.value = r.settings.whatsapp; toast('Nomor disimpan: ' + r.settings.whatsapp); }) }, 'Simpan'))));
+  const ice = h('textarea', { spellcheck: 'false', rows: 6, placeholder: '[\n  { "urls": "turn:turn.domainmu.com:3478", "username": "user", "credential": "sandi" },\n  { "urls": "turns:turn.domainmu.com:5349", "username": "user", "credential": "sandi" }\n]' });
+  ice.value = (S.settings.ice && S.settings.ice.length) ? JSON.stringify(S.settings.ice, null, 2) : '';
+  v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Server suara (TURN/STUN)'),
+    h('div', { class: 'sub' }, 'Obrolan suara memakai sambungan langsung antar-peramban. Di jaringan tertentu (data seluler, WiFi kantor atau kampus) sambungan itu gagal: suara tidak masuk dan ikon bicara tidak muncul. Solusinya server TURN (mis. coturn di VPS, atau layanan TURN). Kosongkan untuk memakai server STUN umum bawaan. Isi berupa daftar JSON; nama pengguna dan sandi TURN akan terlihat oleh peramban tamu, jadi pakai akun khusus.'),
+    ice, h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { ice: ice.value }); S.settings = r.settings; ice.value = (r.settings.ice && r.settings.ice.length) ? JSON.stringify(r.settings.ice, null, 2) : ''; toast('Server suara disimpan. Berlaku untuk tamu yang membuka undangan setelah ini.'); }) }, 'Simpan'))));
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Bawaan room untuk undangan baru'), h('div', { class: 'sub' }, 'Tidak mengubah undangan yang sudah ada.'),
     h('label', { class: 'chk' }, f.enabled, 'Room aktif'),
     h('div', { class: 'three' }, h('div', null, h('label', { class: 'f' }, 'Minimal tamu'), f.min), h('div', null, h('label', { class: 'f' }, 'Maksimal tamu'), f.max), h('div', null, h('label', { class: 'f' }, 'Maks. jumlah room'), f.maxRooms)),
