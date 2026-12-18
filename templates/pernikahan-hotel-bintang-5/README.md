@@ -1,0 +1,84 @@
+# Undangan Walimah di Hotel Bintang 5 (2.5D, satu scene)
+
+Konsep dan mesinnya sama dengan template **Pernikahan Kartun 3D** (sprite pixel-art 2.5D tanpa wajah di dunia low-poly Three.js,
+siang-malam, audio sintetis, joystick di HP, dialog sinematik, room obrolan antar tamu), tetapi dunianya hanya **satu scene**:
+sebuah **hotel bintang lima yang disewa untuk acara**, dengan **ruang tamu pria dan wanita yang dipisah**.
+
+Tanpa dependensi dan tanpa langkah build: cukup file statis (room tamu butuh `server.js`, lihat README di root repo).
+
+## Ruangannya
+
+| Bagian | Isi |
+|---|---|
+| **Kaca depan & gapura bunga** | Tamu tiba dari pintu kaca hotel (pemandangan kota senja, atau siang bila acara berlangsung 06.30-16.50), disambut Pak Bram dan gapura bunga. |
+| **Lobi** | Lantai marmer dengan medali emas, **air mancur berbunga** dengan percikan cahaya, kolom emas, kandelir kristal, ruang duduk, troli bellboy, dan **meja penerima tamu** (buku tamu, konfirmasi hadir). |
+| **Dua pintu ruang** | Pintu kiri = **Ruang Tamu Pria** (Pak Hendra), pintu kanan = **Ruang Tamu Wanita** (Mbak Nadia). Pintu hanya terbuka bagi tamu yang sudah memilih ruangnya. |
+| **Grand Ballroom** | Plafon berpanel emas, 6 kandelir kristal, jendela lengkung berpemandangan kota, tirai beludru, hujan kelopak dan kilau, dan **sekat tengah berukir** motif bintang dari lobi sampai pelaminan. Sisi pria bernuansa **hijau zamrud**, sisi wanita bernuansa **mawar blush**. |
+| **Tiap sisi** | 8 meja bundar (6 kursi emas chiavari yang bisa diduduki), prasmanan sepanjang dinding, rangkaian bunga menggantung, pembawa acara, fotografer, dan tamu. Sisi pria punya sudut kopi, sisi wanita punya dinding foto bunga. |
+| **Panggung pelaminan** | Latar bunga raksasa dengan monogram, dua lengkung bunga dan dua sofa takhta: **mempelai pria + para ayah di sisi pria**, **mempelai wanita (jilbab besar hitam dan cadar, tanpa mata dan wajah) + para ibu di sisi wanita**. |
+
+## Alur tamu
+
+1. Sinematik pembuka (bisa dilewati): jalan orang pertama melewati gapura dan air mancur ke meja penerima tamu.
+2. **Mbak Sinta** menanyakan ruang: *tamu pria* atau *tamu wanita*. Pilihan bisa diganti kapan saja lewat menu dialognya.
+3. Masuk lewat pintu ruangmu. Pintu lawannya tertutup dan penjaganya menuntun tamu ke pintu yang benar.
+4. Sapa **mempelai dan pembawa acara di sisimu** (2 dari 2). Acara "dibuka" dan **kartu undangan** muncul.
+
+Kemajuan tersimpan otomatis di `localStorage` (tombol **Lanjutkan** muncul saat undangan dibuka lagi). Tamu bisa duduk di kursi mana saja
+di sisinya, mengambil foto (diunduh sebagai gambar berbingkai), dan menulis buku tamu.
+
+## Mengganti isi undangan
+
+**Edit satu file saja: [`config.js`](config.js)**, atau lewat halaman admin (*Undangan > Data*). Nama mempelai, orang tua, tanggal, jam,
+tempat, tautan peta, nomor WhatsApp, hidangan, susunan acara, warna amplop, dan percakapan NPC semuanya dibaca dari sana.
+
+Khusus template ini:
+
+```js
+hotel: { nama: 'The Royal Aurelia Hotel', ruang: 'Grand Ballroom' },   // papan resepsi, kaca depan, sapaan penerima tamu
+babNama: ['Lainnya', 'Lobi Hotel & Pintu Ruang', 'Ruang Tamu Pria', 'Ruang Tamu Wanita', 'Pelaminan (kedua sisi)'],   // nama kelompok di admin
+```
+
+`hotel` boleh dikosongkan: namanya diambil dari tempat acara utama. Variabel di dalam teks dialog: `{tamu} {pria} {wanita} {tanggal} {jam} {tempat} {alamat}`
+dan, per kalimat, `{hotel} {ruang} {hidangan} {rundown} {dresscode} {mulai} {sisi} {mempelai}`. Teks bawaan ada di `js/dialog.js`.
+
+Warna amplop pembuka, personalisasi tamu (`?to=Nama`), karakter (NPC) dan studio pratinjau (`karakter-studio.html`) bekerja seperti template Kartun 3D.
+23 NPC bisa diganti nama, peran, tampilan, dan spritenya: staf hotel (resepsionis, penjaga pintu, bellboy, dua penjaga pintu ruang), dua pembawa acara,
+dua fotografer, kedua mempelai dan orang tua, serta tamu.
+
+## Kontrol
+
+| Aksi | Keyboard | HP |
+|---|---|---|
+| Jalan / lari | WASD atau panah / Shift | joystick melayang di separuh kiri layar |
+| Kamera | seret mouse, Q / R, roda mouse zoom | geser layar kanan |
+| Lompat | Spasi | tombol Lompat |
+| Bicara / aksi (duduk, buku tamu, foto) | E atau Enter | tombol Aksi |
+| Lewati dialog | Esc | tombol "Lewati" |
+| Sembunyikan tombol | H | ikon kotak-kotak |
+| Mikrofon (bila obrolan suara aktif) | V | tombol mikrofon |
+
+## Dibuat agar ringan
+
+- Mesh statis digabung per material, kandelir kristal, bunga, daun, piring, dan lampu kelap-kelip memakai `InstancedMesh`, semua cahaya satu `Points`.
+  Terukur sekitar 100-170 draw call dan 135 ribu segitiga (render software). Pada **mode ringan** (otomatis di layar sentuh) kristal dan lampu kelap-kelip dikurangi separuh.
+- Cahaya ruangan tetap hangat dan tidak mengikuti siang-malam di luar (`S.light` di `js/scenes.js`); hanya pemandangan di balik jendela yang mengikuti jam acara.
+- Semua gambar adalah tekstur kanvas prosedural (marmer, wallpaper damask, plafon berpanel, panel lubang motif bintang, pemandangan kota), tanpa berkas gambar.
+- Satu scene dibangun saat dimuat: tidak ada layar pindah tempat.
+
+## Struktur
+
+```
+index.html        markup dan CSS (kartu, HUD, dialog)
+config.js         DATA UNDANGAN, edit di sini
+js/core.js        mesin: renderer, partikel, audio, input, dialog, manajer scene (mendukung S.light untuk interior)
+js/sprites.js     pixel-art manusia (tanpa wajah) dan hewan, termasuk tampilan staf hotel
+js/scenes.js      scene `ballroom` (lobi + Grand Ballroom + panggung) dan pembangunnya
+js/dialog.js      teks bawaan percakapan 18 kelompok NPC
+js/story.js       skenario: penerima tamu, pilih ruang, pintu, pelaminan, kartu undangan, buku tamu, RSVP
+vendor/           Three.js r128 (lisensi MIT)
+```
+
+Menambah NPC: panggil `W.addNPC(S, {id, key, name, role, look, x, z, talk})` di `build()` scene dan tulis dialognya di `story.js`
+dengan `await sayL(n, 'idnpc', 'idbaris')`. Tampilan baru ditambah di `W.LOOKS` pada `sprites.js`.
+Penghalang fisika memakai `W.addCircle` / `W.addOBB` (ketuk **⋯ > Garis fisika** untuk melihatnya); pintu ruang memakai `S.gates` yang dibuka/ditutup menurut pilihan tamu.

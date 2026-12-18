@@ -51,6 +51,7 @@ server.js                   server, API, room WebSocket
 assets/                     gambar landing page (tangkapan layar asli) dan ikon
 templates/<id>/             template: index.html + aset (+ config.js, template.json)
   pernikahan-kartun-3d/     template bawaan: undangan kartun 2.5D
+  pernikahan-hotel-bintang-5/  template satu scene: Grand Ballroom hotel bintang 5, ruang tamu pria dan wanita dipisah
 undangan/<slug>/            undangan pelanggan (diisi dari admin; tidak masuk git)
 data/data.json              akun admin, daftar undangan, room (tidak masuk git)
 ```
