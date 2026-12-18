@@ -608,9 +608,7 @@ W.scenes.ballroom={
     {const mt=marbleTex();mt.repeat.set(64/8,76/8);
       const fl=new THREE.Mesh(new THREE.PlaneGeometry(64,76).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:mt,color:0xe9e4d6}));fl.position.set(0,0,6);S.g.add(fl);
       const md=new THREE.Mesh(new THREE.PlaneGeometry(22,22).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:medallionTex(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));md.position.set(0,0.03,26);S.g.add(md);
-      /* karpet jalan di lobi sampai pintu, dan lorong di tiap ruang */
-      strip(S,0,3.2,43,31,0.05,0x6e1f33,1);[-1.4,1.4].forEach(x=>strip(S,x,0.2,43,31,0.07,0xe8cd82,2));
-      strip(S,0,3.2,21.5,18.8,0.05,0x6e1f33,1);[-1.4,1.4].forEach(x=>strip(S,x,0.2,21.5,18.8,0.07,0xe8cd82,2));
+      /* lobi tanpa karpet (lantai marmer dan medali polos); karpet hanya di lorong tiap ruang */
       [[-14,0x1f5a4a],[14,0xa8486a]].forEach(p=>{strip(S,p[0],3.6,19,-15.8,0.05,p[1],1);[-1.6,1.6].forEach(o=>strip(S,p[0]+o,0.24,19,-15.8,0.07,0xe8cd82,2));});
       /* kolam cahaya di bawah tiap kandelir */
       const pool=new THREE.MeshBasicMaterial({map:W.tex.dot,color:0xffe2a0,transparent:true,opacity:0.34,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-8});
