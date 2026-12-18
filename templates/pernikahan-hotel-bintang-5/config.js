@@ -65,8 +65,10 @@ window.UNDANGAN = {
   /* ---------- tema ----------
      amplop: warna amplop pembuka di layar awal. Bawaan 'putih'.
      Pilihan: 'putih', 'biru' (biru muda), 'pink', 'hijau', 'krem', 'lavender',
-     atau kode warna sendiri, misalnya '#cfe8ff'. */
-  tema: { amplop: 'putih' },
+     atau kode warna sendiri, misalnya '#cfe8ff'.
+     font: satu keluarga font untuk SEMUA tulisan (kartu, tombol, judul, papan di dunia 3D). Bawaan 'Poppins'. Pilihan: Poppins, Inter, Montserrat,
+     Nunito, DM Sans, Raleway, Quicksand, Playfair Display, Lora, Cormorant Garamond (lebih mudah lewat admin: Undangan > Data > Font). */
+  tema: { amplop: 'putih', font: 'Poppins' },
 
   /* ---------- palang iklan (opsional) ----------
      Palang biru besar melintang di jalan awal. Bawaan: tampil HANYA di halaman demo (alamat /templates/...),

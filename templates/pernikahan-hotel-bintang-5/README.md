@@ -57,6 +57,8 @@ dua fotografer, kedua mempelai dan orang tua, serta tamu.
   dan dipakai untuk undangan baru dari template ini (dan demo-nya). Tamu menyalakan mikrofon sendiri lewat tombolnya (atau tombol V); tamu yang mikrofonnya mati tetap bisa
   **mendengar** tamu lain. Admin dapat membuat mikrofon langsung menyala per undangan: *Room & obrolan > Pengaturan room > Mikrofon langsung menyala*.
 - **Jarak dengar suara** diatur di `config.js` (`multi.suara`: penuh sampai 6, hening di 70; ballroom 64 x 76), dan suara tetap sampai lewat server bila sambungan P2P gagal.
+- **Font.** Semua tulisan (kartu undangan, tombol, judul, papan nama dan logo di dunia 3D, label NPC) memakai satu font: **Poppins** (bawaan). Admin dapat menggantinya di *Undangan > Data > Font* (atau `tema.font` di `config.js`;
+  pilihan: Poppins, Inter, Montserrat, Nunito, DM Sans, Raleway, Quicksand, Playfair Display, Lora, Cormorant Garamond). Tulisan Arab (basmalah, ayat) tetap Amiri karena Poppins tidak punya huruf Arab.
 - **Layar penuh otomatis.** Membuka amplop masuk ke layar penuh (di HP dikunci tegak). Di HP, bila layar belum penuh (atau baru keluar tanpa menekan tombol layar penuh),
   ketukan berikutnya memasukkannya lagi; berhenti bila tamu sendiri keluar lewat tombol layar penuh di menu. iPhone Safari tidak mendukung layar penuh untuk halaman web.
 - **Speaker.** Empat speaker terpasang (dua di panggung, dua di dinding ballroom). Bawaannya **diam**: `speaker.url` di `config.js` kosong. Admin dapat mengunggah

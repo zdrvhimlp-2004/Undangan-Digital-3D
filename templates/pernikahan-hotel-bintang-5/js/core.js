@@ -26,6 +26,8 @@ function hash2(x,y){let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0;h=Math
 function vnoise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash2(xi,yi),b=hash2(xi+1,yi),c=hash2(xi,yi+1),d=hash2(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 function fbm(x,y){return vnoise(x,y)*0.6+vnoise(x*2.1+7.3,y*2.1+1.7)*0.28+vnoise(x*4.3+3.1,y*4.3+9.4)*0.12;}
 Object.assign(W,{$,clamp,lerp,sstep,damp,rnd,pick,sleep,LS,mulberry32,hash2,vnoise,fbm,CFG});
+/* keluarga font untuk tulisan di kanvas (papan, label, foto); sama dengan CSS (index.html -> window.__FONT, config.js -> tema.font) */
+W.FONT=window.__FONT||'Poppins';W.FF='"'+W.FONT+'","Segoe UI",system-ui,sans-serif';
 
 /* ----------------------------------------------------- data acara & teks */
 const BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -356,9 +358,9 @@ W.ents=[];
 function makeLabel(name,sub){
   const cv=document.createElement('canvas');cv.width=256;cv.height=64;const x=cv.getContext('2d');
   x.textAlign='center';x.textBaseline='middle';
-  x.font='700 24px Poppins,Segoe UI,sans-serif';let fs=24;while(x.measureText(name).width>240&&fs>12){fs--;x.font='700 '+fs+'px Poppins,Segoe UI,sans-serif';}
+  x.font='700 24px '+W.FF;let fs=24;while(x.measureText(name).width>240&&fs>12){fs--;x.font='700 '+fs+'px '+W.FF;}
   x.lineWidth=6;x.strokeStyle='rgba(36,26,46,.9)';x.strokeText(name,128,sub?24:34);x.fillStyle='#fff';x.fillText(name,128,sub?24:34);
-  if(sub){x.font='500 16px Poppins,Segoe UI,sans-serif';x.lineWidth=4;x.strokeStyle='rgba(36,26,46,.9)';x.strokeText(sub,128,48);x.fillStyle='#e8cd82';x.fillText(sub,128,48);}
+  if(sub){x.font='500 16px '+W.FF;x.lineWidth=4;x.strokeStyle='rgba(36,26,46,.9)';x.strokeText(sub,128,48);x.fillStyle='#e8cd82';x.fillText(sub,128,48);}
   const tex=new THREE.CanvasTexture(cv);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true,fog:false}));sp.scale.set(3.0,0.75,1);sp.renderOrder=20;
   return sp;
 }

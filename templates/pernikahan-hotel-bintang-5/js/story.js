@@ -130,9 +130,9 @@ story.act.photo=function(){
     W.renderer.render(W.scene,W.camera);
     const src=W.canvas,c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
     const bh=Math.round(c.height*0.09);x.fillStyle='rgba(36,26,46,.78)';x.fillRect(0,c.height-bh,c.width,bh);
-    x.fillStyle='#e8cd82';x.textAlign='center';x.textBaseline='middle';x.font='700 '+Math.round(bh*0.42)+'px "Playfair Display",Georgia,serif';
+    x.fillStyle='#e8cd82';x.textAlign='center';x.textBaseline='middle';x.font='700 '+Math.round(bh*0.42)+'px '+W.FF;
     x.fillText("Walimatul 'Urs "+CFG.pria.panggilan+' & '+CFG.wanita.panggilan,c.width/2,c.height-bh*0.62);
-    x.fillStyle='#fff';x.font='500 '+Math.round(bh*0.26)+'px Poppins,sans-serif';x.fillText(W.guest+' · '+W.EV.fmtTgl(W.EV.main),c.width/2,c.height-bh*0.24);
+    x.fillStyle='#fff';x.font='500 '+Math.round(bh*0.26)+'px '+W.FF;x.fillText(W.guest+' · '+W.EV.fmtTgl(W.EV.main),c.width/2,c.height-bh*0.24);
     c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='foto-walimah.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);},'image/png');
     W.toast('Cekrek! Foto tersimpan ke perangkatmu.',2.6);
   }catch(e){W.toast('Cekrek!',1.6);}},140);
@@ -390,7 +390,7 @@ async function boot(){
       nb.addEventListener('click',()=>{clearSave();resume=null;nb.style.display='none';});
     }}
   window.__ld(55,'Memuat huruf…');
-  try{if(document.fonts&&document.fonts.load)await Promise.race([Promise.all([document.fonts.load('700 40px "Playfair Display"'),document.fonts.load('600 14px Poppins')]),W.sleep(1600)]);}catch(e){}
+  try{if(document.fonts&&document.fonts.load)await Promise.race([Promise.all(['400 16px','500 16px','600 16px','700 40px','italic 700 40px'].map(f=>document.fonts.load(f+' "'+W.FONT+'"'))),W.sleep(1600)]);}catch(e){}
   window.__ld(70,'Membangun pemandangan…');
   W.startLoop();
   try{await W.loadScene('ballroom',null,{first:true,noCard:true});}

@@ -301,7 +301,7 @@
   function showBubble(r, text) {
     dropBubble(r);
     const cv = document.createElement('canvas'), x = cv.getContext('2d');
-    const font = '600 22px Poppins,Segoe UI,sans-serif'; x.font = font;
+    const font = '600 22px ' + W.FF; x.font = font;
     const words = text.split(' '), lines = []; let cur = '';
     words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > 270 && cur) { lines.push(cur); cur = w; } else cur = t; });
     if (cur) lines.push(cur);

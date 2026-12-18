@@ -534,6 +534,22 @@ function extrasEditor(data, ta, err, onChange, slug) {
     el.appendChild(h('div', { class: 'sub', style: 'margin:-2px 0 8px 26px' }, 'Bawaan: tidak bisa dilewati. Berlaku untuk sinematik pembuka (jalan masuk lobi dan sapaan penerima tamu) dan penutup acara. Percakapan biasa dengan NPC tetap bisa dilewati.'));
     syncs.push(() => { cb.checked = !!(isObj('sinematik') && data.sinematik.lewati); });
   }
+  if (isObj('tema') && 'font' in data.tema) {
+    any = true;
+    const FONTS = ['Poppins', 'Inter', 'Montserrat', 'Nunito', 'DM Sans', 'Raleway', 'Quicksand', 'Playfair Display', 'Lora', 'Cormorant Garamond'];
+    const cur = () => { const f = isObj('tema') && data.tema.font; return FONTS.includes(f) ? f : 'Poppins'; };
+    const sel = h('select', null, FONTS.map(f => h('option', { value: f, selected: f === cur() }, f + (f === 'Poppins' ? ' (bawaan)' : ''))));
+    const sample = h('div', { style: 'margin-top:8px;padding:12px 14px;border-radius:12px;background:#fbf6ec;border:1px solid var(--line);font-size:20px;line-height:1.35' }, 'Salman & Salma', h('div', { style: 'font-size:13px;opacity:.75;margin-top:2px' }, "Walimatul 'Urs · Sabtu, 19 Desember 2026 · 19.00 WIB · Grand Ballroom"));
+    const paint = () => {
+      const f = cur(); sel.value = f; sample.style.fontFamily = '"' + f + '",system-ui,sans-serif';
+      if (!document.getElementById('fp-' + f.replace(/\s+/g, '-'))) { const l = document.createElement('link'); l.id = 'fp-' + f.replace(/\s+/g, '-'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':ital,wght@0,400;0,600;0,700;1,600&display=swap'; document.head.appendChild(l); }
+    };
+    sel.addEventListener('change', () => { if (!isObj('tema')) data.tema = {}; data.tema.font = sel.value; touch(); paint(); });
+    el.appendChild(h('h3', null, 'Font'));
+    el.appendChild(h('div', { class: 'sub' }, 'Satu font untuk semua tulisan undangan: kartu, tombol, judul, dan papan di dunia 3D. Tulisan Arab (basmalah, ayat) tetap memakai font Arab karena Poppins tidak punya huruf Arab. Berlaku setelah undangan dibuka ulang.'));
+    el.appendChild(sel); el.appendChild(sample);
+    syncs.push(paint); paint();
+  }
   if (isObj('speaker')) {
     any = true;
     const sp = () => { if (!isObj('speaker')) data.speaker = {}; return data.speaker; };
