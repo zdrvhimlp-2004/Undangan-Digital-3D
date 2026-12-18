@@ -585,8 +585,9 @@ function throne(S,x,z,th){
 /* ----------------------------------------------------------------- SCENE */
 const TH_PRIA={main:HX.em,dark:'#1f5a4a',seat:'#fbf6ec',flower:['#ffffff','#f4f1e6','#9fc8a2','#e8cd82','#cfe3d3'],petal:['#ffffff','#f4f1e6','#cfe3d3','#fff2c4']};
 const TH_WANITA={main:HX.rose,dark:'#a8486a',seat:'#fbf6ec',flower:['#f7b8c9','#fbf6ec','#f08aa6','#fff2c4','#e9a3b5'],petal:['#fbd5df','#ffffff','#f7b8c9','#fff2c4']};
-const SHS=0.5;
-const stageH=(x,z)=>{if(Math.abs(x)>27.2||z>-15.6)return 0;if(z>-16.4)return 0.17;if(z>-17.2)return 0.34;return SHS;};
+/* SHS = permukaan tempat kaki berdiri. Alas, lapisan emas, karpet, dan karpet bundar semuanya dipasang DI BAWAH SHS (kaki tidak lagi tenggelam di karpet). Empat anak tangga rendah (0,16 tiap anak). */
+const SHS=0.64;
+const stageH=(x,z)=>{if(Math.abs(x)>27.2||z>-15.6)return 0;if(z>-16.4)return 0.16;if(z>-17.2)return 0.32;if(z>-18.0)return 0.48;return SHS;};
 
 W.scenes.ballroom={
   chapterTitle:'Grand Ballroom',card:['','Grand Ballroom',"Walimatul 'Urs {pria} & {wanita}"],hourBefore:0,
@@ -805,16 +806,16 @@ W.scenes.ballroom={
       W.addCircle(S,vx,vz,0.7);W.glow(S,vx,3.0,vz,0xffe2c0,2.6,{base:0.4});});
 
     /* ---------- sekat pria / wanita ---------- */
-    partition(S,L,0,-17.2,13.8,7.4,0);
+    partition(S,L,0,-18.0,13.8,7.4,0);
     /* lanjutan sekat di atas panggung sampai backdrop */
-    partition(S,L,0,-31.2,-17.2,9.2,SHS);
+    partition(S,L,0,-31.2,-18.0,9.2,SHS);
 
     /* ---------- panggung pelaminan ---------- */
     {const g=new THREE.Group();S.g.add(g);
-      box(g,54.4,SHS,14.5,lit('#f1e9d8'),0,SHS/2,-24.45);box(g,54.4,0.34,0.8,lit('#e9dcc2'),0,0.17,-16.8);box(g,54.4,0.17,0.8,lit('#e9dcc2'),0,0.085,-16.0);
-      box(g,54.9,0.08,14.9,gd,0,SHS+0.02,-24.45);box(g,54.4,0.12,0.12,gd,0,SHS+0.04,-17.25);
-      [-1,1].forEach(sg=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(26.4,14.2).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:sg<0?0x1f5a4a:0xa8486a,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));m.position.set(sg*13.6,SHS+0.06,-24.5);g.add(m);
-        const e=new THREE.Mesh(new THREE.PlaneGeometry(26.4,0.24).rotateX(-Math.PI/2),decalMat(0xe8cd82,2));e.position.set(sg*13.6,SHS+0.08,-17.6);g.add(e);});
+      box(g,54.4,SHS-0.14,13.7,lit('#f1e9d8'),0,(SHS-0.14)/2,-24.85);box(g,54.4,0.48,0.8,lit('#e9dcc2'),0,0.24,-17.6);box(g,54.4,0.32,0.8,lit('#e9dcc2'),0,0.16,-16.8);box(g,54.4,0.16,0.8,lit('#e9dcc2'),0,0.08,-16.0);
+      box(g,54.9,0.08,13.9,gd,0,SHS-0.12,-24.85);box(g,54.4,0.12,0.12,gd,0,SHS-0.1,-18.0);
+      [-1,1].forEach(sg=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(26.4,13.4).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:sg<0?0x1f5a4a:0xa8486a,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));m.position.set(sg*13.6,SHS-0.08,-24.9);g.add(m);
+        const e=new THREE.Mesh(new THREE.PlaneGeometry(26.4,0.24).rotateX(-Math.PI/2),decalMat(0xe8cd82,2));e.position.set(sg*13.6,SHS-0.06,-18.4);g.add(e);});
       /* backdrop */
       const bd=new THREE.Mesh(new THREE.PlaneGeometry(58,16.5),new THREE.MeshBasicMaterial({map:backdropTex()}));bd.position.set(0,SHS+8.2,-31.55);g.add(bd);
       box(g,58.4,0.5,0.4,gd,0,SHS+16.6,-31.5);box(g,0.5,16.8,0.4,gd,-29.1,SHS+8.3,-31.5);box(g,0.5,16.8,0.4,gd,29.1,SHS+8.3,-31.5);
@@ -829,11 +830,11 @@ W.scenes.ballroom={
           for(let i=0;i<30;i++){const a=i*2.39,rr=Math.sqrt(i/30)*1.1;L.flowers.push({x:sx+Math.cos(a)*rr,y:SHS+1.4+Math.sqrt(Math.max(0,1-rr*rr/1.2))*1.2,z:-27.5+Math.sin(a)*rr,c:i+(x<0?0:2),s:1.2});}
           const vs=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.35,1.5,10),gd);vs.position.set(sx,SHS+0.75,-27.5);g.add(vs);W.addCircle(S,sx,-27.5,0.8);}
         /* karpet kecil di depan sofa */
-        const rg=new THREE.Mesh(new THREE.CircleGeometry(3.6,24).rotateX(-Math.PI/2),decalMat(x<0?0x2f7a64:0xc9688a,3));rg.position.set(x,SHS+0.1,-23.6);g.add(rg);
-        const rg2=new THREE.Mesh(new THREE.RingGeometry(3.4,3.6,32).rotateX(-Math.PI/2),decalMat(0xe8cd82,4));rg2.position.set(x,SHS+0.12,-23.6);g.add(rg2);
+        const rg=new THREE.Mesh(new THREE.CircleGeometry(3.6,24).rotateX(-Math.PI/2),decalMat(x<0?0x2f7a64:0xc9688a,3));rg.position.set(x,SHS-0.04,-23.6);g.add(rg);
+        const rg2=new THREE.Mesh(new THREE.RingGeometry(3.4,3.6,32).rotateX(-Math.PI/2),decalMat(0xe8cd82,4));rg2.position.set(x,SHS-0.02,-23.6);g.add(rg2);
         W.glow(S,x,SHS+3.2,-25,0xffe2a0,7,{base:0.45});});
       /* deretan bunga di tepi panggung */
-      for(let i=0;i<64;i++){const x=-26.6+i*0.84;if(Math.abs(x)<1.1)continue;L.flowers.push({x,y:SHS+0.42+((i*7)%4)*0.1,z:-17.6+((i*5)%3)*0.14,c:i+(x<0?0:3),s:1.0});}
+      for(let i=0;i<64;i++){const x=-26.6+i*0.84;if(Math.abs(x)<1.1)continue;L.flowers.push({x,y:SHS+0.42+((i*7)%4)*0.1,z:-18.4+((i*5)%3)*0.14,c:i+(x<0?0:3),s:1.0});}
       /* podium MC di tiap sisi */
       [[-24.6,-19.0,TH_PRIA],[24.6,-19.0,TH_WANITA]].forEach(p=>{const pg=new THREE.Group();pg.position.set(p[0],SHS,p[1]);g.add(pg);
         box(pg,1.3,1.5,0.9,mat(p[2].main),0,0.75,0);box(pg,1.5,0.12,1.1,gd,0,1.52,0);box(pg,0.06,0.5,0.06,gd,0,1.8,0.1);box(pg,0.24,0.14,0.14,mat('#2b2236'),0,2.1,0.12);
