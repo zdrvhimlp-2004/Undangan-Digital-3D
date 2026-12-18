@@ -322,11 +322,22 @@ function adoptFolders() {
     if (isFile(path.join(INVITES_DIR, n, 'index.html'))) newInvitation(n, n, null);
   }
 }
+/* demo template mengikuti bawaan room dari template.json; berlaku juga untuk demo yang sudah tersimpan sebelum template punya bawaan (sekali tiap bawaan berubah) */
+function syncDemoRoom(inv, meta) {
+  const sig = JSON.stringify(meta.room || null);
+  if (inv.tplRoomSig === sig) return;
+  inv.tplRoomSig = sig;
+  if (meta.room) {
+    inv.roomCfg = normRoomCfg(meta.room, inv.roomCfg);
+    for (const d of DB.rooms[inv.slug] || []) { if (meta.room.max != null) d.max = inv.roomCfg.max; if (meta.room.min != null) d.min = inv.roomCfg.min; }
+  }
+  save();
+}
 function getInv(slug) {
   if (typeof slug !== 'string') return null;
   let inv = DB.invitations[slug];
   if (inv) {
-    if (inv.demo) { if (!readTemplateMeta(inv.template)) return null; }
+    if (inv.demo) { const meta = readTemplateMeta(inv.template); if (!meta) return null; syncDemoRoom(inv, meta); }
     else if (!isFile(path.join(INVITES_DIR, slug, 'index.html'))) return null;
     return inv;
   }
