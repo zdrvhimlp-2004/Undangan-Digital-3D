@@ -794,9 +794,15 @@ W.scenes.ballroom={
       W.addOBB(S,-10.8,39.4,1.1,0.65,0.35,true);}
     /* vas bunga besar di dekat pintu */
     [[-9.4,16.8],[9.4,16.8],[-19.6,16.8],[19.6,16.8]].forEach(p=>{
-      const v=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.3,1.5,10),lit('#f4ecda'));v.position.set(p[0],0.75,p[1]);S.g.add(v);const r2=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.06,5,12).rotateX(Math.PI/2),gd);r2.position.set(p[0],1.5,p[1]);S.g.add(r2);
-      for(let i=0;i<26;i++){const a=i*2.4,rr=Math.sqrt(i/26)*0.9;L.flowers.push({x:p[0]+Math.cos(a)*rr,y:2.0+Math.sqrt(1-Math.min(1,rr*rr/0.9))*1.1+((i*7)%4)*0.05,z:p[1]+Math.sin(a)*rr,c:i,s:1.1});}
-      W.addCircle(S,p[0],p[1],0.7);W.glow(S,p[0],2.8,p[1],0xffe2c0,2.6,{base:0.4});});
+      /* vas guci: badan berbentuk guci (lathe), cincin emas, dasar bundar; rangkaian bunga duduk di atas gundukan daun hijau dengan daun menjuntai, jadi tidak melayang */
+      const vx=p[0],vz=p[1],vg=new THREE.Group();vg.position.set(vx,0,vz);S.g.add(vg);
+      const urn=new THREE.Mesh(new THREE.LatheGeometry([[0.01,0],[0.34,0],[0.4,0.08],[0.52,0.5],[0.46,0.95],[0.3,1.28],[0.32,1.42],[0.44,1.56],[0.4,1.62],[0.26,1.52],[0.01,1.5]].map(q=>new THREE.Vector2(q[0],q[1])),14),(()=>{const m=lit('#f4ecda');m.side=THREE.DoubleSide;return m;})());vg.add(urn);
+      const bandG=(y,r)=>{const b=new THREE.Mesh(new THREE.TorusGeometry(r,0.045,5,14).rotateX(Math.PI/2),gd);b.position.y=y;vg.add(b);};bandG(0.55,0.53);bandG(1.34,0.3);bandG(1.6,0.42);
+      const plinth=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.58,0.1,14),gd);plinth.position.y=0.05;vg.add(plinth);
+      const leafM=mat('#4f8a56',{emissive:'#1f3a24'}),mound=new THREE.Mesh(new THREE.IcosahedronGeometry(0.7,1),leafM);mound.scale.set(1,0.62,1);mound.position.y=1.74;vg.add(mound);
+      for(let i=0;i<9;i++){const a=i*Math.PI*2/9+0.3,lf=new THREE.Mesh(new THREE.ConeGeometry(0.16,1.15,4),leafM);lf.position.set(Math.cos(a)*0.5,1.78,Math.sin(a)*0.5);lf.rotation.set(Math.sin(a)*1.15,0,-Math.cos(a)*1.15);vg.add(lf);}
+      for(let i=0;i<44;i++){const a=i*2.4,rr=Math.sqrt(i/44)*0.95,yy=1.85+Math.max(0,1-(rr/1.05)*(rr/1.05))*0.6;L.flowers.push({x:vx+Math.cos(a)*rr,y:yy,z:vz+Math.sin(a)*rr,c:i,s:1.1});}
+      W.addCircle(S,vx,vz,0.7);W.glow(S,vx,3.0,vz,0xffe2c0,2.6,{base:0.4});});
 
     /* ---------- sekat pria / wanita ---------- */
     partition(S,L,0,-17.2,13.8,7.4,0);
