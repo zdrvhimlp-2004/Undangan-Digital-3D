@@ -1,6 +1,6 @@
 /* Semua tombol (landing, admin, pemilik) tampil sebagai ikon SVG saja. Sidebar tidak disentuh.
    Tombol tetap ditulis dengan teksnya: ikon dipilih dari teks itu, lalu teksnya disembunyikan dan dipakai
-   sebagai keterangan (tooltip dan pembaca layar). Berlaku juga untuk tombol yang dibuat belakangan. */
+   sebagai keterangan (tooltip, popup saat ditekan lama, dan pembaca layar). Berlaku juga untuk tombol yang dibuat belakangan. */
 (function () {
   'use strict';
   const P = {
@@ -46,6 +46,8 @@
     '.ik-t{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
     '.btn.sm svg.ik{width:17px;height:17px}.ppl span button{min-width:20px!important}.ppl span button svg.ik{width:11px;height:11px;stroke-width:2.6}' +
     'a.fab.ik-on{padding:15px}.ik-busy svg{animation:ikKedip .8s ease-in-out infinite alternate}@keyframes ikKedip{to{opacity:.15}}' +
+    '.ik-on,.sb-btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
+    '.ik-tip{position:fixed;z-index:2147483647;left:0;top:0;max-width:min(260px,90vw);padding:7px 11px;border-radius:9px;background:#1b1426;color:#fff;font:600 12.5px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none}' +
     '.hide.ik-on{display:none!important}.tgl .chev svg,.dgrp .ch svg{width:14px;height:14px;display:block}';
   document.head.appendChild(css);
 
@@ -91,4 +93,41 @@
   }
   new MutationObserver(sapu).observe(document.body, { childList: true, subtree: true });
   sapu();
+
+  /* tekan lama pada tombol simbol: muncul nama tombolnya, tanpa menjalankan tombol itu */
+  const TOMBOL = '.ik-on,.sb-btn', tip = document.createElement('div');
+  tip.className = 'ik-tip'; tip.setAttribute('role', 'tooltip');
+  let tunggu = 0, sembunyi = 0, awalX = 0, awalY = 0, ditahan = null, telan = false;
+  function tampil(b) {
+    const nama = b.getAttribute('aria-label') || b.title;
+    if (!nama || !b.isConnected) return;
+    ditahan = b; telan = true;
+    tip.textContent = nama; document.body.appendChild(tip);
+    const r = b.getBoundingClientRect(), t = tip.getBoundingClientRect(), lebar = document.documentElement.clientWidth;
+    tip.style.left = Math.max(6, Math.min(lebar - t.width - 6, r.left + r.width / 2 - t.width / 2)) + 'px';
+    tip.style.top = (r.top - t.height - 10 >= 6 ? r.top - t.height - 10 : r.bottom + 10) + 'px';   // di atas jari; bila tidak muat, di bawah
+  }
+  const hilang = () => { clearTimeout(tunggu); clearTimeout(sembunyi); tip.remove(); };
+  document.addEventListener('pointerdown', e => {
+    hilang(); ditahan = null; telan = false;
+    const b = e.button === 0 && e.target.closest && e.target.closest(TOMBOL);
+    if (!b) return;
+    awalX = e.clientX; awalY = e.clientY;
+    tunggu = setTimeout(() => tampil(b), 450);
+  }, true);
+  document.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - awalX, e.clientY - awalY) > 10) clearTimeout(tunggu); }, true);
+  const lepas = () => {
+    clearTimeout(tunggu);
+    if (!telan) return;
+    sembunyi = setTimeout(() => tip.remove(), 1500);
+    setTimeout(() => { telan = false; }, 350);   // klik menyusul segera setelah jari diangkat
+  };
+  document.addEventListener('pointerup', lepas, true);
+  document.addEventListener('pointercancel', lepas, true);
+  document.addEventListener('click', e => {
+    if (telan && ditahan && ditahan.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); telan = false; }
+  }, true);
+  // menu bawaan HP saat menahan tautan/tombol akan menutupi nama tombol
+  document.addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse' && e.target.closest && e.target.closest(TOMBOL)) e.preventDefault(); }, true);
+  addEventListener('scroll', hilang, true);
 })();

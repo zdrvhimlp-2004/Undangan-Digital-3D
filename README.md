@@ -118,7 +118,8 @@ kunjungan, lama membuka, IP, jenis perangkat, ukuran layar, dan ID acak peramban
 - IP dan nama adalah data pribadi; sebaiknya beri tahu tamu bahwa kunjungan dicatat.
 
 **Tombol ikon** (`assets/ikon.js`): tombol tampil sebagai ikon SVG saja. Ikon dipilih dari teks tombol, dan teksnya
-dipakai sebagai tooltip serta keterangan pembaca layar. Untuk teks tombol baru, tambahkan aturannya di `ATURAN`.
+dipakai sebagai tooltip serta keterangan pembaca layar. Menekan lama sebuah tombol ikon memunculkan namanya
+tanpa menjalankan tombol itu. Untuk teks tombol baru, tambahkan aturannya di `ATURAN`.
 
 ## Masa aktif
 
