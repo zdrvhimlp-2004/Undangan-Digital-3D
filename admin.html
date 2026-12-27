@@ -1075,7 +1075,7 @@ function viewDetail(v) {
   const key = inv.slug + '|' + dtab;
   const keepScroll = key === fullKey ? fullScroll : 0; fullKey = key;
   const tabs = h('div', { class: 'tabs' });
-  [['room', 'Room & obrolan'], ['link', 'Kirim & info']].concat(inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : [], inv.demo ? [] : [['akses', USER ? 'Masa aktif & password' : 'Masa aktif & akun']]).forEach(([k, t]) =>
+  [['room', 'Room & obrolan'], ['link', 'Kirim & info']].concat(inv.demo ? [] : [['hadir', 'Tamu hadir']], inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : [], inv.demo ? [] : [['akses', USER ? 'Masa aktif & password' : 'Masa aktif & akun']]).forEach(([k, t]) =>
     tabs.appendChild(h('button', { class: dtab === k ? 'on' : '', onclick: () => { dtab = k; render(); } }, t)));
   const body = h('div');
   const scroller = h('div', { class: 'fullv-b' }, h('div', { class: 'fullv-in' }, body));
@@ -1089,7 +1089,7 @@ function viewDetail(v) {
     h('div', { class: 'fullv-t' }, h('div', { class: 'fullv-in' }, tabs)),
     scroller);
   document.body.appendChild(ov); document.documentElement.classList.add('lock');
-  if (dtab === 'akses' && !inv.demo) paneAkses(body, inv); else if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
+  if (dtab === 'hadir' && !inv.demo) paneHadir(body, inv); else if (dtab === 'akses' && !inv.demo) paneAkses(body, inv); else if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
   scroller.scrollTop = keepScroll;
 }
 let fullScroll = 0;
@@ -1175,6 +1175,40 @@ function paneAkses(b, inv) {
       const k = akun.value();
       await api('PUT', '/invitations/' + inv.slug, { akun: k }); toast('Akun disimpan.'); await reload(); if (k.password) dlgAkun(k);
     }) }, 'Simpan akun')));
+}
+
+/* ---------- daftar pengunjung ---------- */
+function unduhCsv(nama, rows) {
+  // sel yang diawali = + - @ diberi tanda kutip agar tidak dijalankan sebagai rumus oleh Excel
+  const sel = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const baris = [['Nama', 'Status', 'Pertama datang', 'Terakhir datang', 'Kunjungan', 'Perangkat', 'Layar', 'IP', 'ID perangkat']]
+    .concat(rows.map(x => [x.nama || '(tanpa nama)', x.masuk ? 'Masuk' : 'Hanya membuka', tglTeks(x.awal), tglTeks(x.akhir), x.kali, x.hp, x.layar, x.ip, x.id]));
+  const u = URL.createObjectURL(new Blob(['\ufeff' + baris.map(r => r.map(sel).join(',')).join('\r\n')], { type: 'text/csv' }));
+  const a = h('a', { href: u, download: nama }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+}
+function paneHadir(b, inv) {
+  const path = '/invitations/' + inv.slug + '/hadir';
+  const ringkas = h('div', { class: 'sub' }, 'Memuat…');
+  let semua = [];
+  const kit = pagedList({ key: 'hadir:' + inv.slug, perPage: 20, empty: 'Belum ada pengunjung.', text: x => (x.nama || 'tanpa nama') + ' ' + x.ip + ' ' + x.hp,
+    filters: [{ id: 'status', label: 'Status', opts: [['', 'Semua'], ['masuk', 'Masuk'], ['buka', 'Hanya membuka']], test: (x, v) => v === 'masuk' ? x.masuk : !x.masuk }],
+    sorts: [['az', 'Nama A–Z', (a, b) => a.nama.localeCompare(b.nama, 'id')], ['awal', 'Datang pertama', (a, b) => a.awal - b.awal]],
+    draw: (box, rows) => rows.forEach(x => box.appendChild(h('div', { class: 'room' },
+      h('div', { class: 'row' }, h('span', { class: 'nm' }, x.nama || '(tanpa nama)'), h('span', { class: 'badge ' + (x.masuk ? 'live' : '') }, x.masuk ? 'masuk' : 'hanya membuka')),
+      h('div', { class: 'sub' }, tglTeks(x.akhir) + (x.kali > 1 ? ' · ' + x.kali + ' kunjungan, pertama ' + tglTeks(x.awal) : '')),
+      h('div', { class: 'sub', style: 'overflow-wrap:anywhere' }, [x.hp, x.layar, 'IP ' + x.ip, 'ID ' + x.id.slice(0, 8)].filter(Boolean).join(' · '))))) });
+  async function muat() {
+    const r = await api('GET', path); semua = r.hadir;
+    ringkas.textContent = semua.length + ' data (' + semua.filter(x => x.masuk).length + ' masuk) · maksimal ' + r.max + ', yang terlama dibuang otomatis';
+    kit.set(semua);
+  }
+  b.appendChild(h('div', { class: 'card' },
+    h('div', { class: 'row' }, h('h3', null, 'Tamu hadir'), h('span', { class: 'sp' }),
+      h('button', { class: 'btn sm', onclick: act(muat) }, 'Muat ulang'),
+      h('button', { class: 'btn sm', onclick: () => semua.length ? unduhCsv('tamu-' + inv.slug + '.csv', semua) : toast('Belum ada data.', true) }, 'Unduh CSV'),
+      h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Kosongkan daftar tamu?', 'Semua data pengunjung undangan ini akan dihapus dan tidak bisa dikembalikan.', async () => { await api('DELETE', path); toast('Daftar dikosongkan.'); await muat(); }) }, 'Kosongkan')),
+    ringkas, kit.bar, kit.pgTop, kit.box, kit.pg));
+  muat().catch(e => { ringkas.textContent = e.message; });
 }
 
 const dataOpen = new Set();   // slug undangan yang kartu "Data undangan"-nya sedang dibuka (bawaan: tertutup)

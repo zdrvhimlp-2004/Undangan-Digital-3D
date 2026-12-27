@@ -101,6 +101,20 @@ Landing page, `/admin`, dan `/edit` memakai satu menu samping (`assets/sidebar.j
 pemilik, admin, demo template, dan WhatsApp penjual. Di layar lebar, admin dan pemilik melihatnya terus; di HP dan di
 landing page dibuka lewat tombol ☰. Di hosting statis, tautan login disembunyikan.
 
+## Tamu hadir
+
+Tab *Tamu hadir* (admin dan `/edit`) mencatat pengunjung tiap undangan: nama, waktu pertama dan terakhir, jumlah
+kunjungan, IP, jenis perangkat, ukuran layar, dan ID acak peramban. Bisa dicari, diunduh sebagai CSV, atau dikosongkan.
+
+- "masuk" berarti tamu menekan *Jelajahi Dunia* atau membuka kartu; "hanya membuka" berarti sekadar membuka tautan.
+  Ini bukan konfirmasi kehadiran di acara (RSVP tetap lewat WhatsApp).
+- Maksimal 1000 data per undangan (yang terlama dibuang), dan 100 data per IP.
+- Peramban tidak memberikan IMEI atau nomor seri. ID perangkat berubah bila data peramban dihapus, dan banyak HP
+  Android hanya melaporkan "Android".
+- Demo, serta kunjungan admin dan pemilik yang sedang masuk, tidak dicatat.
+- Disimpan di `data/hadir/<slug>.json`. Di belakang reverse proxy pakai `TRUST_PROXY=1` agar IP tamu yang tercatat.
+- IP dan nama adalah data pribadi; sebaiknya beri tahu tamu bahwa kunjungan dicatat.
+
 ## Masa aktif
 
 Saat membuat undangan (template atau ZIP), dan kapan saja di `/admin` › Kelola › *Masa aktif & akun*, admin mengisi

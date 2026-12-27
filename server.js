@@ -168,7 +168,7 @@ function saveNow() {
 }
 function save() { if (!saveTimer) saveTimer = setTimeout(saveNow, 150); }
 saveNow();
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); hadirFlush(); process.exit(0); });
 
 /* ====================================================================
  *  TEMPLATE & UNDANGAN (folder)
@@ -440,6 +440,78 @@ function makeAkun(input, slug, cur) {
   const salt = rid(16);
   return { user, salt, hash: hashPw(pw, salt) };
 }
+
+/* ====================================================================
+ *  DAFTAR PENGUNJUNG: satu berkas per undangan, di samping data.json
+ *  Satu baris = satu peramban + satu nama; kunjungan ulang hanya memperbarui waktunya.
+ * ==================================================================== */
+const HADIR_MAX = 1000;          // per undangan; bila penuh, yang paling lama tidak berkunjung dibuang
+const HADIR_MAX_PER_IP = 100;    // agar satu sumber tidak bisa menggusur seluruh daftar
+const HADIR_DIR = path.join(path.dirname(DATA_FILE), 'hadir');
+const hadirCache = new Map(), hadirDirty = new Set(), hadirHits = new Map();
+let hadirTimer = null;
+const hadirFile = slug => path.join(HADIR_DIR, slug + '.json');
+function hadirList(slug) {
+  let a = hadirCache.get(slug);
+  if (!a) {
+    try { a = JSON.parse(fs.readFileSync(hadirFile(slug), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') console.error('Gagal membaca daftar pengunjung ' + slug + ':', e.message); }
+    if (!Array.isArray(a)) a = [];
+    hadirCache.set(slug, a);
+  }
+  return a;
+}
+function hadirFlush() {
+  clearTimeout(hadirTimer); hadirTimer = null;
+  for (const slug of hadirDirty) {
+    try {
+      fs.mkdirSync(HADIR_DIR, { recursive: true });
+      fs.writeFileSync(hadirFile(slug) + '.tmp', JSON.stringify(hadirList(slug)));
+      fs.renameSync(hadirFile(slug) + '.tmp', hadirFile(slug));
+    } catch (e) { console.error('Gagal menyimpan daftar pengunjung:', e.message); }
+  }
+  hadirDirty.clear();
+}
+function hadirSave(slug) { hadirDirty.add(slug); if (!hadirTimer) hadirTimer = setTimeout(hadirFlush, 1000); }
+function hadirHapus(slug) { hadirCache.delete(slug); hadirDirty.delete(slug); rmrf(hadirFile(slug)); }
+/* nama HP sebisanya dari User-Agent; peramban tidak memberikan IMEI atau nomor seri */
+function namaPerangkat(ua) {
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Lainnya';
+  const mod = (ua.match(/Android [\d.]+; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/) || [])[1];
+  const br = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Edg/.test(ua) ? 'Edge' : /OPR|Opera/.test(ua) ? 'Opera' : /Instagram/.test(ua) ? 'Instagram' : /FBAN|FBAV/.test(ua) ? 'Facebook' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return cleanText([os, mod && mod !== 'K' && mod !== 'wv' ? mod : '', br].filter(Boolean).join(' · '), 80);
+}
+async function catatHadir(req, res, slug) {
+  if (req.method !== 'POST' || !/^application\/json/.test(String(req.headers['content-type'] || ''))) throw httpErr(405, 'Method not allowed');
+  const ip = clientIp(req).slice(0, 60), t = now();
+  const h = hadirHits.get(ip) || { n: 0, reset: t + 60000 };
+  if (h.reset < t) { h.n = 0; h.reset = t + 60000; }
+  hadirHits.set(ip, h);
+  if (++h.n > 120) throw httpErr(429, 'Terlalu sering.');
+  const body = await readBody(req, 2048);
+  let b; try { b = JSON.parse(body.toString('utf8')); } catch (e) { b = null; }
+  const inv = validSlug(slug) ? DB.invitations[slug] : null;
+  if (!b || !/^[a-f0-9]{24}$/.test(String(b.id))) throw httpErr(400, 'Data tidak valid.');
+  // demo tidak dicatat; admin dan pemilik yang sedang memeriksa undangannya juga tidak
+  if (!inv || inv.demo || !terbuka(inv, 'aktif') || authOf(req) || (userOf(req) || {}).slug === slug) return json(res, 200, { ok: true, dicatat: false });
+  const list = hadirList(slug), nama = cleanText(b.nama, 40), low = nama.toLowerCase();
+  const sama = list.filter(x => x.id === b.id);
+  let e = sama.find(x => x.nama.toLowerCase() === low) || (nama ? sama.find(x => !x.nama) : sama.sort((x, y) => y.akhir - x.akhir)[0]);
+  if (!e) {
+    const dariIp = list.filter(x => x.ip === ip);
+    const buang = dariIp.length >= HADIR_MAX_PER_IP ? dariIp : list.length >= HADIR_MAX ? list : null;
+    if (buang) list.splice(list.indexOf(buang.reduce((a, x) => (x.akhir < a.akhir ? x : a))), 1);
+    e = { id: b.id, nama, awal: t, akhir: 0, kali: 0, masuk: false };
+    list.push(e);
+  }
+  if (t - e.akhir > 30 * 60000) e.kali++;   // dihitung kunjungan baru setelah jeda 30 menit
+  if (nama) e.nama = nama;
+  e.akhir = t; e.ip = ip; e.masuk = e.masuk || b.masuk === true;
+  e.hp = namaPerangkat(String(req.headers['user-agent'] || ''));
+  e.layar = /^\d{2,5}x\d{2,5}$/.test(String(b.layar)) ? b.layar : '';
+  hadirSave(slug);
+  return json(res, 200, { ok: true, dicatat: true });
+}
+setInterval(() => { const t = now(); for (const [k, v] of hadirHits) if (v.reset < t) hadirHits.delete(k); }, 60000);
 
 /* ====================================================================
  *  ROOM (memori): pemain, chat, posisi
@@ -918,9 +990,23 @@ function serveStatic(req, res, u) {
     if (!t.trailing) { res.writeHead(301, { Location: u.pathname + '/' + u.search }); return res.end(); }
     const idx = path.join(t.file, 'index.html');
     if (!isFile(idx)) return notFound(res);
+    if (t.base === INVITES_DIR && path.dirname(t.file) === INVITES_DIR) return sendInvite(req, res, idx);
     return sendFile(req, res, idx, fs.statSync(idx));
   }
+  if (t.base === INVITES_DIR && path.basename(t.file) === 'index.html' && path.dirname(path.dirname(t.file)) === INVITES_DIR) return sendInvite(req, res, t.file);
   return sendFile(req, res, t.file, st, t.admin ? { 'Content-Security-Policy': ADMIN_CSP, 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' } : null);
+}
+/* halaman utama undangan: sisipkan pencatat pengunjung (berlaku juga untuk undangan lama dan unggahan ZIP) */
+function sendInvite(req, res, file) {
+  let html = fs.readFileSync(file, 'latin1');   // latin1: byte asli tidak berubah, apa pun pengodeannya
+  const tag = '<script src="/assets/catat.js" defer></script>', i = html.toLowerCase().lastIndexOf('</body>');
+  html = i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
+  let buf = Buffer.from(html, 'latin1');
+  const h = Object.assign({ 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' }, SEC);
+  if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { buf = zlib.gzipSync(buf); h['Content-Encoding'] = 'gzip'; }
+  h['Content-Length'] = buf.length;
+  res.writeHead(200, h);
+  res.end(req.method === 'HEAD' ? undefined : buf);
 }
 function notFound(res) {
   const body = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>404</title><body style="font:16px system-ui;background:#fbf6ec;color:#2b2233;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div><h1 style="margin:0 0 8px">404</h1><p>Halaman tidak ditemukan.</p><p><a href="/">Kembali ke beranda</a></p></div>';
@@ -1018,6 +1104,7 @@ function removeInvitation(inv) {
   for (const d of [...(DB.rooms[inv.slug] || [])]) closeRoomPlayers(inv.slug, d.id, 'deleted', 'Undangan dihapus.');
   delete DB.rooms[inv.slug];
   delete DB.invitations[inv.slug];
+  hadirHapus(inv.slug);
   save();
 }
 
@@ -1146,6 +1233,13 @@ async function apiInvite(req, res, u, p, owner) {
       fs.writeFileSync(path.join(dir, 'musik.' + ext), buf);
       return done(json(res, 200, { ok: true, path: 'assets/audio/musik.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length }));
     }
+  }
+
+  /* ---------- daftar pengunjung ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/hadir$/))) {
+    const inv = mustInv(m[1]);
+    if (method === 'GET') return done(json(res, 200, { ok: true, max: HADIR_MAX, hadir: hadirList(inv.slug).slice().sort((a, b) => b.akhir - a.akhir) }));
+    if (method === 'DELETE') { hadirHapus(inv.slug); return done(json(res, 200, { ok: true })); }
   }
 
   /* ---------- room ---------- */
@@ -1405,6 +1499,7 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname.startsWith('/api/admin/') || u.pathname === '/api/admin') return await apiAdmin(req, res, u);
     if (u.pathname.startsWith('/api/user/')) return await apiUser(req, res, u);
+    if (u.pathname.startsWith('/api/hadir/')) return await catatHadir(req, res, u.pathname.slice('/api/hadir/'.length));
     if (u.pathname.startsWith('/api/')) return apiPublic(req, res, u);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
     return serveStatic(req, res, u);
