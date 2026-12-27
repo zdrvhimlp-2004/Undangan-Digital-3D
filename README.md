@@ -117,6 +117,9 @@ kunjungan, lama membuka, IP, jenis perangkat, ukuran layar, dan ID acak peramban
 - Disimpan di `data/hadir/<slug>.json`. Di belakang reverse proxy pakai `TRUST_PROXY=1` agar IP tamu yang tercatat.
 - IP dan nama adalah data pribadi; sebaiknya beri tahu tamu bahwa kunjungan dicatat.
 
+**Ikon tombol** (`assets/ikon.js`) dipilih otomatis dari teks tombol; untuk teks tombol baru, tambahkan aturannya di
+`ATURAN`.
+
 ## Masa aktif
 
 Saat membuat undangan (template atau ZIP), dan kapan saja di `/admin` › Kelola › *Masa aktif & akun*, admin mengisi

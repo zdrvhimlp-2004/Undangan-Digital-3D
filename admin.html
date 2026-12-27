@@ -168,6 +168,10 @@ html.lock{overflow:hidden}
 .dlg-x:hover{background:var(--btn2)}
 .dlg-b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}
 .dlg-f{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--card)}
+/* susunan tombol aksi di kartu: kisi sama lebar */
+.card>.row.end:has(>.btn:nth-child(2)),.room>.row.end:has(>.btn:nth-child(2)),.acc-body>.row:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.grid>.card{display:flex;flex-direction:column}.grid>.card>.row.end:last-child{margin-top:auto}
+@media (max-width:480px){.fullv-h .fv-back,.fullv-h a.btn{font-size:0;gap:0;width:40px;padding:0;height:40px;flex:none}}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
@@ -176,8 +180,8 @@ html.lock{overflow:hidden}
   .lk-bar select.sf,.lk-bar .btn{flex:1 1 calc(50% - 6px)}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
-  .fullv-t .tabs{overflow:visible;flex-wrap:wrap;gap:5px;padding:8px 0}
-  .fullv-t .tabs button{flex:1 1 auto;padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
+  .fullv-t .tabs{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;padding:8px 0}
+  .fullv-t .tabs button{padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
   .mask.formm{padding:0}
   .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
   .mask.formm.compact{padding:12px 8px}
@@ -241,6 +245,7 @@ html.lock{overflow:hidden}
 <div id="toast"></div>
 
 <script src="/assets/sidebar.js" data-pin></script>
+<script src="/assets/ikon.js"></script>
 <script>
 'use strict';
 /* /admin = penjual (semua undangan). /edit = pemilik satu undangan: halaman yang sama, API dan menu dibatasi. */
@@ -1205,11 +1210,12 @@ function paneHadir(b, inv) {
     kit.set(semua);
   }
   b.appendChild(h('div', { class: 'card' },
-    h('div', { class: 'row' }, h('h3', null, 'Tamu hadir'), h('span', { class: 'sp' }),
+    h('h3', null, 'Tamu hadir'), ringkas,
+    h('div', { class: 'row end', style: 'margin-top:10px' },
       h('button', { class: 'btn sm', onclick: act(muat) }, 'Muat ulang'),
       h('button', { class: 'btn sm', onclick: () => semua.length ? unduhCsv('tamu-' + inv.slug + '.csv', semua) : toast('Belum ada data.', true) }, 'Unduh CSV'),
       h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Kosongkan daftar tamu?', 'Semua data pengunjung undangan ini akan dihapus dan tidak bisa dikembalikan.', async () => { await api('DELETE', path); toast('Daftar dikosongkan.'); await muat(); }) }, 'Kosongkan')),
-    ringkas, kit.bar, kit.pgTop, kit.box, kit.pg));
+    kit.bar, kit.pgTop, kit.box, kit.pg));
   muat().catch(e => { ringkas.textContent = e.message; });
 }
 
