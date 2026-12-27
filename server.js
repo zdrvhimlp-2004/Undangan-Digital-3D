@@ -8,6 +8,7 @@
  * Halaman:
  *   /                     landing page penjualan (index.html di root)
  *   /admin                halaman admin (template, undangan, room, pengaturan)
+ *   /edit                 halaman pemilik undangan (masuk dengan akun undangan, hanya undangannya sendiri)
  *   /templates/<id>/      template undangan (juga berfungsi sebagai contoh/demo)
  *   /undangan/<slug>/     undangan milik pelanggan (dibuat dari admin atau diunggah ke folder ini)
  *
@@ -17,6 +18,7 @@
  *   WS   /ws                    room: tamu saling bertemu dan ngobrol (lihat README)
  *
  * API admin (cookie sesi): /api/admin/...  (lihat README)
+ * API pemilik undangan (cookie sesi terpisah): /api/user/...
  *
  * Data (akun admin, undangan, room) disimpan di data/data.json (ubah dengan env DATA_FILE).
  */
@@ -383,6 +385,63 @@ function nextRoomName(slug) {
 }
 
 /* ====================================================================
+ *  MASA AKTIF (hanya admin yang boleh mengubah)
+ *  aktif = undangan bisa dibuka, temu = room bertemu, obrol = chat teks dan suara.
+ *  Tiap ujung disimpan sebagai milidetik epoch; null = tanpa batas. Demo tidak dibatasi.
+ * ==================================================================== */
+const JADWAL_KEYS = ['aktif', 'temu', 'obrol'];
+const JADWAL_NAMA = { aktif: 'Undangan', temu: 'Fitur bertemu', obrol: 'Fitur ngobrol' };
+function normJadwal(input, cur) {
+  const out = {};
+  for (const k of JADWAL_KEYS) {
+    let w = input && input[k] !== undefined ? input[k] : cur && cur[k];
+    w = w || {};
+    const t = v => {
+      if (v == null || v === '') return null;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0 || n > 8.64e15) throw httpErr(400, JADWAL_NAMA[k] + ': waktu tidak valid.');
+      return Math.round(n);
+    };
+    const dari = t(w.dari), sampai = t(w.sampai);
+    if (dari != null && sampai != null && dari >= sampai) throw httpErr(400, JADWAL_NAMA[k] + ': waktu "sampai" harus sesudah waktu "dari".');
+    out[k] = { dari, sampai };
+  }
+  return out;
+}
+/* 'belum' | 'aktif' | 'berakhir' */
+function statusJadwal(inv, k, t) {
+  const w = inv && !inv.demo && inv.jadwal && inv.jadwal[k];
+  if (!w) return 'aktif';
+  t = t || now();
+  if (w.dari != null && t < w.dari) return 'belum';
+  if (w.sampai != null && t >= w.sampai) return 'berakhir';
+  return 'aktif';
+}
+const terbuka = (inv, k) => statusJadwal(inv, k) === 'aktif';
+const roomOpen = inv => !!inv.roomCfg.enabled && terbuka(inv, 'aktif') && terbuka(inv, 'temu');
+const chatNow = inv => !!inv.roomCfg.chat && terbuka(inv, 'obrol');
+const voiceNow = inv => !!inv.roomCfg.voice && terbuka(inv, 'obrol');
+const flagSig = inv => (chatNow(inv) ? 'c' : '-') + (voiceNow(inv) ? 'v' : '-');
+
+/* ====================================================================
+ *  AKUN PEMILIK UNDANGAN (satu per undangan)
+ * ==================================================================== */
+const USER_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+function slugByUser(user) { return Object.keys(DB.invitations).find(s => DB.invitations[s].akun && DB.invitations[s].akun.user === user) || null; }
+/* memvalidasi masukan akun dan mengembalikan objek akun baru (belum disimpan) */
+function makeAkun(input, slug, cur) {
+  const user = String((input && input.user) || '').trim().toLowerCase();
+  const pw = String((input && input.password) || '');
+  if (!USER_RE.test(user)) throw httpErr(400, 'Username 3-32 karakter: huruf kecil, angka, titik, strip, atau garis bawah.');
+  const owner = slugByUser(user);
+  if (owner && owner !== slug) throw httpErr(409, 'Username "' + user + '" sudah dipakai undangan lain.');
+  if (!pw && cur) return { user, salt: cur.salt, hash: cur.hash };
+  if (pw.length < 8) throw httpErr(400, 'Password undangan minimal 8 karakter.');
+  const salt = rid(16);
+  return { user, salt, hash: hashPw(pw, salt) };
+}
+
+/* ====================================================================
  *  ROOM (memori): pemain, chat, posisi
  * ==================================================================== */
 const live = new Map();   // slug -> Map(roomId -> room)
@@ -409,7 +468,7 @@ function broadcastState(slug, id) {
   const room = liveRoom(slug, id), def = roomDef(slug, id);
   if (!room || !def) return;
   const inv = DB.invitations[slug];
-  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && inv.roomCfg.chat), voice: !!(inv && inv.roomCfg.voice), micAuto: !!(inv && inv.roomCfg.micAuto) }, roomState(slug, def)));
+  sendRoom(room, Object.assign({ t: 'state', chat: !!(inv && chatNow(inv)), voice: !!(inv && voiceNow(inv)), micAuto: !!(inv && inv.roomCfg.micAuto) }, roomState(slug, def)));
 }
 function pickRoom(slug, inv, wantId) {
   const defs = ensureRooms(slug);
@@ -465,7 +524,7 @@ function onJoin(ws, msg) {
   const slug = String(msg.inv || '');
   const inv = getInv(slug);
   if (!inv) return wsErr(ws, 'notfound', 'Undangan tidak ditemukan.');
-  if (!inv.roomCfg.enabled) return wsErr(ws, 'disabled', 'Room belum diaktifkan untuk undangan ini.');
+  if (!roomOpen(inv)) return wsErr(ws, 'disabled', 'Room tidak aktif untuk undangan ini saat ini.');
   if (ws.player) leaveRoom(ws.player);
   const picked = pickRoom(slug, inv, msg.room ? String(msg.room) : '');
   if (picked.err === 'notfound') return wsErr(ws, 'notfound', 'Room tidak ditemukan.');
@@ -480,9 +539,10 @@ function onJoin(ws, msg) {
     x: 0, y: 0, z: 0, fx: 0, fz: 1, mv: 0, posT: 0, chatTokens: 3, chatT: now(), since: now(), room, joined: true
   });
   ws.player = p;
+  if (!room.players.size) room.sig = flagSig(inv);
   room.players.set(p.id, p);
   ws.send(JSON.stringify({
-    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: inv.roomCfg.chat, chatMax: inv.roomCfg.chatMax, voice: !!inv.roomCfg.voice, micAuto: !!inv.roomCfg.micAuto, ice: (DB.settings.ice && DB.settings.ice.length) ? DB.settings.ice : undefined,
+    t: 'welcome', you: p.id, inv: slug, title: inv.title, chat: chatNow(inv), chatMax: inv.roomCfg.chatMax, voice: voiceNow(inv), micAuto: !!inv.roomCfg.micAuto, ice: (DB.settings.ice && DB.settings.ice.length) ? DB.settings.ice : undefined,
     room: roomState(slug, def),
     players: [...room.players.values()].filter(o => o.id !== p.id).map(pubPlayer),
     seats: room.seats ? [...room.seats.entries()] : [],
@@ -514,7 +574,7 @@ function onMessage(ws, str) {
     case 'rtc': {   // perantara sinyal antar-tamu dalam satu room; audio sendiri mengalir langsung antar peramban (P2P), tidak lewat server
       if (!p || !p.joined) return;
       const inv = DB.invitations[p.room.slug];
-      if (!inv || !inv.roomCfg.voice) return;
+      if (!inv || !voiceNow(inv)) return;
       const to = p.room.players.get(Number(msg.to));
       if (!to || to === p || !to.joined || !msg.d || typeof msg.d !== 'object') return;
       to.ws.send(JSON.stringify({ t: 'rtc', from: p.id, d: msg.d }));
@@ -523,7 +583,7 @@ function onMessage(ws, str) {
     case 'va': {   // relay audio cadangan: potongan μ-law 16 kHz (base64) diteruskan hanya ke tamu yang tidak tersambung P2P dengan pengirim
       if (!p || !p.joined) return;
       const inv = DB.invitations[p.room.slug];
-      if (!inv || !inv.roomCfg.voice || typeof msg.d !== 'string' || msg.d.length > 4400 || !Array.isArray(msg.to)) return;
+      if (!inv || !voiceNow(inv) || typeof msg.d !== 'string' || msg.d.length > 4400 || !Array.isArray(msg.to)) return;
       const out = JSON.stringify({ t: 'va', from: p.id, d: msg.d });
       for (const id of msg.to.slice(0, 12)) { const q = p.room.players.get(Number(id)); if (q && q !== p && q.joined) q.ws.send(out); }
       return;
@@ -531,7 +591,7 @@ function onMessage(ws, str) {
     case 'vox': {   // penanda "sedang bicara" lewat WebSocket: tetap muncul walau sambungan suara P2P belum tersambung
       if (!p || !p.joined) return;
       const inv = DB.invitations[p.room.slug];
-      if (!inv || !inv.roomCfg.voice) return;
+      if (!inv || !voiceNow(inv)) return;
       const nowMs = Date.now();
       if (p.lastVox && nowMs - p.lastVox < 150) return;
       p.lastVox = nowMs;
@@ -558,7 +618,7 @@ function onMessage(ws, str) {
       if (!p || !p.joined) return;
       const inv = DB.invitations[p.room.slug], def = roomDef(p.room.slug, p.room.id);
       if (!inv || !def) return;
-      if (!inv.roomCfg.chat) return wsErr(ws, 'nochat', 'Chat dimatikan untuk undangan ini.');
+      if (!chatNow(inv)) return wsErr(ws, 'nochat', 'Chat tidak aktif untuk undangan ini saat ini.');
       if (p.room.players.size < def.min) return wsErr(ws, 'waiting', 'Room belum aktif. Menunggu tamu lain.');
       p.chatTokens = Math.min(3, p.chatTokens + (t - p.chatT) / 1000 / 1.0); p.chatT = t;
       if (p.chatTokens < 1) return wsErr(ws, 'slow', 'Pelan-pelan, jangan terlalu cepat mengirim pesan.');
@@ -610,6 +670,18 @@ setInterval(() => {
     }
   }
 }, TICK_MS);
+
+/* masa aktif berjalan terus: tutup room atau matikan/nyalakan chat tepat waktu untuk tamu yang sedang online */
+function syncInvite(slug) {
+  const m = live.get(slug), inv = DB.invitations[slug];
+  if (!m || !inv) return;
+  for (const [id, room] of [...m]) {
+    if (!roomOpen(inv)) { closeRoomPlayers(slug, id, 'disabled', 'Waktu bertemu di undangan ini sudah ditutup.'); continue; }
+    const sig = flagSig(inv);
+    if (room.sig !== sig) { room.sig = sig; broadcastState(slug, id); }
+  }
+}
+setInterval(() => { for (const slug of [...live.keys()]) syncInvite(slug); }, 2000);
 
 /* ====================================================================
  *  WEBSOCKET (implementasi minimal, RFC 6455)
@@ -720,6 +792,19 @@ function authOf(req) {
 }
 setInterval(() => { const t = now(); for (const [k, v] of sessions) if (v < t) sessions.delete(k); for (const [k, v] of loginFails) if (v.until < t) loginFails.delete(k); }, 60000);
 
+/* sesi pemilik undangan: cookie terpisah (uid), sehingga admin dan pemilik bisa masuk di peramban yang sama */
+const userSessions = new Map();   // token -> {slug, hash, exp}
+function userOf(req) {
+  const tok = parseCookies(req).uid;
+  const s = tok && userSessions.get(tok);
+  if (!s) return null;
+  const inv = DB.invitations[s.slug];
+  // gugur bila kedaluwarsa, undangan dihapus, atau akunnya diganti
+  if (s.exp < now() || !inv || !inv.akun || inv.akun.hash !== s.hash) { userSessions.delete(tok); return null; }
+  return { tok, slug: s.slug };
+}
+setInterval(() => { const t = now(); for (const [k, v] of userSessions) if (v.exp < t) userSessions.delete(k); }, 60000);
+
 /* ====================================================================
  *  HTTP: util
  * ==================================================================== */
@@ -805,11 +890,11 @@ function staticTarget(pathname) {
   try { p = decodeURIComponent(pathname); } catch (e) { return null; }
   if (p.includes('\0') || p.includes('\\')) return null;
   const segs = p.split('/').filter(Boolean);
-  if (segs.some(s => s === '..' || s.startsWith('.'))) return null;
+  if (segs.some(s => s === '..' || s.startsWith('.') || /[. ]$/.test(s))) return null;
   let base, rest;
   if (!segs.length) return { file: path.join(ROOT, 'index.html') };
   if (segs.length === 1 && segs[0] === 'index.html') return { file: path.join(ROOT, 'index.html') };
-  if (segs.length === 1 && segs[0] === 'admin') return { file: path.join(ROOT, 'admin.html'), admin: true };
+  if (segs.length === 1 && (segs[0] === 'admin' || segs[0] === 'edit')) return { file: path.join(ROOT, 'admin.html'), admin: true };
   if (segs[0] === 'templates') { base = TEMPLATES_DIR; rest = segs.slice(1); }
   else if (segs[0] === 'undangan') { base = INVITES_DIR; rest = segs.slice(1); }
   else if (segs[0] === 'assets') { base = path.join(ROOT, 'assets'); rest = segs.slice(1); }
@@ -821,6 +906,12 @@ function staticTarget(pathname) {
 function serveStatic(req, res, u) {
   const t = staticTarget(u.pathname);
   if (!t) return notFound(res);
+  if (t.base === INVITES_DIR && !t.isRoot) {
+    const slug = path.relative(INVITES_DIR, t.file).split(path.sep)[0].toLowerCase();
+    const inv = DB.invitations[slug], status = inv ? statusJadwal(inv, 'aktif') : 'aktif';
+    // admin dan pemilik tetap bisa membuka untuk memeriksa undangan di luar masa aktif
+    if (status !== 'aktif' && !authOf(req) && (userOf(req) || {}).slug !== slug) return tidakAktif(res, inv, status);
+  }
   let st;
   try { st = fs.statSync(t.file); } catch (e) { return notFound(res); }
   if (st.isDirectory()) {
@@ -834,6 +925,18 @@ function serveStatic(req, res, u) {
 function notFound(res) {
   const body = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>404</title><body style="font:16px system-ui;background:#fbf6ec;color:#2b2233;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div><h1 style="margin:0 0 8px">404</h1><p>Halaman tidak ditemukan.</p><p><a href="/">Kembali ke beranda</a></p></div>';
   res.writeHead(404, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, SEC));
+  res.end(body);
+}
+
+function tidakAktif(res, inv, status) {
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const at = status === 'belum' ? inv.jadwal.aktif.dari : inv.jadwal.aktif.sampai;
+  const head = status === 'belum' ? 'Undangan belum dibuka' : 'Masa undangan sudah berakhir';
+  const body = '<!doctype html><html lang="id"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>' + head + '</title>' +
+    '<body style="font:16px system-ui;background:#fbf6ec;color:#2b2233;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div style="padding:24px"><h1 style="margin:0 0 8px;font-size:22px">' + head + '</h1>' +
+    '<p>' + esc(inv.title) + '</p><p>' + (status === 'belum' ? 'Dibuka pada ' : 'Berakhir pada ') + '<b id=t></b></p></div>' +
+    '<script>document.getElementById("t").textContent=new Date(' + Number(at) + ').toLocaleString("id-ID",{dateStyle:"full",timeStyle:"short"})</script>';
+  res.writeHead(403, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, SEC));
   res.end(body);
 }
 
@@ -851,7 +954,7 @@ function apiPublic(req, res, u) {
   if (p === '/api/katalog') {
     adoptFolders();
     const templates = listTemplates().map(t => ({ id: t.id, name: t.name, description: t.description, category: t.category, demo: t.demo, preview: t.preview }));
-    const contoh = Object.values(DB.invitations).filter(i => i.showOnLanding && !i.demo && getInv(i.slug)).map(invPublic);
+    const contoh = Object.values(DB.invitations).filter(i => i.showOnLanding && !i.demo && getInv(i.slug) && terbuka(i, 'aktif')).map(invPublic);
     return json(res, 200, { ok: true, whatsapp: DB.settings.whatsapp, templates, contoh }, CORS);
   }
   const m = p.match(/^\/api\/rooms\/([a-z0-9-]+)$/);
@@ -859,8 +962,15 @@ function apiPublic(req, res, u) {
     const inv = getInv(m[1]);
     if (!inv) return json(res, 404, { ok: false, error: 'Undangan tidak ditemukan.' }, CORS);
     const c = inv.roomCfg;
-    const rooms = c.enabled ? ensureRooms(inv.slug).map(d => roomState(inv.slug, d)) : [];
-    return json(res, 200, { ok: true, slug: inv.slug, title: inv.title, enabled: c.enabled, chat: c.chat, chatMax: c.chatMax, voice: !!c.voice, rooms }, CORS);
+    const open = roomOpen(inv);
+    const rooms = open ? ensureRooms(inv.slug).map(d => roomState(inv.slug, d)) : [];
+    // bila room baru akan dibuka, beri tahu berapa lama lagi agar tamu yang sudah membuka undangan ikut tersambung
+    let mulaiDalam;
+    if (!open && c.enabled && !inv.demo && inv.jadwal) {
+      const start = Math.max(inv.jadwal.aktif.dari || 0, inv.jadwal.temu.dari || 0);
+      if (start > now() && statusJadwal(inv, 'aktif', start) === 'aktif' && statusJadwal(inv, 'temu', start) === 'aktif') mulaiDalam = start - now();
+    }
+    return json(res, 200, { ok: true, slug: inv.slug, title: inv.title, enabled: open, mulaiDalam, chat: chatNow(inv), chatMax: c.chatMax, voice: voiceNow(inv), rooms }, CORS);
   }
   return json(res, 404, { ok: false, error: 'Endpoint tidak ditemukan.' }, CORS);
 }
@@ -875,7 +985,8 @@ function invAdmin(inv) {
   return {
     slug: inv.slug, title: inv.title, template: inv.template, demo: !!inv.demo, url: invUrl(inv), created: inv.created,
     showOnLanding: !!inv.showOnLanding, roomCfg: inv.roomCfg, hasConfig: !!(dir && isFile(path.join(dir, 'config.js'))),
-    liveRooms: rooms.length, livePlayers: players
+    liveRooms: rooms.length, livePlayers: players,
+    jadwal: inv.demo ? null : normJadwal(null, inv.jadwal), status: statusJadwal(inv, 'aktif'), user: inv.akun ? inv.akun.user : ''
   };
 }
 function roomAdmin(slug, d) {
@@ -908,6 +1019,239 @@ function removeInvitation(inv) {
   delete DB.rooms[inv.slug];
   delete DB.invitations[inv.slug];
   save();
+}
+
+/* data yang disimpan pemilik undangan tidak boleh menyuntik HTML/skrip (satu origin dengan admin),
+   dan pengaturan server/promo (multi, promo) tetap milik admin: multi.slug bisa dipakai menghindari masa aktif */
+function ownerData(data, old) {
+  const bersih = (v, depth) => {
+    if (depth > 8) throw httpErr(400, 'Data terlalu dalam.');
+    if (typeof v === 'string') {
+      const t = v.replace(/[<>]/g, '');
+      return /^(javascript|data|vbscript):/i.test(t.replace(/[\u0000-\u0020]/g, '')) ? '' : t;
+    }
+    if (Array.isArray(v)) return v.map(x => bersih(x, depth + 1));
+    if (v && typeof v === 'object') {
+      const o = {};
+      for (const k of Object.keys(v)) if (k !== '__proto__') o[k.replace(/[<>]/g, '')] = bersih(v[k], depth + 1);
+      return o;
+    }
+    return v;
+  };
+  const out = bersih(data, 0);
+  for (const k of ['multi', 'promo']) { if (old && old[k] !== undefined) out[k] = old[k]; else delete out[k]; }
+  return out;
+}
+
+/* rute satu undangan, dipakai admin dan pemilik (owner = true). Mengembalikan true bila sudah dijawab. */
+async function apiInvite(req, res, u, p, owner) {
+  const method = req.method;
+  const done = () => true;
+  let m;
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)$/))) {
+    const slug = m[1];
+    if (method === 'PUT') {
+      const inv = mustInv(slug), b = await readJson(req);
+      if (owner && (b.jadwal !== undefined || b.akun !== undefined || b.showOnLanding !== undefined)) throw httpErr(403, 'Bagian ini hanya bisa diubah admin.');
+      // validasi semuanya dulu, baru diterapkan
+      const jadwal = b.jadwal !== undefined && !inv.demo ? normJadwal(b.jadwal, inv.jadwal) : null;
+      const akun = b.akun !== undefined && !inv.demo ? makeAkun(b.akun, slug, inv.akun) : null;
+      if (b.roomCfg) validateRoomInput(b.roomCfg, inv.roomCfg.min, inv.roomCfg.max);
+      if (jadwal) inv.jadwal = jadwal;
+      if (akun) inv.akun = akun;
+      if (b.title != null) inv.title = cleanText(b.title, 80) || inv.title;
+      if (b.showOnLanding != null && !inv.demo) inv.showOnLanding = !!b.showOnLanding;
+      if (b.roomCfg) {
+        const cur = inv.roomCfg;
+        inv.roomCfg = normRoomCfg(b.roomCfg, cur);
+        if (b.applyToRooms) {
+          for (const d of DB.rooms[slug] || []) { d.min = inv.roomCfg.min; d.max = inv.roomCfg.max; }
+        }
+        if (!inv.roomCfg.enabled) for (const d of DB.rooms[slug] || []) closeRoomPlayers(slug, d.id, 'disabled', 'Room dinonaktifkan oleh admin.');
+        for (const d of DB.rooms[slug] || []) broadcastState(slug, d.id);
+      }
+      save();
+      syncInvite(slug);
+      return done(json(res, 200, { ok: true, invitation: invAdmin(inv) }));
+    }
+    if (method === 'DELETE') {
+      if (owner) throw httpErr(403, 'Undangan hanya bisa dihapus admin.');
+      const inv = mustInv(slug);
+      if (inv.demo) throw httpErr(400, 'Demo template tidak bisa dihapus dari sini. Hapus lewat tab Template.');
+      removeInvitation(inv);
+      rmrf(inviteDir(slug));
+      return done(json(res, 200, { ok: true }));
+    }
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/data$/))) {
+    const inv = mustInv(m[1]);
+    const dir = inv.demo ? templateDir(inv.template) : inviteDir(inv.slug);
+    if (method === 'GET') return done(json(res, 200, { ok: true, editable: !inv.demo, data: readConfigFile(dir) }));
+    if (method === 'PUT') {
+      if (inv.demo) throw httpErr(400, 'Data template demo tidak diubah dari sini.');
+      const b = await readJson(req);
+      if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) throw httpErr(400, 'Data tidak valid.');
+      const data = owner ? ownerData(b.data, readConfigFile(dir)) : b.data;
+      const js = configJs(data, inv.title);
+      if (Buffer.byteLength(js) > 400 * 1024) throw httpErr(413, 'Data undangan terlalu besar.');
+      fs.writeFileSync(path.join(dir, 'config.js'), js);
+      return done(json(res, 200, { ok: true }));
+    }
+  }
+
+  /* ---------- sprite karakter unggahan: undangan/<slug>/assets/karakter/<nama>.<png|jpg|webp> ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/assets$/))) {
+    const inv = mustInv(m[1]);
+    if (inv.demo) throw httpErr(400, 'Undangan demo tidak bisa diunggahi berkas. Buat undangan dari template dulu.');
+    const key = String(u.searchParams.get('name') || '').toLowerCase();
+    if (!/^[a-z0-9]{1,24}$/.test(key)) throw httpErr(400, 'Nama berkas tidak valid.');
+    const dir = path.join(inviteDir(inv.slug), 'assets', 'karakter');
+    const clear = () => ['png', 'jpg', 'webp'].forEach(x => { try { fs.unlinkSync(path.join(dir, key + '.' + x)); } catch (e) { } });
+    if (method === 'DELETE') { clear(); return done(json(res, 200, { ok: true })); }
+    if (method === 'POST') {
+      const buf = await readBody(req, MAX_SPRITE);
+      let ext = null;
+      if (buf.length > 24 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+        ext = 'png';
+        if (buf.readUInt32BE(16) > 4096 || buf.readUInt32BE(20) > 4096) throw httpErr(400, 'Ukuran gambar maksimal 4096 x 4096 piksel.');
+      } else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') ext = 'webp';
+      else if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ext = 'jpg';
+      if (!ext) throw httpErr(400, 'Hanya gambar PNG, WebP, atau JPEG yang diterima.');
+      fs.mkdirSync(dir, { recursive: true });
+      clear();
+      if (owner && fs.readdirSync(dir).length >= 80) throw httpErr(400, 'Terlalu banyak sprite unggahan. Hapus yang tidak dipakai.');
+      fs.writeFileSync(path.join(dir, key + '.' + ext), buf);
+      return done(json(res, 200, { ok: true, path: 'assets/karakter/' + key + '.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length }));
+    }
+  }
+
+  /* ---------- audio speaker unggahan: undangan/<slug>/assets/audio/musik.<mp3|m4a|ogg|wav> ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/audio$/))) {
+    const inv = mustInv(m[1]);
+    if (inv.demo) throw httpErr(400, 'Undangan demo tidak bisa diunggahi berkas. Buat undangan dari template dulu.');
+    const dir = path.join(inviteDir(inv.slug), 'assets', 'audio');
+    const clear = () => ['mp3', 'm4a', 'ogg', 'wav'].forEach(x => { try { fs.unlinkSync(path.join(dir, 'musik.' + x)); } catch (e) { } });
+    if (method === 'DELETE') { clear(); return done(json(res, 200, { ok: true })); }
+    if (method === 'POST') {
+      const buf = await readBody(req, MAX_AUDIO);
+      let ext = null;
+      if (buf.length > 16 && buf.slice(0, 3).toString('latin1') === 'ID3') ext = 'mp3';
+      else if (buf.length > 4 && buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) ext = 'mp3';
+      else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'OggS') ext = 'ogg';
+      else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WAVE') ext = 'wav';
+      else if (buf.length > 16 && buf.slice(4, 8).toString('latin1') === 'ftyp') ext = 'm4a';
+      if (!ext) throw httpErr(400, 'Hanya audio MP3, M4A, OGG, atau WAV yang diterima.');
+      fs.mkdirSync(dir, { recursive: true });
+      clear();
+      fs.writeFileSync(path.join(dir, 'musik.' + ext), buf);
+      return done(json(res, 200, { ok: true, path: 'assets/audio/musik.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length }));
+    }
+  }
+
+  /* ---------- room ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms$/))) {
+    const inv = mustInv(m[1]);
+    if (method === 'GET') return done(json(res, 200, { ok: true, roomCfg: inv.roomCfg, rooms: ensureRooms(inv.slug).map(d => roomAdmin(inv.slug, d)) }));
+    if (method === 'POST') {
+      const b = await readJson(req);
+      const list = ensureRooms(inv.slug);
+      if (list.length >= 100) throw httpErr(400, 'Terlalu banyak room.');
+      const { min, max } = validateRoomInput(b, inv.roomCfg.min, inv.roomCfg.max);
+      const d = { id: rid(3), name: cleanText(b.name, 40) || nextRoomName(inv.slug), min, max };
+      list.push(d); save();
+      return done(json(res, 200, { ok: true, room: roomAdmin(inv.slug, d) }));
+    }
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms\/([a-f0-9]{6})$/))) {
+    const inv = mustInv(m[1]), d = mustDef(inv.slug, m[2]);
+    if (method === 'PUT') {
+      const b = await readJson(req);
+      const { min, max } = validateRoomInput(b, d.min, d.max);
+      d.min = min; d.max = max;
+      if (b.name != null) d.name = cleanText(b.name, 40) || d.name;
+      d.auto = false;
+      save(); broadcastState(inv.slug, d.id);
+      return done(json(res, 200, { ok: true, room: roomAdmin(inv.slug, d) }));
+    }
+    if (method === 'DELETE') {
+      closeRoomPlayers(inv.slug, d.id, 'closed', 'Room ditutup oleh admin. Kamu dipindahkan ke room lain.');
+      DB.rooms[inv.slug] = DB.rooms[inv.slug].filter(r => r.id !== d.id);
+      ensureRooms(inv.slug); save();
+      return done(json(res, 200, { ok: true }));
+    }
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms\/([a-f0-9]{6})\/kick$/)) && method === 'POST') {
+    const inv = mustInv(m[1]), d = mustDef(inv.slug, m[2]);
+    const b = await readJson(req);
+    const room = liveRoom(inv.slug, d.id);
+    const pl = room && room.players.get(Number(b.player));
+    if (!pl) throw httpErr(404, 'Tamu tidak ada di room ini.');
+    pl.ws.kick('kicked', 'Kamu dikeluarkan dari room oleh admin.');
+    return done(json(res, 200, { ok: true }));
+  }
+
+  return false;
+}
+
+/* ---------- API pemilik undangan: hanya undangannya sendiri ---------- */
+async function apiUser(req, res, u) {
+  const p = u.pathname.slice('/api/user'.length) || '/';
+  const method = req.method;
+  const ip = clientIp(req);
+  const flags = '; HttpOnly; SameSite=Strict; Path=/';
+  const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  if (method !== 'GET' && req.headers['x-admin'] !== '1') throw httpErr(403, 'Permintaan ditolak.');
+
+  if (p === '/login' && method === 'POST') {
+    const b = await readJson(req);
+    const user = String(b.user || '').trim().toLowerCase().slice(0, 40);
+    const key = 'u|' + ip + '|' + user;
+    const f = loginFails.get(key);
+    if (f && f.n >= 5 && f.until > now()) throw httpErr(429, 'Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+    const slug = slugByUser(user);
+    const akun = slug && DB.invitations[slug].akun;
+    const hash = hashPw(String(b.password || ''), akun ? akun.salt : 'x');
+    if (!akun || !sameHex(hash, akun.hash)) {
+      const x = loginFails.get(key) || { n: 0, until: 0 };
+      x.n++; x.until = now() + 60000; loginFails.set(key, x);
+      await new Promise(r => setTimeout(r, 400));
+      throw httpErr(401, 'Username atau password salah.');
+    }
+    loginFails.delete(key);
+    const tok = rid(24); userSessions.set(tok, { slug, hash: akun.hash, exp: now() + SESSION_MS });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': 'uid=' + tok + flags + '; Max-Age=' + (SESSION_MS / 1000) + secure });
+  }
+
+  const sesi = userOf(req);
+  if (!sesi) throw httpErr(401, 'Belum masuk.');
+  const inv = mustInv(sesi.slug);
+
+  if (p === '/logout' && method === 'POST') { userSessions.delete(sesi.tok); return json(res, 200, { ok: true }, { 'Set-Cookie': 'uid=' + flags + '; Max-Age=0' }); }
+  if (p === '/me' && method === 'GET') return json(res, 200, { ok: true, user: inv.akun.user, slug: inv.slug });
+  if (p === '/password' && method === 'POST') {
+    const b = await readJson(req);
+    if (!sameHex(hashPw(b.old || '', inv.akun.salt), inv.akun.hash)) throw httpErr(400, 'Password lama salah.');
+    if (!String(b.password || '')) throw httpErr(400, 'Isi password baru.');
+    inv.akun = makeAkun({ user: inv.akun.user, password: b.password }, inv.slug, inv.akun);
+    for (const [k, v] of userSessions) if (v.slug === inv.slug && k !== sesi.tok) userSessions.delete(k);
+    userSessions.get(sesi.tok).hash = inv.akun.hash;
+    save();
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/overview' && method === 'GET') {
+    const tpl = inv.template && readTemplateMeta(inv.template);
+    return json(res, 200, { ok: true, settings: {}, defaults: {}, templates: tpl ? [tpl] : [], invitations: [invAdmin(inv)], limits: { roomMax: ROOM_LIMIT, uploadMB: 0 } });
+  }
+  let m;
+  if ((m = p.match(/^\/templates\/([a-z0-9-]+)\/data$/)) && method === 'GET') {
+    if (m[1] !== inv.template || !readTemplateMeta(m[1])) throw httpErr(404, 'Template tidak ditemukan.');
+    return json(res, 200, { ok: true, data: readConfigFile(templateDir(m[1])) });
+  }
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)(\/|$)/))) {
+    if (m[1] !== inv.slug) throw httpErr(403, 'Akun ini hanya untuk undangan "' + inv.title + '".');
+    if (await apiInvite(req, res, u, p, true)) return;
+  }
+  throw httpErr(404, 'Endpoint tidak ditemukan.');
 }
 
 async function apiAdmin(req, res, u) {
@@ -1027,6 +1371,8 @@ async function apiAdmin(req, res, u) {
     if (DB.invitations[slug] || fs.existsSync(inviteDir(slug))) throw httpErr(409, 'Alamat itu sudah dipakai.');
     const tpl = readTemplateMeta(String(b.template || ''));
     if (!tpl) throw httpErr(400, 'Template tidak ditemukan.');
+    const jadwal = normJadwal(b.jadwal);
+    const akun = makeAkun(b.akun, slug);
     const tmp = path.join(INVITES_DIR, '.tmp-' + rid(6));
     try {
       fs.mkdirSync(INVITES_DIR, { recursive: true });
@@ -1034,7 +1380,7 @@ async function apiAdmin(req, res, u) {
       if (tpl.hasConfig && b.data && typeof b.data === 'object') fs.writeFileSync(path.join(tmp, 'config.js'), configJs(b.data, cleanText(b.title || slug, 80)));
       fs.renameSync(tmp, inviteDir(slug));
     } finally { rmrf(tmp); }
-    const inv = newInvitation(slug, b.title, tpl.id, { showOnLanding: !!b.showOnLanding, roomCfg: normRoomCfg({ voice: b.voice == null ? undefined : b.voice === true, micAuto: b.micAuto == null ? undefined : b.micAuto === true }, Object.assign({}, DB.defaults, tpl.room || {})) });   // obrolan suara: ikut bawaan (bawaan awal: mati)
+    const inv = newInvitation(slug, b.title, tpl.id, { jadwal, akun, showOnLanding: !!b.showOnLanding, roomCfg: normRoomCfg({ voice: b.voice == null ? undefined : b.voice === true, micAuto: b.micAuto == null ? undefined : b.micAuto === true }, Object.assign({}, DB.defaults, tpl.room || {})) });   // obrolan suara: ikut bawaan (bawaan awal: mati)
     return json(res, 200, { ok: true, invitation: invAdmin(inv) });
   }
   if (p === '/invitations/upload' && method === 'POST') {     // dari ZIP
@@ -1046,135 +1392,7 @@ async function apiAdmin(req, res, u) {
     const inv = newInvitation(slug, u.searchParams.get('title') || slug, null);
     return json(res, 200, { ok: true, files: n, invitation: invAdmin(inv) });
   }
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)$/))) {
-    const slug = m[1];
-    if (method === 'PUT') {
-      const inv = mustInv(slug), b = await readJson(req);
-      if (b.title != null) inv.title = cleanText(b.title, 80) || inv.title;
-      if (b.showOnLanding != null && !inv.demo) inv.showOnLanding = !!b.showOnLanding;
-      if (b.roomCfg) {
-        const cur = inv.roomCfg;
-        validateRoomInput(b.roomCfg, cur.min, cur.max);
-        inv.roomCfg = normRoomCfg(b.roomCfg, cur);
-        if (b.applyToRooms) {
-          for (const d of DB.rooms[slug] || []) { d.min = inv.roomCfg.min; d.max = inv.roomCfg.max; }
-        }
-        if (!inv.roomCfg.enabled) for (const d of DB.rooms[slug] || []) closeRoomPlayers(slug, d.id, 'disabled', 'Room dinonaktifkan oleh admin.');
-        for (const d of DB.rooms[slug] || []) broadcastState(slug, d.id);
-      }
-      save();
-      return json(res, 200, { ok: true, invitation: invAdmin(inv) });
-    }
-    if (method === 'DELETE') {
-      const inv = mustInv(slug);
-      if (inv.demo) throw httpErr(400, 'Demo template tidak bisa dihapus dari sini. Hapus lewat tab Template.');
-      removeInvitation(inv);
-      rmrf(inviteDir(slug));
-      return json(res, 200, { ok: true });
-    }
-  }
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/data$/))) {
-    const inv = mustInv(m[1]);
-    const dir = inv.demo ? templateDir(inv.template) : inviteDir(inv.slug);
-    if (method === 'GET') return json(res, 200, { ok: true, editable: !inv.demo, data: readConfigFile(dir) });
-    if (method === 'PUT') {
-      if (inv.demo) throw httpErr(400, 'Data template demo tidak diubah dari sini.');
-      const b = await readJson(req);
-      if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) throw httpErr(400, 'Data tidak valid.');
-      fs.writeFileSync(path.join(dir, 'config.js'), configJs(b.data, inv.title));
-      return json(res, 200, { ok: true });
-    }
-  }
-
-  /* ---------- sprite karakter unggahan: undangan/<slug>/assets/karakter/<nama>.<png|jpg|webp> ---------- */
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/assets$/))) {
-    const inv = mustInv(m[1]);
-    if (inv.demo) throw httpErr(400, 'Undangan demo tidak bisa diunggahi berkas. Buat undangan dari template dulu.');
-    const key = String(u.searchParams.get('name') || '').toLowerCase();
-    if (!/^[a-z0-9]{1,24}$/.test(key)) throw httpErr(400, 'Nama berkas tidak valid.');
-    const dir = path.join(inviteDir(inv.slug), 'assets', 'karakter');
-    const clear = () => ['png', 'jpg', 'webp'].forEach(x => { try { fs.unlinkSync(path.join(dir, key + '.' + x)); } catch (e) { } });
-    if (method === 'DELETE') { clear(); return json(res, 200, { ok: true }); }
-    if (method === 'POST') {
-      const buf = await readBody(req, MAX_SPRITE);
-      let ext = null;
-      if (buf.length > 24 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-        ext = 'png';
-        if (buf.readUInt32BE(16) > 4096 || buf.readUInt32BE(20) > 4096) throw httpErr(400, 'Ukuran gambar maksimal 4096 x 4096 piksel.');
-      } else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') ext = 'webp';
-      else if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ext = 'jpg';
-      if (!ext) throw httpErr(400, 'Hanya gambar PNG, WebP, atau JPEG yang diterima.');
-      fs.mkdirSync(dir, { recursive: true });
-      clear();
-      fs.writeFileSync(path.join(dir, key + '.' + ext), buf);
-      return json(res, 200, { ok: true, path: 'assets/karakter/' + key + '.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length });
-    }
-  }
-
-  /* ---------- audio speaker unggahan: undangan/<slug>/assets/audio/musik.<mp3|m4a|ogg|wav> ---------- */
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/audio$/))) {
-    const inv = mustInv(m[1]);
-    if (inv.demo) throw httpErr(400, 'Undangan demo tidak bisa diunggahi berkas. Buat undangan dari template dulu.');
-    const dir = path.join(inviteDir(inv.slug), 'assets', 'audio');
-    const clear = () => ['mp3', 'm4a', 'ogg', 'wav'].forEach(x => { try { fs.unlinkSync(path.join(dir, 'musik.' + x)); } catch (e) { } });
-    if (method === 'DELETE') { clear(); return json(res, 200, { ok: true }); }
-    if (method === 'POST') {
-      const buf = await readBody(req, MAX_AUDIO);
-      let ext = null;
-      if (buf.length > 16 && buf.slice(0, 3).toString('latin1') === 'ID3') ext = 'mp3';
-      else if (buf.length > 4 && buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) ext = 'mp3';
-      else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'OggS') ext = 'ogg';
-      else if (buf.length > 16 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WAVE') ext = 'wav';
-      else if (buf.length > 16 && buf.slice(4, 8).toString('latin1') === 'ftyp') ext = 'm4a';
-      if (!ext) throw httpErr(400, 'Hanya audio MP3, M4A, OGG, atau WAV yang diterima.');
-      fs.mkdirSync(dir, { recursive: true });
-      clear();
-      fs.writeFileSync(path.join(dir, 'musik.' + ext), buf);
-      return json(res, 200, { ok: true, path: 'assets/audio/musik.' + ext + '?v=' + Date.now().toString().slice(-10), bytes: buf.length });
-    }
-  }
-
-  /* ---------- room ---------- */
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms$/))) {
-    const inv = mustInv(m[1]);
-    if (method === 'GET') return json(res, 200, { ok: true, roomCfg: inv.roomCfg, rooms: ensureRooms(inv.slug).map(d => roomAdmin(inv.slug, d)) });
-    if (method === 'POST') {
-      const b = await readJson(req);
-      const list = ensureRooms(inv.slug);
-      if (list.length >= 100) throw httpErr(400, 'Terlalu banyak room.');
-      const { min, max } = validateRoomInput(b, inv.roomCfg.min, inv.roomCfg.max);
-      const d = { id: rid(3), name: cleanText(b.name, 40) || nextRoomName(inv.slug), min, max };
-      list.push(d); save();
-      return json(res, 200, { ok: true, room: roomAdmin(inv.slug, d) });
-    }
-  }
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms\/([a-f0-9]{6})$/))) {
-    const inv = mustInv(m[1]), d = mustDef(inv.slug, m[2]);
-    if (method === 'PUT') {
-      const b = await readJson(req);
-      const { min, max } = validateRoomInput(b, d.min, d.max);
-      d.min = min; d.max = max;
-      if (b.name != null) d.name = cleanText(b.name, 40) || d.name;
-      d.auto = false;
-      save(); broadcastState(inv.slug, d.id);
-      return json(res, 200, { ok: true, room: roomAdmin(inv.slug, d) });
-    }
-    if (method === 'DELETE') {
-      closeRoomPlayers(inv.slug, d.id, 'closed', 'Room ditutup oleh admin. Kamu dipindahkan ke room lain.');
-      DB.rooms[inv.slug] = DB.rooms[inv.slug].filter(r => r.id !== d.id);
-      ensureRooms(inv.slug); save();
-      return json(res, 200, { ok: true });
-    }
-  }
-  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/rooms\/([a-f0-9]{6})\/kick$/)) && method === 'POST') {
-    const inv = mustInv(m[1]), d = mustDef(inv.slug, m[2]);
-    const b = await readJson(req);
-    const room = liveRoom(inv.slug, d.id);
-    const pl = room && room.players.get(Number(b.player));
-    if (!pl) throw httpErr(404, 'Tamu tidak ada di room ini.');
-    pl.ws.kick('kicked', 'Kamu dikeluarkan dari room oleh admin.');
-    return json(res, 200, { ok: true });
-  }
+  if (await apiInvite(req, res, u, p, false)) return;
 
   throw httpErr(404, 'Endpoint tidak ditemukan.');
 }
@@ -1186,6 +1404,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     if (u.pathname.startsWith('/api/admin/') || u.pathname === '/api/admin') return await apiAdmin(req, res, u);
+    if (u.pathname.startsWith('/api/user/')) return await apiUser(req, res, u);
     if (u.pathname.startsWith('/api/')) return apiPublic(req, res, u);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
     return serveStatic(req, res, u);
@@ -1211,6 +1430,7 @@ server.listen(PORT, HOST, () => {
   console.log('Server undangan berjalan di http://localhost:' + PORT);
   console.log('  Landing : http://localhost:' + PORT + '/');
   console.log('  Admin   : http://localhost:' + PORT + '/admin');
+  console.log('  Pemilik : http://localhost:' + PORT + '/edit');
   console.log('  Demo    : http://localhost:' + PORT + '/templates/pernikahan-kartun-3d/');
   console.log('  Folder undangan: ' + INVITES_DIR);
 });

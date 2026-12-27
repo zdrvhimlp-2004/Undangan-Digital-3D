@@ -398,8 +398,14 @@
     window.addEventListener('beforeunload', () => { stopped = true; try { ws && ws.close(); } catch (e) { } });
   }
 
-  fetch(BASE + '/api/rooms/' + SLUG, { cache: 'no-store' })
-    .then(r => (r.ok ? r.json() : null))
-    .then(j => { if (j && j.ok && j.enabled) start(); })
-    .catch(() => { /* tanpa server: undangan tetap berjalan sendiri */ });
+  function cek() {
+    fetch(BASE + '/api/rooms/' + SLUG, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => {
+        if (j && j.ok && j.enabled) start();
+        else if (j && j.mulaiDalam > 0) setTimeout(cek, Math.min(j.mulaiDalam + 1000, 3600000));   // waktu bertemu belum dibuka
+      })
+      .catch(() => { /* tanpa server: undangan tetap berjalan sendiri */ });
+  }
+  cek();
 })();

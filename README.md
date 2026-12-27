@@ -27,6 +27,7 @@ ulang, lalu buat password baru.
 |---|---|
 | `/` | landing page penjualan |
 | `/admin` | halaman admin |
+| `/edit` | halaman pemilik undangan (username + password undangan) |
 | `/templates/<id>/` | template (sekaligus demo di landing page) |
 | `/undangan/<slug>/` | undangan pelanggan |
 
@@ -88,6 +89,30 @@ pembuat tautan per tamu beserta tombol kirim WhatsApp.
 
 Template baru: tab Template › *Unggah template (ZIP)*. Agar bisa diisi lewat admin, sertakan `config.js` yang
 mendefinisikan `window.UNDANGAN = {...}`. Template yang belum punya `config.js` tetap bisa digandakan apa adanya.
+
+## Masa aktif
+
+Saat membuat undangan (template atau ZIP), dan kapan saja di `/admin` › Kelola › *Masa aktif & akun*, admin mengisi
+tiga rentang **dari - sampai**. Kosong = tanpa batas. Jam mengikuti zona waktu perangkat yang mengisi.
+
+| Rentang | Di luar rentang |
+|---|---|
+| Undangan bisa dibuka | tamu melihat halaman "belum dibuka" / "sudah berakhir"; admin dan pemiliknya tetap bisa membuka untuk memeriksa |
+| Fitur bertemu (room) | room tidak bisa dimasuki; tamu yang sedang di dalam dikeluarkan dan menjelajah sendiri |
+| Fitur ngobrol | chat teks dan suara mati (tamu tetap bisa saling melihat) |
+
+Berlaku hanya bila undangan disajikan lewat `server.js` (bukan hosting statis). Demo template tidak dibatasi. Tamu yang
+pernah membuka undangan masih bisa melihat salinan di perangkatnya saat offline. Undangan lama yang dibuat sebelum fitur
+ini tetap patuh pada batas waktu, tetapi tidak tersambung sendiri saat room dibuka (tamu perlu memuat ulang).
+
+## Akun pemilik undangan
+
+Setiap undangan punya satu username dan password, diisi saat dibuat (password acak sudah disiapkan) dan ditampilkan
+sekali untuk dikirim ke pelanggan. Pemilik masuk di `/edit` dan hanya melihat undangannya sendiri: data dan karakter,
+judul, room dan obrolan, daftar tamu online, serta ganti password. **Tidak bisa** diubah pemilik: masa aktif, username,
+tampil di landing page, menghapus undangan, serta bagian `multi` dan `promo` di data. Teks yang disimpan pemilik
+dibersihkan dari `<` `>` dan tautan `javascript:`. Lupa password: admin mengisi yang baru di *Masa aktif & akun*.
+Undangan lama belum punya akun sampai admin mengisinya di tab yang sama.
 
 ## Room: bertemu dan ngobrol
 
@@ -153,6 +178,11 @@ IP dibatasi, wajib `join` dalam 10 detik, teks dibersihkan dari karakter kontrol
 `templates/<id>/data`; `invitations` (POST dari template), `invitations/upload` (POST ZIP),
 `invitations/<slug>` (PUT/DELETE), `invitations/<slug>/data` (GET/PUT);
 `invitations/<slug>/rooms`, `.../rooms/<id>` (PUT/DELETE), `.../rooms/<id>/kick`.
+
+### Pemilik (`/api/user/...`, cookie `uid` + header `X-Admin: 1`)
+
+`login`, `logout`, `me`, `password`, `overview`, dan rute `invitations/<slug>/...` yang sama dengan admin, tetapi hanya
+untuk undangan milik akun itu.
 
 ## Keamanan
 

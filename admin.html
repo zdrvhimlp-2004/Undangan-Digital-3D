@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin Undangan</title>
-<link rel="icon" href="assets/logo-karakter.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/logo-karakter.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -80,7 +80,7 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .btn.tg:hover{background:var(--card);border-color:var(--gold)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 label.f{display:block;font:600 12px var(--ui);color:var(--mute);margin:10px 0 3px}
-input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 14px var(--ui);padding:9px 11px;outline:none}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=url],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 14px var(--ui);padding:9px 11px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--gold)}
 textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;resize:vertical;white-space:pre}
 /* pemilih warna amplop pembuka */
@@ -176,8 +176,8 @@ html.lock{overflow:hidden}
   .lk-bar select.sf,.lk-bar .btn{flex:1 1 calc(50% - 6px)}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
-  .fullv-t .tabs{overflow:visible;gap:5px;padding:8px 0}
-  .fullv-t .tabs button{flex:1 1 auto;min-width:0;padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
+  .fullv-t .tabs{overflow:visible;flex-wrap:wrap;gap:5px;padding:8px 0}
+  .fullv-t .tabs button{flex:1 1 auto;padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
   .mask.formm{padding:0}
   .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
   .mask.formm.compact{padding:12px 8px}
@@ -193,7 +193,7 @@ html.lock{overflow:hidden}
   .card{padding:14px;border-radius:14px}
   .btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
   .btn.sm{min-height:36px;padding:6px 12px}
-  input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{font-size:16px}
+  input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=url],select,textarea{font-size:16px}
   textarea{font-size:13px;min-height:200px}
   .mask{padding:12px 8px}
   .dlg{padding:16px;border-radius:16px}
@@ -204,16 +204,16 @@ html.lock{overflow:hidden}
 
 <div id="login" class="hide">
   <form id="loginForm">
-    <img class="lg" src="assets/logo-karakter.svg" alt="" width="56" height="56">
+    <img class="lg" src="/assets/logo-karakter.svg" alt="" width="56" height="56">
     <h1>Admin Undangan</h1>
     <p>Masuk untuk mengelola template, undangan, dan room.</p>
-    <label class="f" for="lu">Pengguna</label><input id="lu" type="text" value="admin" autocomplete="username">
+    <label class="f" for="lu">Pengguna</label><input id="lu" type="text" value="admin" autocomplete="username" autocapitalize="none" spellcheck="false">
     <label class="f" for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" autofocus>
     <div class="err" id="lerr"></div>
     <button class="btn gold" style="width:100%;margin-top:14px;padding:11px" type="submit">Masuk</button>
   </form>
   <form id="setupForm" class="hide">
-    <img class="lg" src="assets/logo-karakter.svg" alt="" width="56" height="56">
+    <img class="lg" src="/assets/logo-karakter.svg" alt="" width="56" height="56">
     <h1>Selamat datang</h1>
     <p>Pertama kali membuka admin. Buat password baru untuk akun <b>admin</b>.</p>
     <label class="f" for="sp">Password baru (min. 8 karakter)</label><input id="sp" type="password" autocomplete="new-password">
@@ -225,7 +225,7 @@ html.lock{overflow:hidden}
 
 <div id="app" class="hide">
   <header class="top">
-    <span class="brand"><img class="lg" src="assets/logo-karakter.svg" alt="" width="30" height="30">Undangan · Admin</span>
+    <span class="brand"><img class="lg" src="/assets/logo-karakter.svg" alt="" width="30" height="30">Undangan · Admin</span>
     <nav id="nav">
       <button data-t="inv" class="on">Undangan</button>
       <button data-t="tpl">Template</button>
@@ -242,6 +242,9 @@ html.lock{overflow:hidden}
 
 <script>
 'use strict';
+/* /admin = penjual (semua undangan). /edit = pemilik satu undangan: halaman yang sama, API dan menu dibatasi. */
+const USER = location.pathname.replace(/\/+$/, '') === '/edit';
+const API = USER ? '/api/user' : '/api/admin';
 /* ---------- util ---------- */
 const $ = s => document.querySelector(s);
 function h(tag, attrs) {
@@ -270,7 +273,7 @@ async function api(method, path, body, raw, ctype) {
   if (raw) { opt.body = raw; opt.headers['Content-Type'] = ctype || 'application/zip'; }
   else if (body) { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
   let r;
-  try { r = await fetch('/api/admin' + path, opt); } catch (e) { throw new Error('Tidak bisa menghubungi server.'); }
+  try { r = await fetch(API + path, opt); } catch (e) { throw new Error('Tidak bisa menghubungi server.'); }
   let j = null; try { j = await r.json(); } catch (e) { }
   if (r.status === 401 && path !== '/login') { showLogin(); throw new Error('Sesi berakhir. Silakan masuk lagi.'); }
   if (!r.ok) throw new Error((j && j.error) || 'Terjadi kesalahan (' + r.status + ').');
@@ -301,9 +304,10 @@ let poll = null;
 async function showLogin() {
   clearInterval(poll); closeFull(); $('#app').classList.add('hide'); $('#login').classList.remove('hide');
   let setup = false;
-  try { setup = !!(await api('GET', '/status')).setup; } catch (e) { }
+  if (!USER) try { setup = !!(await api('GET', '/status')).setup; } catch (e) { }
+  if (USER) setup = false;
   $('#setupForm').classList.toggle('hide', !setup); $('#loginForm').classList.toggle('hide', setup);
-  $(setup ? '#sp' : '#lp').focus();
+  $(setup ? '#sp' : USER ? '#lu' : '#lp').focus();
 }
 $('#setupForm').addEventListener('submit', async e => {
   e.preventDefault(); $('#serr').textContent = '';
@@ -329,8 +333,17 @@ async function boot() {
 async function load() { S = await api('GET', '/overview'); }
 async function reload() { await load(); render(); }
 
+if (USER) {
+  document.title = 'Edit Undangan';
+  $('#loginForm h1').textContent = 'Edit Undangan';
+  $('#loginForm p').textContent = 'Masuk dengan username dan password undanganmu.';
+  $('label[for=lu]').textContent = 'Username';
+  $('#lu').value = '';
+}
+
 function render() {
   clearInterval(poll); closeFull();
+  if (USER) { detail = S.invitations[0].slug; tab = 'inv'; }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   const v = $('#view'); v.textContent = '';
   if (tab === 'inv') detail ? viewDetail(v) : viewInvitations(v);
@@ -423,6 +436,7 @@ function viewInvitations(v) {
         h('div', { class: 'row' }, h('h3', null, i.title)),
         h('div', { class: 'meta1' },
           i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
+          i.status === 'belum' ? h('span', { class: 'badge gold' }, 'Belum aktif') : i.status === 'berakhir' ? h('span', { class: 'badge gold' }, 'Berakhir') : null,
           i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
           h('span', { class: 'sub url' }, i.url)),
         h('div', { style: 'margin:8px 0' },
@@ -813,6 +827,60 @@ function karakterEditor(data, ta, err, onChange, tplId, slug) {
   return { el: details, sync: () => { if (rendered) render(); } };
 }
 
+/* ---------- masa aktif & akun ---------- */
+const JADWAL = [['aktif', 'Undangan bisa dibuka'], ['temu', 'Fitur bertemu (room)'], ['obrol', 'Fitur ngobrol (chat teks & suara)']];
+const pad2 = n => String(n).padStart(2, '0');
+const keLokal = ms => { if (ms == null) return ''; const d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+const tglTeks = ms => new Date(ms).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+function jadwalFields(cur) {
+  const inp = {};
+  const el = h('div', null, JADWAL.map(([k, label]) => {
+    const w = (cur && cur[k]) || {};
+    const dari = h('input', { type: 'datetime-local', value: keLokal(w.dari), 'aria-label': label + ': dari' });
+    const sampai = h('input', { type: 'datetime-local', value: keLokal(w.sampai), 'aria-label': label + ': sampai' });
+    inp[k] = { dari, sampai, label };
+    return h('div', null, h('div', { style: 'font-weight:600;margin-top:10px' }, label),
+      h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Dari'), dari), h('div', null, h('label', { class: 'f' }, 'Sampai'), sampai)));
+  }), h('div', { class: 'sub', style: 'margin-top:6px' }, 'Kosong = tanpa batas. Jam mengikuti zona waktu perangkat ini. Bertemu dan ngobrol hanya berjalan selagi undangan aktif; ngobrol juga butuh room yang sedang terbuka.'));
+  return { el, value() {
+    const out = {};
+    for (const [k] of JADWAL) {
+      const { dari, sampai, label } = inp[k];
+      if ((dari.validity && dari.validity.badInput) || (sampai.validity && sampai.validity.badInput)) throw new Error(label + ': lengkapi tanggal dan jamnya.');
+      const a = dari.value ? new Date(dari.value).getTime() : null, b = sampai.value ? new Date(sampai.value).getTime() : null;
+      if (a != null && b != null && a >= b) throw new Error(label + ': waktu "sampai" harus sesudah waktu "dari".');
+      out[k] = { dari: a, sampai: b };
+    }
+    return out;
+  } };
+}
+function passwordAcak() {
+  const abjad = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(10));
+  return Array.from(r, x => abjad[x % abjad.length]).join('');
+}
+/* kolom username + password; username mengikuti alamat undangan sampai diketik sendiri */
+function akunFields() {
+  const user = h('input', { type: 'text', maxlength: '32', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const pw = h('input', { type: 'text', maxlength: '64', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', value: passwordAcak() });
+  let touched = false;
+  user.addEventListener('input', () => { touched = true; });
+  const el = h('div', null,
+    h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Username pemilik undangan'), user), h('div', null, h('label', { class: 'f' }, 'Password (min. 8 karakter)'), pw)),
+    h('div', { class: 'sub', style: 'margin-top:4px' }, 'Pemilik masuk di ' + abs('/edit') + ' untuk mengedit undangan ini saja (kecuali masa aktif).'));
+  return { el, user, pw, follow(slug) { if (!touched) user.value = slug.length === 2 ? slug + '-1' : slug; }, value: () => ({ user: user.value.trim().toLowerCase(), password: pw.value }) };
+}
+/* ditampilkan sekali setelah akun dibuat/diganti: password tidak bisa dilihat lagi */
+function dlgAkun(akun) {
+  const teks = 'Edit undangan: ' + abs('/edit') + '\nUsername: ' + akun.user + '\nPassword: ' + akun.password;
+  const m = modal(h('div', null, h('h2', null, 'Akun pemilik undangan'),
+    h('div', { class: 'sub', style: 'margin-top:4px' }, 'Simpan atau kirim sekarang. Password tidak bisa dilihat lagi, hanya bisa diganti.'),
+    h('div', { class: 'lnk', style: 'white-space:pre-wrap;display:block' }, teks),
+    h('div', { class: 'row end', style: 'margin-top:14px' },
+      h('a', { class: 'btn', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(teks) }, 'Kirim lewat WhatsApp'),
+      h('button', { class: 'btn', onclick: () => copy(teks) }, 'Salin'),
+      h('button', { class: 'btn pri', onclick: () => m.close() }, 'Selesai'))));
+}
+
 /* ---------- dialog: buat dari template ---------- */
 function dlgNew(tplId) {
   const tpls = S.templates;
@@ -828,13 +896,15 @@ function dlgNew(tplId) {
   const micAuto = h('input', { type: 'checkbox', checked: roomDef(tplId || (tpls[0] && tpls[0].id), 'micAuto') });   // obrolan suara: bawaan mati (ikut Pengaturan > Bawaan room)
   const holder = h('div');
   const err = h('div', { class: 'err' });
+  const jadwal = jadwalFields(), akun = akunFields();
   const save = h('button', { class: 'btn gold', onclick: act(async () => {
     err.textContent = '';
     if (!valid) throw new Error('Perbaiki JSON terlebih dahulu.');
     save.disabled = true;
     try {
-      const r = await api('POST', '/invitations', { slug: slug.value, title: title.value, template: sel.value, data, showOnLanding: land.checked, voice: voice.checked, micAuto: micAuto.checked });
-      close(); toast('Undangan dibuat: ' + r.invitation.url); await load(); detail = r.invitation.slug; tab = 'inv'; render();
+      const kredensial = akun.value();
+      const r = await api('POST', '/invitations', { slug: slug.value, title: title.value, template: sel.value, data, showOnLanding: land.checked, voice: voice.checked, micAuto: micAuto.checked, jadwal: jadwal.value(), akun: kredensial });
+      close(); toast('Undangan dibuat: ' + r.invitation.url); await load(); detail = r.invitation.slug; tab = 'inv'; render(); dlgAkun(kredensial);
     } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
   }) }, 'Buat undangan');
   async function loadTpl() {
@@ -845,8 +915,8 @@ function dlgNew(tplId) {
     catch (e) { holder.textContent = e.message; }
   }
   sel.addEventListener('change', () => { voice.checked = roomDef(sel.value, 'voice'); micAuto.checked = roomDef(sel.value, 'micAuto'); loadTpl(); });
-  title.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(title.value); });
-  slug.addEventListener('input', () => { slugTouched = true; });
+  title.addEventListener('input', () => { if (!slugTouched) { slug.value = slugify(title.value); akun.follow(slug.value); } });
+  slug.addEventListener('input', () => { slugTouched = true; akun.follow(slugify(slug.value)); });
   const m = modalForm('Buat undangan dari template', 'Template digandakan ke folder undangan/<alamat>/ dengan data yang kamu isi.',
     h('div', null,
       h('label', { class: 'f' }, 'Template'), sel,
@@ -854,6 +924,10 @@ function dlgNew(tplId) {
       h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
       h('label', { class: 'chk' }, voice, 'Aktifkan obrolan suara antar-tamu (ikut bawaan template; umumnya mati)'),
       h('label', { class: 'chk' }, micAuto, 'Mikrofon langsung menyala saat tamu masuk'),
+      h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
+      h('h3', null, 'Masa aktif'), jadwal.el,
+      h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
+      h('h3', null, 'Akun edit'), akun.el,
       h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
       holder, err),
     [h('button', { class: 'btn', onclick: () => close() }, 'Batal'), save]);
@@ -866,23 +940,33 @@ function dlgZip() {
   const slug = h('input', { type: 'text', placeholder: 'ani' });
   const file = h('input', { type: 'file', accept: '.zip,application/zip' });
   const err = h('div', { class: 'err' }); let touched = false;
-  title.addEventListener('input', () => { if (!touched) slug.value = slugify(title.value); });
-  slug.addEventListener('input', () => { touched = true; });
+  const jadwal = jadwalFields(), akun = akunFields();
+  title.addEventListener('input', () => { if (!touched) { slug.value = slugify(title.value); akun.follow(slug.value); } });
+  slug.addEventListener('input', () => { touched = true; akun.follow(slugify(slug.value)); });
   const go = h('button', { class: 'btn gold', onclick: act(async () => {
     err.textContent = '';
     if (!file.files[0]) throw new Error('Pilih file ZIP dulu.');
     if (!slug.value) throw new Error('Isi alamat undangan.');
+    const masa = jadwal.value(), kredensial = akun.value();
+    if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(kredensial.user) || kredensial.password.length < 8) throw new Error('Isi username (min. 3 karakter) dan password (min. 8 karakter).');
     go.disabled = true; go.textContent = 'Mengunggah…';
     try {
       const r = await api('POST', '/invitations/upload?slug=' + encodeURIComponent(slug.value) + '&title=' + encodeURIComponent(title.value || slug.value), null, file.files[0]);
-      m.close(); toast(r.files + ' file diunggah ke ' + r.invitation.url); await load(); detail = r.invitation.slug; render();
+      // undangannya sudah ada; bila akun ditolak (mis. username terpakai), bisa diisi di Kelola
+      let gagal = '';
+      try { await api('PUT', '/invitations/' + r.invitation.slug, { jadwal: masa, akun: kredensial }); } catch (e) { gagal = e.message; }
+      m.close(); await load(); detail = r.invitation.slug; if (gagal) dtab = 'akses'; render();
+      if (gagal) toast('File terunggah, tetapi masa aktif dan akun belum tersimpan: ' + gagal, true);
+      else { toast(r.files + ' file diunggah ke ' + r.invitation.url); dlgAkun(kredensial); }
     } catch (e) { err.textContent = e.message; } finally { go.disabled = false; go.textContent = 'Unggah'; }
   }) }, 'Unggah');
   const m = modal(h('div', null,
     h('h2', null, 'Unggah undangan (ZIP)'),
     h('div', { class: 'sub' }, 'ZIP harus berisi index.html di tingkat paling atas (atau di dalam satu folder). Batas ' + S.limits.uploadMB + ' MB. Hanya unggah berkas yang kamu percayai: skripnya dijalankan di browser tamu.'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
-    h('label', { class: 'f' }, 'File ZIP'), file, err,
+    h('label', { class: 'f' }, 'File ZIP'), file,
+    h('h3', { style: 'margin-top:14px' }, 'Masa aktif'), jadwal.el,
+    h('h3', { style: 'margin-top:14px' }, 'Akun edit'), akun.el, err,
     h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
 }
 function modal(content, onClose) {
@@ -987,20 +1071,20 @@ function viewDetail(v) {
   const key = inv.slug + '|' + dtab;
   const keepScroll = key === fullKey ? fullScroll : 0; fullKey = key;
   const tabs = h('div', { class: 'tabs' });
-  [['room', 'Room & obrolan'], ['link', 'Tautan & info']].concat(inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : []).forEach(([k, t]) =>
+  [['room', 'Room & obrolan'], ['link', 'Tautan & info']].concat(inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : [], inv.demo ? [] : [['akses', USER ? 'Masa aktif & password' : 'Masa aktif & akun']]).forEach(([k, t]) =>
     tabs.appendChild(h('button', { class: dtab === k ? 'on' : '', onclick: () => { dtab = k; render(); } }, t)));
   const body = h('div');
   const scroller = h('div', { class: 'fullv-b' }, h('div', { class: 'fullv-in' }, body));
   scroller.addEventListener('scroll', () => { fullScroll = scroller.scrollTop; }, { passive: true });
   const ov = h('div', { class: 'fullv', id: 'fullv', role: 'region', 'aria-label': 'Kelola undangan' },
     h('div', { class: 'fullv-h' },
-      h('button', { class: 'fv-back', onclick: () => { detail = null; fullKey = ''; render(); } }, '← Kembali'),
+      USER ? h('button', { class: 'fv-back', onclick: () => $('#logout').click() }, 'Keluar') : h('button', { class: 'fv-back', onclick: () => { detail = null; fullKey = ''; render(); } }, '← Kembali'),
       h('h2', null, inv.title), inv.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
       h('a', { class: 'btn sm', href: inv.url, target: '_blank', rel: 'noopener' }, 'Buka undangan')),
     h('div', { class: 'fullv-t' }, h('div', { class: 'fullv-in' }, tabs)),
     scroller);
   document.body.appendChild(ov); document.documentElement.classList.add('lock');
-  if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
+  if (dtab === 'akses' && !inv.demo) paneAkses(body, inv); else if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
   scroller.scrollTop = keepScroll;
 }
 let fullScroll = 0;
@@ -1020,9 +1104,37 @@ function paneLink(b, inv) {
       h('a', { class: 'btn sm', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent('Assalamu\'alaikum. Kami mengundang Anda: ' + out.textContent) , onclick: e => { e.currentTarget.href = 'https://wa.me/?text=' + encodeURIComponent('Assalamu\'alaikum. Kami mengundang Anda: ' + out.textContent); } }, 'Kirim lewat WhatsApp'))));
   b.appendChild(h('div', { class: 'card' }, h('h3', null, 'Info'),
     h('label', { class: 'f' }, 'Judul'), title,
-    inv.demo ? null : h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
+    inv.demo || USER ? null : h('label', { class: 'chk' }, land, 'Tampilkan sebagai contoh di landing page'),
     h('div', { class: 'sub' }, 'Folder: ' + (inv.demo ? 'templates/' + inv.template : 'undangan/' + inv.slug) + ' · Template asal: ' + (inv.template || 'unggahan ZIP / manual')),
-    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug, { title: title.value, showOnLanding: land.checked }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug, USER ? { title: title.value } : { title: title.value, showOnLanding: land.checked }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
+}
+
+function paneAkses(b, inv) {
+  const kartu = (judul, ...isi) => b.appendChild(h('div', { class: 'card' }, h('h3', null, judul), ...isi));
+  const status = w => {
+    const t = Date.now();
+    const s = w.dari != null && t < w.dari ? 'belum dibuka' : w.sampai != null && t >= w.sampai ? 'sudah berakhir' : 'aktif sekarang';
+    return (w.dari == null && w.sampai == null ? 'Tanpa batas' : (w.dari != null ? 'dari ' + tglTeks(w.dari) : '') + (w.sampai != null ? ' sampai ' + tglTeks(w.sampai) : '')) + ' · ' + s;
+  };
+  if (USER) {
+    kartu('Masa aktif', h('div', { class: 'sub' }, 'Diatur oleh admin.'),
+      JADWAL.map(([k, label]) => h('div', { style: 'margin-top:8px' }, h('b', null, label), h('div', { class: 'sub' }, status(inv.jadwal[k])))));
+    const lama = h('input', { type: 'password', autocomplete: 'current-password' }), baru = h('input', { type: 'password', autocomplete: 'new-password' });
+    kartu('Ganti password', h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Password lama'), lama), h('div', null, h('label', { class: 'f' }, 'Password baru (min. 8 karakter)'), baru)),
+      h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: lama.value, password: baru.value }); lama.value = baru.value = ''; toast('Password diganti.'); }) }, 'Ganti password')));
+    return;
+  }
+  const jadwal = jadwalFields(inv.jadwal);
+  kartu('Masa aktif', JADWAL.map(([k, label]) => h('div', { class: 'sub' }, label + ': ' + status(inv.jadwal[k]))), jadwal.el,
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/invitations/' + inv.slug, { jadwal: jadwal.value() }); toast('Masa aktif disimpan.'); await reload(); }) }, 'Simpan masa aktif')));
+  const akun = akunFields();
+  akun.pw.value = ''; akun.pw.placeholder = inv.user ? 'kosong = tidak diganti' : '';
+  if (inv.user) akun.follow(inv.user); else { akun.follow(inv.slug); akun.pw.value = passwordAcak(); }
+  kartu('Akun pemilik undangan', inv.user ? null : h('div', { class: 'sub' }, 'Undangan ini belum punya akun.'), akun.el,
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => {
+      const k = akun.value();
+      await api('PUT', '/invitations/' + inv.slug, { akun: k }); toast('Akun disimpan.'); await reload(); if (k.password) dlgAkun(k);
+    }) }, 'Simpan akun')));
 }
 
 const dataOpen = new Set();   // slug undangan yang kartu "Data undangan"-nya sedang dibuka (bawaan: tertutup)
@@ -1035,7 +1147,7 @@ function paneData(b, inv) {
     const save = h('button', { class: 'btn gold', onclick: act(async () => { if (!valid) throw new Error('Perbaiki JSON terlebih dahulu.'); await api('PUT', '/invitations/' + inv.slug + '/data', { data }); toast('Data undangan disimpan. Muat ulang undangan untuk melihatnya.'); }) }, 'Simpan data');
     // Bawaan tertutup: hanya judul + tombol Buka. Isi (kolom cepat, JSON, Simpan) muncul setelah dibuka.
     const body = h('div', { class: dataOpen.has(inv.slug) ? '' : 'hide', id: 'data-body' },
-      h('div', { class: 'sub', style: 'margin-top:2px' }, 'Disimpan ke undangan/' + inv.slug + '/config.js.'),
+      h('div', { class: 'sub', style: 'margin-top:2px' }, USER ? 'Simpan, lalu muat ulang undangan untuk melihat hasilnya. Tanda < dan > tidak bisa dipakai, dan bagian "multi" serta "promo" hanya bisa diubah admin.' : 'Disimpan ke undangan/' + inv.slug + '/config.js.'),
       dataEditor(data, ok => { valid = ok; }, inv.template, inv.slug),
       h('div', { class: 'row end', style: 'margin-top:12px' }, save));
     const tgl = h('button', { class: 'btn sm tg', type: 'button', 'aria-expanded': dataOpen.has(inv.slug) ? 'true' : 'false', 'aria-controls': 'data-body',
