@@ -339,7 +339,7 @@ $('#loginForm').addEventListener('submit', async e => {
   try { await api('POST', '/login', { user: $('#lu').value, password: $('#lp').value }); $('#lp').value = ''; boot(); }
   catch (er) { $('#lerr').textContent = er.message; }
 });
-$('#logout').addEventListener('click', act(async () => { await api('POST', '/logout'); showLogin(); }));
+$('#logout').addEventListener('click', () => dlgYa('Keluar?', 'Kamu perlu masuk lagi untuk mengelola undangan.', 'Keluar', async () => { await api('POST', '/logout'); showLogin(); }));
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; detail = null; render(); });
 
 async function boot() {
@@ -627,7 +627,7 @@ function extrasEditor(data, ta, err, onChange, slug) {
       const r = await api('POST', '/invitations/' + slug + '/audio', null, await f.arrayBuffer(), f.type || 'audio/mpeg');
       sp().url = r.path; touch(); show(); toast('Audio terunggah. Klik Simpan agar berlaku di undangan.');
     }));
-    bDel.addEventListener('click', act(async () => {
+    bDel.addEventListener('click', () => dlgHapus('Hapus audio?', 'File audio speaker undangan ini akan dihapus.', async () => {
       if (slug) await api('DELETE', '/invitations/' + slug + '/audio');
       sp().url = ''; touch(); show(); toast('Audio dihapus. Klik Simpan agar berlaku di undangan.');
     }));
@@ -705,7 +705,7 @@ function dialogEditor(data, ta, err, onChange, tplId) {
           const rs = h('button', { type: 'button', class: 'btn sm dlr hide', title: 'Kembalikan ke teks bawaan template' }, '↺ Kembalikan bawaan');
           const rsUpd = () => { const t = defText(k, b.id); rs.classList.toggle('hide', t == null || t === tx.value); };
           tx.addEventListener('input', () => { b.teks = tx.value; fit(); rsUpd(); upd(); push(); });
-          rs.addEventListener('click', () => { const t = defText(k, b.id); if (t == null) return; tx.value = t; tx.dispatchEvent(new Event('input')); });
+          rs.addEventListener('click', () => { const t = defText(k, b.id); if (t == null) return; dlgYa('Kembalikan teks bawaan?', 'Kalimat yang sudah kamu ubah akan diganti dengan teks asli template.', 'Kembalikan', () => { tx.value = t; tx.dispatchEvent(new Event('input')); }); });
           rsUpd();
           body.appendChild(h('div', { class: 'dl' },
             h('div', { class: 'dk' }, b.konteks || b.id, ...vars.map(v => h('span', { class: 'dv', title: 'Variabel khusus kalimat ini' }, '{' + v + '}'))),
@@ -813,15 +813,20 @@ function karakterEditor(data, ta, err, onChange, tplId, slug) {
           const r = await api('POST', '/invitations/' + slug + '/assets?name=' + encodeURIComponent(k), null, await f.arrayBuffer(), f.type);
           kar.sprite = r.path; upd(); showSpr(); push(); sendInit(); toast('Sprite terunggah. Klik Simpan agar berlaku di undangan.');
         }));
-        bDel.addEventListener('click', act(async () => {
+        bDel.addEventListener('click', () => dlgHapus('Hapus sprite unggahan?', 'Gambar karakter yang kamu unggah akan dihapus.', async () => {
           if (slug) await api('DELETE', '/invitations/' + slug + '/assets?name=' + encodeURIComponent(k));
           kar.sprite = ''; upd(); showSpr(); push(); sendInit();
         }));
-        bReset.addEventListener('click', act(async () => {
-          if (kar.sprite && slug) await api('DELETE', '/invitations/' + slug + '/assets?name=' + encodeURIComponent(k));
-          kar.nama = ''; kar.peran = ''; kar.look = ''; kar.warna = {}; kar.sprite = '';
-          nama.value = ''; peran.value = ''; upd(); showSpr(); push(); sendInit();
-        }));
+        bReset.addEventListener('click', () => {
+          const pulihkan = async () => {
+            if (kar.sprite && slug) await api('DELETE', '/invitations/' + slug + '/assets?name=' + encodeURIComponent(k));
+            kar.nama = ''; kar.peran = ''; kar.look = ''; kar.warna = {}; kar.sprite = '';
+            nama.value = ''; peran.value = ''; upd(); showSpr(); push(); sendInit();
+          };
+          // sprite unggahan ikut terhapus: itu penghapusan file, jadi harus diketik
+          if (kar.sprite) dlgHapus('Kembalikan karakter ke bawaan?', 'Nama, peran, tampilan, dan gambar unggahan karakter ini akan dihapus.', pulihkan);
+          else dlgYa('Kembalikan karakter ke bawaan?', 'Nama, peran, dan tampilan karakter ini kembali seperti asli template.', 'Kembalikan', pulihkan);
+        });
         const up = h('div', { class: 'kup' }, h('b', null, 'Unggah sprite sendiri'),
           h('div', { class: 'sub' }, 'PNG, WebP, atau JPEG, maks 800 KB (PNG transparan paling bagus). Dua pilihan: (1) satu gambar karakter menghadap depan, dipakai untuk semua pose; atau (2) lembar sprite 8 kolom × 6 baris dengan bingkai berbanding 18:26 (mis. 288×312 piksel), susunan baris seperti lembar bawaan (unduh dari studio di atas). Sprite unggahan menggantikan tampilan dari studio.'),
           h('div', { class: 'row' }, bUp, bDel, file), msg,
@@ -1087,9 +1092,9 @@ function dlgHapus(judul, penjelasan, onOk) {
 }
 
 /* Konfirmasi biasa (Ya/Batal) di tengah layar. */
-function dlgYa(judul, penjelasan, labelOk, onOk) {
+function dlgYa(judul, penjelasan, labelOk, onOk, kelas = 'dngfill') {
   const err = h('div', { class: 'err' });
-  const ok = h('button', { class: 'btn dngfill', onclick: async () => {
+  const ok = h('button', { class: 'btn ' + kelas, onclick: async () => {
     ok.disabled = true; err.textContent = '';
     try { await onOk(); m.close(); } catch (e) { err.textContent = e.message; ok.disabled = false; }
   } }, labelOk);
@@ -1200,7 +1205,7 @@ function paneAkses(b, inv) {
       JADWAL.map(([k, label]) => h('div', { style: 'margin-top:8px' }, h('b', null, label), h('div', { class: 'sub' }, status(inv.jadwal[k])))));
     const lama = h('input', { type: 'password', autocomplete: 'current-password' }), baru = h('input', { type: 'password', autocomplete: 'new-password' });
     kartu('Ganti password', h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Password lama'), lama), h('div', null, h('label', { class: 'f' }, 'Password baru (min. 8 karakter)'), baru)),
-      h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: lama.value, password: baru.value }); lama.value = baru.value = ''; toast('Password diganti.'); }) }, 'Ganti password')));
+      h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: () => dlgYa('Ganti password?', 'Setelah diganti, masuk berikutnya memakai password baru.', 'Ganti password', async () => { await api('POST', '/password', { old: lama.value, password: baru.value }); lama.value = baru.value = ''; toast('Password diganti.'); }, 'pri') }, 'Ganti password')));
     return;
   }
   const jadwal = jadwalFields(inv.jadwal);
@@ -1212,7 +1217,7 @@ function paneAkses(b, inv) {
   kartu('Akun pemilik undangan', inv.user ? null : h('div', { class: 'sub' }, 'Undangan ini belum punya akun.'), akun.el,
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => {
       const k = akun.value();
-      await api('PUT', '/invitations/' + inv.slug, { akun: k }); toast('Akun disimpan.'); await reload(); if (k.password) dlgAkun(k);
+      dlgYa('Simpan akun pemilik?', 'Username: ' + k.user + (k.password ? '. Password diganti, pemilik harus memakai yang baru.' : '. Password tidak diganti.'), 'Simpan', async () => { await api('PUT', '/invitations/' + inv.slug, { akun: k }); toast('Akun disimpan.'); await reload(); if (k.password) dlgAkun(k); }, 'pri');
     }) }, 'Simpan akun')));
 }
 
@@ -1247,7 +1252,7 @@ function paneHadir(b, inv) {
     h('h3', null, 'Tamu hadir'), ringkas,
     h('div', { class: 'row end', style: 'margin-top:10px' },
       h('button', { class: 'btn sm', onclick: act(muat) }, 'Muat ulang'),
-      h('button', { class: 'btn sm', onclick: () => semua.length ? unduhCsv('tamu-' + inv.slug + '.csv', semua) : toast('Belum ada data.', true) }, 'Unduh CSV'),
+      h('button', { class: 'btn sm', onclick: () => semua.length ? dlgYa('Unduh data tamu?', semua.length + ' data tamu (nama, waktu, HP, dan IP) akan disimpan sebagai file CSV di perangkat ini.', 'Unduh', () => unduhCsv('tamu-' + inv.slug + '.csv', semua), 'pri') : toast('Belum ada data.', true) }, 'Unduh CSV'),
       h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Kosongkan daftar tamu?', 'Semua data pengunjung undangan ini akan dihapus dan tidak bisa dikembalikan.', async () => { await api('DELETE', path); toast('Daftar dikosongkan.'); await muat(); }) }, 'Kosongkan')),
     kit.bar, kit.pgTop, kit.box, kit.pg));
   muat().catch(e => { ringkas.textContent = e.message; });
@@ -1409,7 +1414,7 @@ function viewSettings(v) {
   posisi.addEventListener('change', lihat); lihat();
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Alamat undangan'), h('div', { class: 'sub' }, 'Letak nama undangan (slug) pada tautan yang dibagikan.'),
     h('label', { class: 'f' }, 'Letak slug'), posisi, isiDepan,
-    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/settings', { alamat: { mode: posisi.value, domain: domain.value } }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: () => dlgYa('Ubah alamat undangan?', posisi.value === 'depan' ? 'Tautan yang dibagikan akan berbentuk nama.' + (domain.value.trim() || 'domainmu.com') + '. Pastikan DNS dan SSL wildcard sudah siap.' : 'Tautan yang dibagikan akan memakai /undangan/nama/.', 'Simpan', async () => { await api('PUT', '/settings', { alamat: { mode: posisi.value, domain: domain.value } }); toast('Tersimpan.'); await reload(); }, 'pri') }, 'Simpan'))));
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Kontak penjual (landing page)'), h('div', { class: 'sub' }, 'Nomor WhatsApp untuk tombol "Hubungi penjual".'),
     h('label', { class: 'f' }, 'Nomor WhatsApp'), wa,
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { whatsapp: wa.value }); S.settings = r.settings; wa.value = r.settings.whatsapp; toast('Nomor disimpan: ' + r.settings.whatsapp); }) }, 'Simpan'))));
@@ -1428,7 +1433,7 @@ function viewSettings(v) {
   const op = h('input', { type: 'password', autocomplete: 'current-password' }), np = h('input', { type: 'password', autocomplete: 'new-password' });
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Ganti password admin'),
     h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Password lama'), op), h('div', null, h('label', { class: 'f' }, 'Password baru (min. 8 karakter)'), np)),
-    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('POST', '/password', { old: op.value, password: np.value }); op.value = np.value = ''; toast('Password diganti.'); }) }, 'Ganti password'))));
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: () => dlgYa('Ganti password?', 'Setelah diganti, masuk berikutnya memakai password baru.', 'Ganti password', async () => { await api('POST', '/password', { old: op.value, password: np.value }); op.value = np.value = ''; toast('Password diganti.'); }, 'pri') }, 'Ganti password'))));
 }
 
 boot();

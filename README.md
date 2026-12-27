@@ -252,3 +252,8 @@ Daftar Room, Tamu hadir, dan Kirim ke siapa juga bernomor, rapat, dan bernomor h
 - **Di depan**: `budi.domain.com`. Butuh DNS wildcard `*.domain.com`, SSL wildcard, dan server depan (mis. Nginx/Caddy)
   yang meneruskan semua subdomain ke aplikasi dengan header `Host` asli. Alamat model belakang tetap bisa dibuka.
   Slug yang memakai titik atau garis bawah (dan `www`) tetap memakai alamat model belakang.
+
+## Konfirmasi
+
+Hapus (undangan, template, daftar tamu, audio, sprite) meminta mengetik `hapus`. Keluar, unduh CSV, kembalikan ke
+bawaan, tutup room, keluarkan tamu, ganti password, simpan akun pemilik, dan ubah letak slug meminta konfirmasi.

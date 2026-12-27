@@ -1446,7 +1446,7 @@ async function apiAdmin(req, res, u) {
 
   if (p === '/password' && method === 'POST') {
     const b = await readJson(req);
-    if (!sameHex(hashPw(b.old || '', DB.admin.salt), DB.admin.hash)) throw httpErr(401, 'Password lama salah.');
+    if (!sameHex(hashPw(b.old || '', DB.admin.salt), DB.admin.hash)) throw httpErr(400, 'Password lama salah.');
     const np = String(b.password || '');
     if (np.length < 8) throw httpErr(400, 'Password baru minimal 8 karakter.');
     DB.admin.salt = rid(16); DB.admin.hash = hashPw(np, DB.admin.salt); DB.admin.initial = false;
