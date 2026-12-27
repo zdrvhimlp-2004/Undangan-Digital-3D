@@ -1,6 +1,6 @@
-/* Ikon SVG untuk semua tombol (landing, admin, pemilik). Sidebar tidak disentuh.
-   Tombol cukup ditulis dengan teksnya; ikon dipilih dari teks itu dan dipasang otomatis,
-   termasuk tombol yang dibuat belakangan atau yang teksnya berubah. */
+/* Semua tombol (landing, admin, pemilik) tampil sebagai ikon SVG saja. Sidebar tidak disentuh.
+   Tombol tetap ditulis dengan teksnya: ikon dipilih dari teks itu, lalu teksnya disembunyikan dan dipakai
+   sebagai keterangan (tooltip dan pembaca layar). Berlaku juga untuk tombol yang dibuat belakangan. */
 (function () {
   'use strict';
   const P = {
@@ -19,11 +19,12 @@
     file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', calendar: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
     mail: 'M3 6h18v12H3zM3 7l9 7 9-7', layers: 'M12 3 2 8l10 5 10-5zM2 13l10 5 10-5',
     gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+    stop: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12',
     dot: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'
   };
   // urutan penting: aturan yang lebih khusus di atas
   const ATURAN = [
-    [/^×$/, 'x'], [/^Tutup semua/, 'up'], [/^Buka semua/, 'down'], [/^Tutup room/, 'x'],
+    [/^×$/, 'x'], [/^Tutup semua/, 'up'], [/^Buka semua/, 'down'], [/^Tutup room/, 'stop'],
     [/^(Undangan)$/, 'mail'], [/^Template$/, 'layers'], [/^Pengaturan$/, 'gear'],
     [/^Room/, 'chat'], [/^Kirim &/, 'send'], [/^Tamu hadir/, 'users'], [/^Data undangan/, 'file'], [/^Masa aktif &/, 'calendar'],
     [/^Simpan/, 'save'], [/^Ganti password/, 'key'], [/^Masuk/, 'login'], [/^Keluarkan/, 'userx'], [/^Keluar/, 'logout'],
@@ -40,15 +41,34 @@
 
   const css = document.createElement('style');
   css.textContent =
-    'svg.ik{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}' +
-    'button.ik-on,a.ik-on{display:inline-flex;align-items:center;justify-content:center;gap:7px}' +
-    '.btn.sm svg.ik{width:15px;height:15px}.ppl span button svg.ik{width:11px;height:11px;stroke-width:2.6}' +
+    'svg.ik{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}' +
+    'button.ik-on,a.ik-on{display:inline-flex;align-items:center;justify-content:center;gap:0;min-width:40px}' +
+    '.ik-t{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
+    '.btn.sm svg.ik{width:17px;height:17px}.ppl span button{min-width:20px!important}.ppl span button svg.ik{width:11px;height:11px;stroke-width:2.6}' +
+    'a.fab.ik-on{padding:15px}.ik-busy svg{animation:ikKedip .8s ease-in-out infinite alternate}@keyframes ikKedip{to{opacity:.15}}' +
     '.hide.ik-on{display:none!important}.tgl .chev svg,.dgrp .ch svg{width:14px;height:14px;display:block}';
   document.head.appendChild(css);
 
   const LEWATI = '#sb,.sb-btn,.pgb,.sw,.dgrp,.tgl';
+  /* sembunyikan teks (tetap ada untuk pembaca layar) dan jadikan tooltip */
+  function ringkas(b) {
+    let teks = '';
+    [...b.childNodes].forEach(n => {
+      if (n.nodeType !== 3 || !n.nodeValue.trim()) return;
+      const s = document.createElement('span'); s.className = 'ik-t'; s.textContent = n.nodeValue.trim();
+      b.replaceChild(s, n);
+    });
+    [...b.children].forEach(c => { if (c.tagName !== 'svg' && !c.querySelector('svg') && c.textContent.trim()) c.classList.add('ik-t'); });
+    b.querySelectorAll('.ik-t').forEach(s => { teks += (teks ? ' ' : '') + s.textContent; });
+    if (!teks) return;
+    if (!b.title || b.dataset.ik === b.title) b.title = teks;
+    if (!b.hasAttribute('aria-label') || b.dataset.ik === b.getAttribute('aria-label')) b.setAttribute('aria-label', teks);
+    b.dataset.ik = teks;
+  }
   function hias(b) {
-    if (b.closest(LEWATI) || b.querySelector('svg')) return;
+    if (b.closest(LEWATI)) return;
+    // tombol yang sudah punya ikon sendiri (mis. WhatsApp di landing): cukup teksnya disembunyikan
+    if (b.querySelector('svg')) { b.classList.add('ik-on'); ringkas(b); return; }
     const teks = b.textContent.trim();
     if (!teks) return;
     // tanda teks lama (+ ← ↺ ▶) diganti ikon
@@ -60,11 +80,13 @@
     if (b.hasAttribute('aria-expanded') && /^(Buka|Tutup)$/.test(bersih)) nama = bersih === 'Buka' ? 'down' : 'up';
     if (bersih === '×') { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.title || 'Tutup'); b.textContent = ''; }
     b.classList.add('ik-on');
+    b.classList.toggle('ik-busy', /…$/.test(bersih));   // mis. "Mengunggah…": tanpa teks, ikonnya berkedip
+    ringkas(b);
     b.prepend(svg(nama));
   }
   function panah(s) { if (!s.querySelector('svg')) { s.textContent = ''; s.appendChild(svg(s.classList.contains('ch') ? 'down' : 'right')); } }
   function sapu() {
-    document.querySelectorAll('button,a.btn').forEach(hias);
+    document.querySelectorAll('button,a.btn,a.fab').forEach(hias);
     document.querySelectorAll('.tgl .chev,.dgrp .ch').forEach(panah);
   }
   new MutationObserver(sapu).observe(document.body, { childList: true, subtree: true });

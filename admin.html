@@ -53,7 +53,8 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .lk-bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .lk-bar input.sq{flex:2 1 160px;min-width:0;width:auto;height:36px;padding:0 12px;font-size:13px;border-radius:9px}
 .lk-bar select.sf{flex:1 1 140px;min-width:0;width:auto;height:36px;padding:0 8px;font-size:13px;border-radius:9px}
-.lk-bar .btn{flex:1 1 100px;height:36px;min-height:0}
+.lk-bar .btn{flex:0 0 44px;height:36px;min-height:0}
+.pl{margin-top:10px}
 .pg{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
 .pg.top{margin:10px 0 0}
 .pgb{min-width:36px;height:36px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font:600 13px var(--ui)}
@@ -169,9 +170,8 @@ html.lock{overflow:hidden}
 .dlg-b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}
 .dlg-f{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--card)}
 /* susunan tombol aksi di kartu: kisi sama lebar */
-.card>.row.end:has(>.btn:nth-child(2)),.room>.row.end:has(>.btn:nth-child(2)),.acc-body>.row:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.card>.row.end:has(>.btn:nth-child(2)),.room>.row.end:has(>.btn:nth-child(2)),.acc-body>.row:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
 .grid>.card{display:flex;flex-direction:column}.grid>.card>.row.end:last-child{margin-top:auto}
-@media (max-width:480px){.fullv-h .fv-back,.fullv-h a.btn{font-size:0;gap:0;width:40px;padding:0;height:40px;flex:none}}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
@@ -180,7 +180,7 @@ html.lock{overflow:hidden}
   .lk-bar select.sf,.lk-bar .btn{flex:1 1 calc(50% - 6px)}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
-  .fullv-t .tabs{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;padding:8px 0}
+  .fullv-t .tabs{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;padding:8px 0}
   .fullv-t .tabs button{padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
   .mask.formm{padding:0}
   .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
@@ -397,7 +397,7 @@ function pagedList(opt) {
     st.q = ''; st.f = {}; st.sort = ''; st.page = 1; q.value = ''; selects.forEach(x => x.reset()); paint();
   } }, 'Atur ulang');
   const bar = h('div', { class: 'lk-bar' }, q, selects.map(x => x.sel), clear);   // semua kontrol memanjang mengisi lebar toolbar
-  const box = h('div', { class: opt.cls || '', style: opt.style || '' });
+  const box = h('div', { class: (opt.cls ? opt.cls + ' ' : '') + 'pl', style: opt.style || '' });
   const pg = h('div', { class: 'pg hide', role: 'navigation', 'aria-label': 'Halaman' });
   const pgTop = h('div', { class: 'pg top hide', role: 'navigation', 'aria-label': 'Halaman (atas)' });   // sama dengan pg, tampil di atas daftar
   function paint() {
@@ -670,8 +670,10 @@ function dialogEditor(data, ta, err, onChange, tplId) {
           const vars = Array.isArray(b.vars) ? b.vars : [];
           const tx = h('textarea', { spellcheck: 'false', 'aria-label': (d.nama || k) + ': ' + b.konteks });
           tx.value = b.teks == null ? '' : b.teks;
-          const fit = () => { tx.rows = Math.min(8, Math.max(2, Math.ceil(tx.value.length / 62) + (tx.value.split('\n').length - 1))); };
-          fit();
+          tx.rows = 2;
+          let lebar = 0;
+          const fit = () => { if (!tx.clientWidth) return; tx.style.height = 'auto'; tx.style.height = (tx.scrollHeight + 3) + 'px'; };
+          new ResizeObserver(() => { if (tx.clientWidth !== lebar) { lebar = tx.clientWidth; fit(); } }).observe(tx);   // juga terpicu saat bagiannya dibuka
           const rs = h('button', { type: 'button', class: 'btn sm dlr hide', title: 'Kembalikan ke teks bawaan template' }, '↺ Kembalikan bawaan');
           const rsUpd = () => { const t = defText(k, b.id); rs.classList.toggle('hide', t == null || t === tx.value); };
           tx.addEventListener('input', () => { b.teks = tx.value; fit(); rsUpd(); upd(); push(); });
@@ -682,7 +684,7 @@ function dialogEditor(data, ta, err, onChange, tplId) {
             tx, rs));
         });
         upd();
-        const el = h('details', { class: 'dn' }, h('summary', null, d.nama || k, h('span', { class: 'pr' }, (d.peran || '') + ' · ' + lines.length + ' kalimat'), badge), body);
+        const el = h('details', { class: 'dn' }, h('summary', null, isiNama(d.nama || k, data), h('span', { class: 'pr' }, (d.peran || '') + ' · ' + lines.length + ' kalimat'), badge), body);
         gbody.appendChild(el);
         blocks.push({ el, gh, gbody, k, text: ((d.nama || '') + ' ' + (d.peran || '') + ' ' + lines.map(b => (b.konteks || '') + ' ' + (b.teks || '')).join(' ')).toLowerCase() });
       });
@@ -708,6 +710,7 @@ function dialogEditor(data, ta, err, onChange, tplId) {
 }
 
 
+const isiNama = (s, d) => String(s).replace(/\{(pria|wanita)(_depan)?\}/g, (utuh, siapa, depan) => { const x = d[siapa] || {}; return (depan ? String(x.nama || '').split(' ')[0] : x.panggilan) || utuh; });
 /* ---------- editor karakter (NPC): nama, peran, tampilan (studio), unggah sprite ---------- */
 const _tplDef = {};
 function tplDefaults(id) { return !id ? Promise.resolve(null) : (_tplDef[id] || (_tplDef[id] = api('GET', '/templates/' + encodeURIComponent(id) + '/data').then(r => r.data || null).catch(() => null))); }
@@ -749,7 +752,7 @@ function karakterEditor(data, ta, err, onChange, tplId, slug) {
         const upd = () => {
           const ch = !!(kar.nama || kar.peran || kar.look || kar.sprite || Object.keys(kar.warna).length);
           badge.classList.toggle('hide', !ch);
-          title.textContent = (kar.nama || bw.nama || k);
+          title.textContent = isiNama(kar.nama || bw.nama || k, data);
         };
         const nama = h('input', { type: 'text', placeholder: bw.nama || '', maxlength: '40', value: kar.nama || '' });
         const peran = h('input', { type: 'text', placeholder: bw.peran || '', maxlength: '40', value: kar.peran || '' });
@@ -760,7 +763,7 @@ function karakterEditor(data, ta, err, onChange, tplId, slug) {
         body.appendChild(h('div', { class: 'cat' }, 'Kosongkan untuk memakai bawaan. Boleh memakai {pria} dan {wanita} (panggilan mempelai).'));
         const frameBox = h('div'); body.appendChild(frameBox);
         const msg = h('div', { class: 'sub' });
-        const file = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg' });
+        const file = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg', style: 'display:none' });
         const bUp = h('button', { type: 'button', class: 'btn sm gold' }, 'Unggah sprite');
         const bDel = h('button', { type: 'button', class: 'btn sm dng' }, 'Hapus sprite unggahan');
         const bReset = h('button', { type: 'button', class: 'btn sm' }, '↺ Kembalikan semua ke bawaan');
@@ -969,14 +972,12 @@ function dlgZip() {
       else { toast(r.files + ' file diunggah ke ' + r.invitation.url); dlgAkun(kredensial); }
     } catch (e) { err.textContent = e.message; } finally { go.disabled = false; go.textContent = 'Unggah'; }
   }) }, 'Unggah');
-  const m = modal(h('div', null,
-    h('h2', null, 'Unggah undangan (ZIP)'),
-    h('div', { class: 'sub' }, 'ZIP harus berisi index.html di tingkat paling atas (atau di dalam satu folder). Batas ' + S.limits.uploadMB + ' MB. Hanya unggah berkas yang kamu percayai: skripnya dijalankan di browser tamu.'),
-    h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
+  const m = modalForm('Unggah undangan (ZIP)', 'ZIP harus berisi index.html di tingkat paling atas (atau di dalam satu folder). Batas ' + S.limits.uploadMB + ' MB. Hanya unggah berkas yang kamu percayai: skripnya dijalankan di browser tamu.',
+    h('div', null, h('div', { class: 'two' }, h('div', null, h('label', { class: 'f' }, 'Judul'), title), h('div', null, h('label', { class: 'f' }, 'Alamat undangan (slug)'), slug)),
     h('label', { class: 'f' }, 'File ZIP'), file,
     h('h3', { style: 'margin-top:14px' }, 'Masa aktif'), jadwal.el,
-    h('h3', { style: 'margin-top:14px' }, 'Akun edit'), akun.el, err,
-    h('div', { class: 'row end', style: 'margin-top:14px' }, h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go)));
+    h('h3', { style: 'margin-top:14px' }, 'Akun edit'), akun.el, err),
+    [h('button', { class: 'btn', onclick: () => m.close() }, 'Batal'), go]);
 }
 function modal(content, onClose) {
   const dlg = h('div', { class: 'dlg' }, content);
@@ -1112,7 +1113,7 @@ function bacaTamu(baris) {
 function kirimCard(inv) {
   const kunci = 'kirim:' + inv.slug, st = simpanLokal(kunci) || {};
   const daftar = h('textarea', { placeholder: 'Budi Santoso\nSiti Aminah, 081234567890\nPak Joko & Keluarga', style: 'min-height:110px', 'aria-label': 'Daftar teman' });
-  const pesan = h('textarea', { style: 'min-height:80px;white-space:pre-wrap', 'aria-label': 'Isi pesan' });
+  const pesan = h('textarea', { style: 'min-height:130px;white-space:pre-wrap', 'aria-label': 'Isi pesan' });
   daftar.value = st.daftar || ''; pesan.value = st.pesan || PESAN_BAWAAN;
   const terkirim = new Set(st.terkirim || []);
   const simpan = () => simpanLokal(kunci, { daftar: daftar.value, pesan: pesan.value, terkirim: [...terkirim] });
