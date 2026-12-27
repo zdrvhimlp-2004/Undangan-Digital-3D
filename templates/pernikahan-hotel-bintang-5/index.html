@@ -189,6 +189,7 @@ body.noskip #cineSkip{display:none!important}
 #sc .guest label{display:block;font-size:11px;font-weight:600;color:#8a6b22;letter-spacing:.6px;margin-bottom:2px}
 #guestName{width:100%;border:0;border-bottom:2px solid rgba(201,162,75,.4);border-radius:0;background:transparent;color:var(--ink);font:600 19px var(--disp);text-align:center;padding:8px 4px;outline:none;transition:border-color .2s;-webkit-user-select:text;user-select:text}
 #guestName::placeholder{color:#b5a98f;font-weight:500}
+#guestName.locked{border-color:transparent;background:transparent;pointer-events:none;text-align:center;text-overflow:ellipsis}
 #guestName:focus{border-bottom-color:var(--gold)}
 #sc .avlbl{display:flex;align-items:center;justify-content:center;gap:10px;font-size:11px;font-weight:600;color:#8a6b22;letter-spacing:.5px;margin:2px 0 8px}
 #sc .avlbl:before,#sc .avlbl:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(201,162,75,.55))}
@@ -443,7 +444,7 @@ setTimeout(function(){if(!document.body.classList.contains('booted'))window.__bo
   <div class="lbl">Undangan Walimatul 'Urs</div>
   <h1 id="stNames"></h1>
   <div class="when" id="stWhen"></div>
-  <div class="guest"><label for="guestName">Kepada Yth. Bapak/Ibu/Saudara/i</label><input id="guestName" maxlength="24" autocomplete="off" placeholder="Tulis namamu"></div>
+  <div class="guest"><label for="guestName">Kepada Yth. Bapak/Ibu/Saudara/i</label><input id="guestName" maxlength="40" autocomplete="off" placeholder="Tulis namamu"></div>
   <div class="avlbl">Pilih penampilanmu · geser untuk melihat semua</div>
   <div id="avs"></div>
   <button class="go" id="goBtn">Jelajahi Dunia</button>

@@ -446,7 +446,7 @@ function applyEnvTheme(env){
 /* ------------------------------------------------------- layar awal & boot */
 const sc=$('start');
 function fmtWhen(){return W.EV.fmtTgl(W.EV.main)+' · '+W.EV.fmtJam(W.EV.main);}
-function readGuest(){try{const p=new URLSearchParams(location.search).get('to')||'';return p.replace(/[<>]/g,'').trim().slice(0,24);}catch(e){return '';}}
+function readGuest(){try{const p=new URLSearchParams(location.search).get('to')||'';return p.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);}catch(e){return '';}}
 let selLook=clamp(parseInt(LS.get('uw_look')||'0',10)||0,0,W.PLAYER_LOOKS.length-1);
 async function boot(){
   window.__ld(35,'Menyiapkan dunia…');
@@ -455,6 +455,8 @@ async function boot(){
   document.title='Undangan '+CFG.pria.panggilan+' & '+CFG.wanita.panggilan;{const md=document.querySelector('meta[name=description]');if(md)md.content='Undangan walimatul \'urs '+CFG.pria.panggilan+' & '+CFG.wanita.panggilan+': dunia 2.5D yang bisa dijelajahi.';}   /* judul tab dan pratinjau tautan ikut nama mempelai */
   $('stWhen').textContent=fmtWhen();
   $('guestName').value=readGuest()||LS.get('uw_name')||'';
+  /* nama dari tautan kiriman (?to=Nama): sudah terisi, tamu tidak perlu mengetik apa pun */
+  if(readGuest()){const n=$('guestName');n.readOnly=true;n.tabIndex=-1;n.classList.add('locked');}
   $('lowQ').checked=W.quality()==='lo';
   $('lowQ').addEventListener('change',e=>W.applyQuality(e.target.checked?'lo':'hi'));
   if(!matchMedia('(pointer:coarse)').matches)document.body.classList.add('fine');
@@ -486,7 +488,7 @@ async function boot(){
      W.initAudio();W.enterFs&&W.enterFs();env.classList.add('open');W.sfx.paper();burst();setTimeout(()=>W.sfx.chime(),750);
    });
    $('envWorld').addEventListener('click',()=>{stt.classList.add('go-sc');});
-   $('envLetter').addEventListener('click',()=>{W.initAudio();if(gname)W.guest=gname.replace(/[<>]/g,'').slice(0,24);story.openCard(false);});
+   $('envLetter').addEventListener('click',()=>{W.initAudio();if(gname)W.guest=gname.replace(/[<>]/g,'').slice(0,40);story.openCard(false);});
    $('backEnv').addEventListener('click',()=>{stt.classList.remove('go-sc');});
   }
   /* ada checkpoint tersimpan -> tawarkan lanjut */
@@ -511,7 +513,7 @@ async function boot(){
 }
 let resume=null;
 async function begin(){
-  const nm=$('guestName').value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,24);
+  const nm=$('guestName').value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);
   if(!nm){$('guestName').focus();$('guestName').style.borderColor='#c0584a';return;}
   W.guest=nm;LS.set('uw_name',nm);W.initAudio();W.setLook(selLook);
   $('goBtn').disabled=true;

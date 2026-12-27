@@ -87,6 +87,11 @@ Di `/admin` ada tiga cara:
 Tautan undangan: `https://domainmu/undangan/<slug>/`. Nama tamu: tambahkan `?to=Budi+Santoso`. Di admin ada
 pembuat tautan per tamu beserta tombol kirim WhatsApp.
 
+**Kirim ke siapa** (admin dan `/edit`, tab *Kirim & info*): tulis satu nama per baris (boleh `Nama, 0812...`), tiap
+teman mendapat tautan sendiri dengan tombol WhatsApp. Saat tautan dibuka, nama (maks 40 huruf) sudah terisi dan
+terkunci, jadi tamu tidak perlu mengetik. Daftar disimpan di peramban pengirim, bukan di server. Undangan yang dibuat
+sebelum pembaruan ini tetap terisi namanya, tetapi kolomnya belum terkunci.
+
 Template baru: tab Template › *Unggah template (ZIP)*. Agar bisa diisi lewat admin, sertakan `config.js` yang
 mendefinisikan `window.UNDANGAN = {...}`. Template yang belum punya `config.js` tetap bisa digandakan apa adanya.
 
