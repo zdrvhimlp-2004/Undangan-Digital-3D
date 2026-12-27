@@ -1002,7 +1002,8 @@ function serveStatic(req, res, u) {
 /* halaman utama undangan: sisipkan pencatat pengunjung (berlaku juga untuk undangan lama dan unggahan ZIP) */
 function sendInvite(req, res, file) {
   let html = fs.readFileSync(file, 'latin1');   // latin1: byte asli tidak berubah, apa pun pengodeannya
-  const tag = '<script src="/assets/catat.js" defer></script>', i = html.toLowerCase().lastIndexOf('</body>');
+  // baca.js: undangan yang dibuat sebelum fitur "teks dibacakan" belum memuatnya sendiri
+  const tag = (html.includes('assets/baca.js') ? '' : '<script src="/assets/baca.js" defer></script>') + '<script src="/assets/catat.js" defer></script>', i = html.toLowerCase().lastIndexOf('</body>');
   html = i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
   let buf = Buffer.from(html, 'latin1');
   const h = Object.assign({ 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' }, SEC);

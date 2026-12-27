@@ -172,6 +172,9 @@ html.lock{overflow:hidden}
 /* susunan tombol aksi di kartu: kisi sama lebar */
 .card>.row.end:has(>.btn:nth-child(2)),.room>.row.end:has(>.btn:nth-child(2)),.acc-body>.row:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
 .grid>.card{display:flex;flex-direction:column}.grid>.card>.row.end:last-child{margin-top:auto}
+/* daftar undangan: satu per baris; di layar lebar tombolnya di kanan */
+.grid.baris{grid-template-columns:minmax(0,1fr)}
+@media (min-width:760px){.grid.baris>.card:not(.sub){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-content:center}.grid.baris>.card:not(.sub)>*{grid-column:1}.grid.baris>.card>.row.end:last-child{grid-column:2;grid-row:1/span 3;align-self:center;display:flex;flex-wrap:nowrap;margin:0}}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
@@ -432,7 +435,7 @@ function viewInvitations(v) {
     h('span', { class: 'sp' }),
     h('button', { class: 'btn', onclick: () => dlgZip() }, 'Unggah ZIP'),
     h('button', { class: 'btn gold', onclick: () => dlgNew() }, '+ Buat dari template')));
-  const kit = pagedList({ key: 'inv', perPage: 6, cls: 'grid', style: 'margin-top:10px', empty: 'Belum ada undangan.', text: i => i.title + ' ' + i.slug + ' ' + i.url,
+  const kit = pagedList({ key: 'inv', perPage: 6, cls: 'grid baris', style: 'margin-top:10px', empty: 'Belum ada undangan.', text: i => i.title + ' ' + i.slug + ' ' + i.url,
     filters: [
       { id: 'jenis', label: 'Jenis undangan', opts: [['', 'Semua jenis'], ['demo', 'Demo template'], ['sendiri', 'Buatan sendiri']], test: (i, v) => v === 'demo' ? !!i.demo : !i.demo },
       { id: 'room', label: 'Status room', opts: [['', 'Semua room'], ['on', 'Room aktif'], ['off', 'Room mati']], test: (i, v) => v === 'on' ? !!i.roomCfg.enabled : !i.roomCfg.enabled },
@@ -548,6 +551,15 @@ function extrasEditor(data, ta, err, onChange, slug) {
   const touch = () => { ta.value = JSON.stringify(data, null, 2); err.textContent = ''; onChange(true); };
   const syncs = [];
   let any = false;
+  if (isObj('baca') || isObj('pria') || isObj('dialog')) {
+    any = true;
+    const cb = h('input', { type: 'checkbox', checked: !!(isObj('baca') && data.baca.aktif) });
+    cb.addEventListener('change', () => { if (!isObj('baca')) data.baca = {}; data.baca.aktif = cb.checked; touch(); });
+    el.appendChild(h('h3', null, 'Teks dibacakan'));
+    el.appendChild(h('label', { class: 'chk' }, cb, 'Bacakan teks untuk tamu (percakapan warga dan kartu undangan)'));
+    el.appendChild(h('div', { class: 'sub', style: 'margin:-2px 0 8px 26px' }, 'Huruf Latin dibaca dengan suara Indonesia, huruf Arab dengan suara Arab. Memakai suara bawaan perangkat tamu, jadi mutunya berbeda tiap HP.'));
+    syncs.push(() => { cb.checked = !!(isObj('baca') && data.baca.aktif); });
+  }
   if (isObj('sinematik')) {
     any = true;
     const cb = h('input', { type: 'checkbox', checked: !!data.sinematik.lewati });

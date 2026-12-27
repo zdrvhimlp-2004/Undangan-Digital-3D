@@ -228,3 +228,10 @@ untuk undangan milik akun itu.
 
 `server.js` tidak punya suite uji di repo. Alur API, ZIP (termasuk ZIP berbahaya), room (min/maks, penuh,
 pindah otomatis, kick, tutup), dan klien browser dua sampai tiga tamu sudah diuji manual dengan skrip sementara.
+
+## Teks dibacakan
+
+Di **Data undangan > Teks dibacakan** (juga saat membuat undangan dari template) bisa diaktifkan pembacaan percakapan
+warga dan kartu undangan (`assets/baca.js`, `baca: { aktif: true }` di `config.js`). Huruf Latin dibaca dengan suara
+`id-ID`, huruf Arab dengan `ar-SA`. Suaranya bawaan perangkat tamu: bila perangkat tidak punya suara Arab, bagian itu
+bisa terlewat. Tombol suara di dalam undangan juga mematikan pembacaan.

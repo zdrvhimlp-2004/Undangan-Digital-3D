@@ -68,6 +68,11 @@ window.UNDANGAN = {
      atau kode warna sendiri, misalnya '#cfe8ff'.
      font: satu keluarga font untuk SEMUA tulisan (kartu, tombol, judul, papan di dunia 3D). Bawaan 'Poppins'. Pilihan: Poppins, Inter, Montserrat,
      Nunito, DM Sans, Raleway, Quicksand, Playfair Display, Lora, Cormorant Garamond (lebih mudah lewat admin: Undangan > Data > Font). */
+  /* ---------- teks dibacakan ----------
+     aktif: true = percakapan warga dan kartu undangan dibacakan (huruf Latin: suara Indonesia, huruf Arab: suara Arab).
+     Bisa diubah di admin: Undangan > Data > Teks dibacakan. */
+  baca: { aktif: false },
+
   tema: { amplop: 'putih', font: 'Poppins' },
 
   /* ---------- palang iklan (opsional) ----------

@@ -66,6 +66,11 @@ window.UNDANGAN = {
      amplop: warna amplop pembuka di layar awal. Bawaan 'putih'.
      Pilihan: 'putih', 'biru' (biru muda), 'pink', 'hijau', 'krem', 'lavender',
      atau kode warna sendiri, misalnya '#cfe8ff'. */
+  /* ---------- teks dibacakan ----------
+     aktif: true = percakapan warga dan kartu undangan dibacakan (huruf Latin: suara Indonesia, huruf Arab: suara Arab).
+     Bisa diubah di admin: Undangan > Data > Teks dibacakan. */
+  baca: { aktif: false },
+
   tema: { amplop: 'putih' },
 
   /* ---------- palang iklan (opsional) ----------
