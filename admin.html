@@ -168,6 +168,7 @@ html.lock{overflow:hidden}
 .dlg-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:0;background:var(--btn);color:var(--ink);font:400 24px/1 var(--ui);padding:0}
 .dlg-x:hover{background:var(--btn2)}
 .dlg-b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}
+.dlg.compact .dlg-b{padding-top:14px}   /* popup room: ringkasan tidak menempel ke garis judul */
 .dlg-f{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--card)}
 /* susunan tombol aksi di kartu: kisi sama lebar */
 .card>.row.end:has(>.btn:nth-child(2)),.room>.row.end:has(>.btn:nth-child(2)),.acc-body>.row:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
