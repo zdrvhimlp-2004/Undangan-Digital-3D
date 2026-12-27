@@ -239,5 +239,5 @@ bisa terlewat. Tombol suara di dalam undangan juga mematikan pembacaan.
 
 ## Daftar undangan di admin
 
-Satu undangan per baris dan tertutup: hanya nomor urut dan nama. Klik barisnya untuk membuka rincian dan tombolnya.
+Daftar undangan dan daftar template tampil sama: satu per baris dan tertutup, hanya nomor urut dan nama. Klik barisnya untuk membuka rincian dan tombolnya.
 Nomor halaman tampil di atas dan bawah daftar, termasuk bila hanya satu halaman.

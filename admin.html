@@ -180,7 +180,7 @@ html.lock{overflow:hidden}
 .baris .tgl .no{flex:none;min-width:1.6em;color:var(--mute);font-variant-numeric:tabular-nums}
 .baris .acc-body{padding:2px 0 8px}
 .baris .acc-body>.row{margin-top:10px}
-@media (min-width:760px){.baris .acc-body:not(.hide){display:flex;align-items:center;gap:18px}.baris .acc-body>.info{flex:1;min-width:0}.grid.baris .acc-body>.row.row.end{display:flex;flex-wrap:nowrap;margin:0}}
+@media (min-width:760px){.baris .thumb{max-width:320px}.baris .acc-body:not(.hide){display:flex;align-items:center;gap:18px}.baris .acc-body>.info{flex:1;min-width:0}.grid.baris .acc-body>.row.row.end{display:flex;flex-wrap:nowrap;margin:0}}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
@@ -1341,29 +1341,29 @@ const tplOpen = new Set();   // id template yang sedang dibuka (bawaan: semua te
 function viewTemplates(v) {
   v.appendChild(h('div', { class: 'row' }, h('div', null, h('h2', { style: 'font-family:var(--disp)' }, 'Template'), h('div', { class: 'sub' }, 'Folder: templates/<id>/. Template adalah sumber yang digandakan menjadi undangan.')), h('span', { class: 'sp' }),
     h('button', { class: 'btn gold', onclick: () => dlgTplUpload() }, 'Unggah template (ZIP)')));
-  const kit = pagedList({ key: 'tpl', perPage: 6, cls: 'grid', style: 'margin-top:10px;align-items:start', empty: 'Belum ada template.', text: t => t.name + ' ' + t.id + ' ' + (t.category || ''),
+  const kit = pagedList({ key: 'tpl', perPage: 6, pgSelalu: true, cls: 'grid baris', style: 'margin-top:10px', empty: 'Belum ada template.', text: t => t.name + ' ' + t.id + ' ' + (t.category || ''),
     filters: [
       { id: 'kategori', label: 'Kategori', opts: [['', 'Semua kategori']].concat([...new Set(S.templates.map(t => t.category || ''))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'id')).map(c => [c, c])), test: (t, v) => (t.category || '') === v },
       { id: 'config', label: 'Bisa diisi lewat admin', opts: [['', 'Semua template'], ['ya', 'Bisa diisi lewat admin'], ['tidak', 'Tanpa config.js']], test: (t, v) => v === 'ya' ? !!t.hasConfig : !t.hasConfig }
     ],
     sorts: [['az', 'Nama A–Z', (a, b) => String(a.name).localeCompare(String(b.name), 'id')], ['za', 'Nama Z–A', (a, b) => String(b.name).localeCompare(String(a.name), 'id')]],
-    draw: (box, rows) => rows.forEach(t => {
-    // Bawaan: tertutup (hanya nama + Hapus). Klik nama untuk membuka/menutup rinciannya.
+    draw: (box, rows, awal) => rows.forEach((t, n) => {
+    // Sama dengan daftar undangan: tertutup (nomor urut + nama), klik untuk membuka rinciannya.
     const body = h('div', { class: 'acc-body' + (tplOpen.has(t.id) ? '' : ' hide'), id: 'tpl-' + t.id },
+      h('div', { class: 'info' },
       t.preview ? h('img', { class: 'thumb', src: t.preview, alt: '', loading: 'lazy' }) : null,
       h('div', null, h('span', { class: 'badge' }, t.category)),
       h('div', { class: 'sub', style: 'margin:6px 0 8px' }, t.description || 'Tanpa deskripsi.'),
       h('div', { class: 'sub' }, 'ID: ' + t.id + (t.hasConfig ? '' : ' · tanpa config.js')),
-      h('div', { class: 'row end', style: 'margin-top:10px' },
+      ),
+      h('div', { class: 'row end' },
         h('button', { class: 'btn sm gold', onclick: () => dlgNew(t.id) }, 'Gandakan jadi undangan'),
-        h('a', { class: 'btn sm', href: t.demo, target: '_blank', rel: 'noopener' }, 'Lihat demo')));
+        h('a', { class: 'btn sm', href: t.demo, target: '_blank', rel: 'noopener' }, 'Lihat demo'),
+        h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus template?', 'Template "' + t.name + '" akan dihapus. Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).', async () => { await api('DELETE', '/templates/' + t.id); tplOpen.delete(t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')));
     const tgl = h('button', { class: 'tgl', type: 'button', 'aria-expanded': tplOpen.has(t.id) ? 'true' : 'false', 'aria-controls': 'tpl-' + t.id,
       onclick: () => { const open = !tplOpen.has(t.id); if (open) tplOpen.add(t.id); else tplOpen.delete(t.id); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); } },
-      h('span', { class: 'chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'tn' }, t.name));
-    box.appendChild(h('div', { class: 'card' },
-      h('div', { class: 'acc-head' }, tgl,
-        h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus template?', 'Template "' + t.name + '" akan dihapus. Undangan yang sudah dibuat dari template ini tetap aman (salinan mandiri).', async () => { await api('DELETE', '/templates/' + t.id); tplOpen.delete(t.id); toast('Template dihapus.'); await reload(); }) }, 'Hapus')),
-      body));
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'no' }, (awal + n + 1) + '.'), h('span', { class: 'tn' }, t.name));
+    box.appendChild(h('div', { class: 'card' }, tgl, body));
     }) });
   v.appendChild(kit.bar); v.appendChild(kit.pgTop); v.appendChild(kit.box); v.appendChild(kit.pg); kit.set(S.templates);
 }
