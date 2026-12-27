@@ -47,7 +47,7 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .sp{flex:1}
 .row.end{justify-content:flex-end}
 .sub{color:var(--mute);font-size:12.5px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:6px}
 .card h3{font-size:15px;margin-bottom:2px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .lk-bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
@@ -129,7 +129,8 @@ textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;
 .tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
 .tabs button{border:1px solid var(--line);background:var(--btn);border-radius:999px;padding:6px 14px;font:600 12.5px var(--ui);color:var(--ink)}
 .tabs button.on{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#2d2008;border-color:transparent}
-.room{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.room{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:6px}
+.room .no{color:var(--mute);font-weight:700;font-variant-numeric:tabular-nums}
 .room .nm{font-weight:700}
 .ppl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ppl span{display:inline-flex;align-items:center;gap:6px;background:rgba(122,154,126,.2);border-radius:999px;padding:2px 4px 2px 10px;font-size:12px;font-weight:600}
@@ -1144,20 +1145,25 @@ function kirimCard(inv) {
   daftar.value = st.daftar || ''; pesan.value = st.pesan || PESAN_BAWAAN;
   const terkirim = new Set(st.terkirim || []);
   const simpan = () => simpanLokal(kunci, { daftar: daftar.value, pesan: pesan.value, terkirim: [...terkirim] });
-  const hasil = h('div');
+  // daftar hasil: bernomor dan berhalaman seperti daftar lain (tanpa kotak cari)
+  const kit = pagedList({ key: 'kirim:' + inv.slug, perPage: 10, pgSelalu: true, text: t => t.nama, empty: '',
+    draw: (box, rows, awal) => rows.forEach((t, n) => box.appendChild(kartu(t, awal + n + 1))) });
+  const hasil = h('div', null, kit.pgTop, kit.box, kit.pg);
   const tautan = nama => abs(inv.url) + '?to=' + encodeURIComponent(nama).replace(/%20/g, '+');
   const teks = t => { const link = tautan(t.nama), isi = pesan.value.split('{nama}').join(t.nama); return isi.includes('{link}') ? isi.split('{link}').join(link) : isi + '\n' + link; };
   function gambar() {
-    hasil.textContent = '';
-    daftar.value.split('\n').map(bacaTamu).filter(t => t.nama).forEach(t => {
+    const teman = daftar.value.split('\n').map(bacaTamu).filter(t => t.nama);
+    hasil.classList.toggle('hide', !teman.length);
+    kit.set(teman);
+  }
+  function kartu(t, no) {
       const id = t.nama + '|' + t.hp;
       const tanda = h('span', { class: 'badge live' + (terkirim.has(id) ? '' : ' hide') }, 'sudah dikirim');
       const catat = () => { terkirim.add(id); tanda.classList.remove('hide'); simpan(); };
       const wa = h('a', { class: 'btn sm pri', target: '_blank', rel: 'noopener', href: '#', onclick: () => { wa.href = 'https://wa.me/' + t.hp + '?text=' + encodeURIComponent(teks(t)); catat(); } }, 'Kirim WhatsApp');
-      hasil.appendChild(h('div', { class: 'room' }, h('div', { class: 'row' }, h('span', { class: 'nm' }, t.nama), t.hp ? h('span', { class: 'sub' }, t.hp) : null, tanda),
+      return h('div', { class: 'room' }, h('div', { class: 'row' }, h('span', { class: 'no' }, no + '.'), h('span', { class: 'nm' }, t.nama), t.hp ? h('span', { class: 'sub' }, t.hp) : null, tanda),
         h('div', { class: 'lnk' }, tautan(t.nama)),
-        h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn sm', onclick: () => { copy(tautan(t.nama)); catat(); } }, 'Salin tautan'), wa)));
-    });
+        h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn sm', onclick: () => { copy(tautan(t.nama)); catat(); } }, 'Salin tautan'), wa));
   }
   daftar.addEventListener('input', () => { simpan(); gambar(); });
   pesan.addEventListener('input', simpan);
@@ -1224,11 +1230,11 @@ function paneHadir(b, inv) {
   const path = '/invitations/' + inv.slug + '/hadir';
   const ringkas = h('div', { class: 'sub' }, 'Memuat…');
   let semua = [];
-  const kit = pagedList({ key: 'hadir:' + inv.slug, perPage: 20, empty: 'Belum ada pengunjung.', text: x => (x.nama || 'tanpa nama') + ' ' + x.ip + ' ' + x.hp,
+  const kit = pagedList({ key: 'hadir:' + inv.slug, perPage: 20, pgSelalu: true, empty: 'Belum ada pengunjung.', text: x => (x.nama || 'tanpa nama') + ' ' + x.ip + ' ' + x.hp,
     filters: [{ id: 'status', label: 'Status', opts: [['', 'Semua'], ['masuk', 'Masuk'], ['buka', 'Hanya membuka']], test: (x, v) => v === 'masuk' ? x.masuk : !x.masuk }],
     sorts: [['az', 'Nama A–Z', (a, b) => a.nama.localeCompare(b.nama, 'id')], ['awal', 'Datang pertama', (a, b) => a.awal - b.awal], ['lama', 'Paling lama', (a, b) => (b.detik || 0) - (a.detik || 0)]],
-    draw: (box, rows) => rows.forEach(x => box.appendChild(h('div', { class: 'room' },
-      h('div', { class: 'row' }, h('span', { class: 'nm' }, x.nama || '(tanpa nama)'), h('span', { class: 'badge ' + (x.masuk ? 'live' : '') }, x.masuk ? 'masuk' : 'hanya membuka')),
+    draw: (box, rows, awal) => rows.forEach((x, n) => box.appendChild(h('div', { class: 'room' },
+      h('div', { class: 'row' }, h('span', { class: 'no' }, (awal + n + 1) + '.'), h('span', { class: 'nm' }, x.nama || '(tanpa nama)'), h('span', { class: 'badge ' + (x.masuk ? 'live' : '') }, x.masuk ? 'masuk' : 'hanya membuka')),
       h('div', null, 'Lama membuka: ', h('b', null, lamaTeks(x.detik))),
       h('div', { class: 'sub' }, tglTeks(x.akhir) + (x.kali > 1 ? ' · ' + x.kali + ' kunjungan, pertama ' + tglTeks(x.awal) : '')),
       h('div', { class: 'sub', style: 'overflow-wrap:anywhere' }, [x.hp, x.layar, 'IP ' + x.ip, 'ID ' + x.id.slice(0, 8)].filter(Boolean).join(' · '))))) });
@@ -1307,14 +1313,14 @@ function paneRoom(b, inv) {
     }) }, 'Simpan pengaturan')));
   b.appendChild(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', null, 'Pengaturan room'), h('span', { class: 'sp' }), toggleBtn(cfgOpen, inv.slug, cfgBody)), cfgBody));
 
-  const kit = pagedList({ key: 'room:' + inv.slug, perPage: 5, empty: 'Belum ada room.', text: rm => rm.name + ' ' + rm.id,
+  const kit = pagedList({ key: 'room:' + inv.slug, perPage: 5, pgSelalu: true, empty: 'Belum ada room.', text: rm => rm.name + ' ' + rm.id,
     filters: [
       { id: 'status', label: 'Status room', opts: [['', 'Semua status'], ['aktif', 'Aktif'], ['menunggu', 'Menunggu'], ['penuh', 'Penuh']], test: (rm, v) => v === 'aktif' ? !!rm.active : v === 'menunggu' ? !rm.active : !!rm.full },
       { id: 'jenis', label: 'Jenis room', opts: [['', 'Semua jenis'], ['otomatis', 'Otomatis'], ['manual', 'Manual']], test: (rm, v) => v === 'otomatis' ? !!rm.auto : !rm.auto },
       { id: 'tamu', label: 'Tamu online', opts: [['', 'Semua tamu'], ['ada', 'Ada tamu'], ['kosong', 'Kosong']], test: (rm, v) => v === 'ada' ? rm.n > 0 : !(rm.n > 0) }
     ],
     sorts: [['az', 'Nama A–Z', (a, b) => String(a.name).localeCompare(String(b.name), 'id')], ['tamu', 'Tamu terbanyak', (a, b) => b.n - a.n]],
-    draw: (box, rows) => rows.forEach(rm => box.appendChild(roomCard(inv, rm, refreshRooms))) });
+    draw: (box, rows, awal) => rows.forEach((rm, n) => box.appendChild(roomCard(inv, rm, refreshRooms, awal + n + 1))) });
   const list = kit.box; const head = h('div', { class: 'row' }, h('h3', null, 'Room'), h('span', { class: 'sp' }), h('span', { class: 'sub', id: 'liveNote' }, 'diperbarui otomatis'), h('button', { class: 'btn sm', onclick: act(async () => {
     await api('POST', '/invitations/' + inv.slug + '/rooms', {}); await refreshRooms();
   }) }, '+ Tambah room'));
@@ -1326,11 +1332,11 @@ function paneRoom(b, inv) {
   refreshRooms().catch(e => toast(e.message, true));
   poll = setInterval(() => { if (!document.querySelector('.mask') && !list.contains(document.activeElement)) refreshRooms().catch(() => { }); }, 4000);
 }
-function roomCard(inv, rm, refresh) {
+function roomCard(inv, rm, refresh, no) {
   const pct = Math.min(100, Math.round(rm.n / rm.max * 100));
   // Daftar hanya ringkasan; tombol Buka membuka popup berisi rincian dan aksinya.
   return h('div', { class: 'room' },
-    h('div', { class: 'row' }, h('span', { class: 'nm' }, rm.name), rm.auto ? h('span', { class: 'badge gold' }, 'otomatis') : null,
+    h('div', { class: 'row' }, h('span', { class: 'no' }, no + '.'), h('span', { class: 'nm' }, rm.name), rm.auto ? h('span', { class: 'badge gold' }, 'otomatis') : null,
       h('span', { class: 'badge ' + (rm.active ? 'live' : '') }, rm.active ? 'aktif' : 'menunggu'), h('span', { class: 'sp' }),
       h('button', { class: 'btn sm', type: 'button', onclick: () => dlgRoom(inv, rm, refresh) }, 'Buka')),
     h('div', { class: 'sub', style: 'margin-top:6px' }, rm.n + ' / ' + rm.max + ' tamu online'),

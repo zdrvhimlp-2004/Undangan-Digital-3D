@@ -241,3 +241,5 @@ bisa terlewat. Tombol suara di dalam undangan juga mematikan pembacaan.
 
 Daftar undangan dan daftar template tampil sama: satu per baris dan tertutup, hanya nomor urut dan nama. Klik barisnya untuk membuka rincian dan tombolnya.
 Nomor halaman tampil di atas dan bawah daftar, termasuk bila hanya satu halaman.
+
+Daftar Room, Tamu hadir, dan Kirim ke siapa juga bernomor, rapat, dan bernomor halaman di atas dan bawah (tanpa buka-tutup).
