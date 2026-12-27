@@ -172,9 +172,15 @@ html.lock{overflow:hidden}
 /* susunan tombol aksi di kartu: kisi sama lebar */
 .card>.row.end:has(>.btn:nth-child(2)),.room>.row.end:has(>.btn:nth-child(2)),.acc-body>.row:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
 .grid>.card{display:flex;flex-direction:column}.grid>.card>.row.end:last-child{margin-top:auto}
-/* daftar undangan: satu per baris; di layar lebar tombolnya di kanan */
-.grid.baris{grid-template-columns:minmax(0,1fr)}
-@media (min-width:760px){.grid.baris>.card:not(.sub){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-content:center}.grid.baris>.card:not(.sub)>*{grid-column:1}.grid.baris>.card>.row.end:last-child{grid-column:2;grid-row:1/span 3;align-self:center;display:flex;flex-wrap:nowrap;margin:0}}
+/* daftar undangan: satu per baris, tertutup; di layar lebar tombolnya di kanan rinciannya */
+.grid.baris{grid-template-columns:minmax(0,1fr);gap:6px}
+.grid.baris>.card{margin:0;padding:6px 14px}
+.grid.baris>.card.sub{padding:14px}
+.baris .tgl{padding:8px 0}
+.baris .tgl .no{flex:none;min-width:1.6em;color:var(--mute);font-variant-numeric:tabular-nums}
+.baris .acc-body{padding:2px 0 8px}
+.baris .acc-body>.row{margin-top:10px}
+@media (min-width:760px){.baris .acc-body:not(.hide){display:flex;align-items:center;gap:18px}.baris .acc-body>.info{flex:1;min-width:0}.grid.baris .acc-body>.row.row.end{display:flex;flex-wrap:nowrap;margin:0}}
 /* HP */
 @media (max-width:640px){
   .fullv-h{padding:8px 12px;gap:8px}.fullv-h h2{font-size:17px}
@@ -416,12 +422,13 @@ function pagedList(opt) {
     if (st.page < 1) st.page = 1;
     box.textContent = '';
     if (!rows.length) box.appendChild(h('div', { class: 'card sub' }, aktif ? 'Tidak ada yang cocok dengan pencarian atau filter ini.' : opt.empty));
-    else opt.draw(box, rows.slice((st.page - 1) * opt.perPage, st.page * opt.perPage));
+    else opt.draw(box, rows.slice((st.page - 1) * opt.perPage, st.page * opt.perPage), (st.page - 1) * opt.perPage);
     [pg, pgTop].forEach(el => {
       el.textContent = '';
-      if (total > 1) pageNums(st.page, total).forEach(n => el.appendChild(h('button', { type: 'button', class: 'pgb' + (n === st.page ? ' on' : ''), 'aria-label': 'Halaman ' + n, 'aria-current': n === st.page ? 'page' : null,
+      const tampil = total > 1 || (opt.pgSelalu && rows.length > 0);
+      if (tampil) pageNums(st.page, total).forEach(n => el.appendChild(h('button', { type: 'button', class: 'pgb' + (n === st.page ? ' on' : ''), 'aria-label': 'Halaman ' + n, 'aria-current': n === st.page ? 'page' : null,
         onclick: () => { st.page = n; paint(); } }, String(n))));
-      el.classList.toggle('hide', total <= 1);
+      el.classList.toggle('hide', !tampil);
     });
   }
   q.addEventListener('input', () => { st.q = q.value; st.page = 1; paint(); });
@@ -429,13 +436,14 @@ function pagedList(opt) {
 }
 
 /* ---------- daftar undangan ---------- */
+const invOpen = new Set();   // undangan yang sedang dibuka (bawaan: semua tertutup)
 function viewInvitations(v) {
   v.appendChild(h('div', { class: 'row' },
     h('div', null, h('h2', { style: 'font-family:var(--disp)' }, 'Undangan'), h('div', { class: 'sub' }, 'Folder: undangan/<alamat>/. Folder yang kamu taruh langsung di sana otomatis muncul di daftar ini.')),
     h('span', { class: 'sp' }),
     h('button', { class: 'btn', onclick: () => dlgZip() }, 'Unggah ZIP'),
     h('button', { class: 'btn gold', onclick: () => dlgNew() }, '+ Buat dari template')));
-  const kit = pagedList({ key: 'inv', perPage: 6, cls: 'grid baris', style: 'margin-top:10px', empty: 'Belum ada undangan.', text: i => i.title + ' ' + i.slug + ' ' + i.url,
+  const kit = pagedList({ key: 'inv', perPage: 6, pgSelalu: true, cls: 'grid baris', style: 'margin-top:10px', empty: 'Belum ada undangan.', text: i => i.title + ' ' + i.slug + ' ' + i.url,
     filters: [
       { id: 'jenis', label: 'Jenis undangan', opts: [['', 'Semua jenis'], ['demo', 'Demo template'], ['sendiri', 'Buatan sendiri']], test: (i, v) => v === 'demo' ? !!i.demo : !i.demo },
       { id: 'room', label: 'Status room', opts: [['', 'Semua room'], ['on', 'Room aktif'], ['off', 'Room mati']], test: (i, v) => v === 'on' ? !!i.roomCfg.enabled : !i.roomCfg.enabled },
@@ -443,22 +451,28 @@ function viewInvitations(v) {
       { id: 'landing', label: 'Landing page', opts: [['', 'Semua landing'], ['ya', 'Tampil di landing'], ['tidak', 'Tidak di landing']], test: (i, v) => v === 'ya' ? !!i.showOnLanding : !i.showOnLanding }
     ],
     sorts: [['az', 'Judul A–Z', (a, b) => String(a.title).localeCompare(String(b.title), 'id')], ['za', 'Judul Z–A', (a, b) => String(b.title).localeCompare(String(a.title), 'id')], ['tamu', 'Tamu online terbanyak', (a, b) => b.livePlayers - a.livePlayers]],
-    draw: (box, rows) => rows.forEach(i => {
-      box.appendChild(h('div', { class: 'card' },
-        h('div', { class: 'row' }, h('h3', null, i.title)),
-        h('div', { class: 'meta1' },
-          i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
-          i.status === 'belum' ? h('span', { class: 'badge gold' }, 'Belum aktif') : i.status === 'berakhir' ? h('span', { class: 'badge gold' }, 'Berakhir') : null,
-          i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
-          h('span', { class: 'sub url' }, i.url)),
-        h('div', { style: 'margin:8px 0' },
-          h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
-          h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max)),
+    draw: (box, rows, awal) => rows.forEach((i, n) => {
+      // Bawaan: tertutup (hanya nomor urut + nama). Klik untuk membuka/menutup rinciannya.
+      const id = 'inv-' + (awal + n), buka = invOpen.has(i.slug);
+      const body = h('div', { class: 'acc-body' + (buka ? '' : ' hide'), id },
+        h('div', { class: 'info' },
+          h('div', { class: 'meta1' },
+            i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
+            i.status === 'belum' ? h('span', { class: 'badge gold' }, 'Belum aktif') : i.status === 'berakhir' ? h('span', { class: 'badge gold' }, 'Berakhir') : null,
+            i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
+            h('span', { class: 'sub url' }, i.url)),
+          h('div', { style: 'margin-top:8px' },
+            h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
+            h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max))),
         h('div', { class: 'row end' },
           h('button', { class: 'btn sm pri', onclick: () => { detail = i.slug; render(); } }, 'Kelola'),
           h('a', { class: 'btn sm', href: i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
           h('button', { class: 'btn sm', onclick: () => copy(abs(i.url)) }, 'Salin tautan'),
-          i.demo ? null : h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus undangan?', 'Undangan "' + i.title + '" beserta semua filenya akan dihapus. Ini tidak bisa dibatalkan.', async () => { await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus'))));
+          i.demo ? null : h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus undangan?', 'Undangan "' + i.title + '" beserta semua filenya akan dihapus. Ini tidak bisa dibatalkan.', async () => { await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus')));
+      const tgl = h('button', { class: 'tgl', type: 'button', 'aria-expanded': buka ? 'true' : 'false', 'aria-controls': id,
+        onclick: () => { const open = !invOpen.has(i.slug); if (open) invOpen.add(i.slug); else invOpen.delete(i.slug); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); } },
+        h('span', { class: 'chev', 'aria-hidden': 'true' }, '▸'), h('span', { class: 'no' }, (awal + n + 1) + '.'), h('span', { class: 'tn' }, i.title));
+      box.appendChild(h('div', { class: 'card' }, tgl, body));
     }) });
   v.appendChild(kit.bar); v.appendChild(kit.pgTop); v.appendChild(kit.box); v.appendChild(kit.pg); kit.set(S.invitations);
 }

@@ -236,3 +236,8 @@ Di **Data undangan > Teks dibacakan** (juga saat membuat undangan dari template)
 warga dan kartu undangan (`assets/baca.js`, `baca: { aktif: true }` di `config.js`). Huruf Latin dibaca dengan suara
 `id-ID`, huruf Arab dengan `ar-SA`. Suaranya bawaan perangkat tamu: bila perangkat tidak punya suara Arab, bagian itu
 bisa terlewat. Tombol suara di dalam undangan juga mematikan pembacaan.
+
+## Daftar undangan di admin
+
+Satu undangan per baris dan tertutup: hanya nomor urut dan nama. Klik barisnya untuk membuka rincian dan tombolnya.
+Nomor halaman tampil di atas dan bawah daftar, termasuk bila hanya satu halaman.
