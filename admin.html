@@ -240,6 +240,7 @@ html.lock{overflow:hidden}
 </div>
 <div id="toast"></div>
 
+<script src="/assets/sidebar.js" data-pin></script>
 <script>
 'use strict';
 /* /admin = penjual (semua undangan). /edit = pemilik satu undangan: halaman yang sama, API dan menu dibatasi. */
@@ -294,6 +295,9 @@ function dlgSalin(text) {
     h('div', { class: 'row end', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: () => m.close() }, 'Tutup'))));
   inp.focus(); inp.select();
 }
+
+$('header.top').prepend(sideToggle());
+$('#login').appendChild(sideToggle('sb-float'));
 
 /* ---------- state ---------- */
 let S = null;            // overview
@@ -1078,6 +1082,7 @@ function viewDetail(v) {
   scroller.addEventListener('scroll', () => { fullScroll = scroller.scrollTop; }, { passive: true });
   const ov = h('div', { class: 'fullv', id: 'fullv', role: 'region', 'aria-label': 'Kelola undangan' },
     h('div', { class: 'fullv-h' },
+      sideToggle(),
       USER ? h('button', { class: 'fv-back', onclick: () => $('#logout').click() }, 'Keluar') : h('button', { class: 'fv-back', onclick: () => { detail = null; fullKey = ''; render(); } }, '← Kembali'),
       h('h2', null, inv.title), inv.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
       h('a', { class: 'btn sm', href: inv.url, target: '_blank', rel: 'noopener' }, 'Buka undangan')),

@@ -95,6 +95,12 @@ sebelum pembaruan ini tetap terisi namanya, tetapi kolomnya belum terkunci.
 Template baru: tab Template › *Unggah template (ZIP)*. Agar bisa diisi lewat admin, sertakan `config.js` yang
 mendefinisikan `window.UNDANGAN = {...}`. Template yang belum punya `config.js` tetap bisa digandakan apa adanya.
 
+## Sidebar
+
+Landing page, `/admin`, dan `/edit` memakai satu menu samping (`assets/sidebar.js`): landing page dan bagiannya, login
+pemilik, admin, demo template, dan WhatsApp penjual. Di layar lebar, admin dan pemilik melihatnya terus; di HP dan di
+landing page dibuka lewat tombol ☰. Di hosting statis, tautan login disembunyikan.
+
 ## Masa aktif
 
 Saat membuat undangan (template atau ZIP), dan kapan saja di `/admin` › Kelola › *Masa aktif & akun*, admin mengisi
