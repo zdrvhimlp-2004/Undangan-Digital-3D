@@ -298,7 +298,7 @@ async function api(method, path, body, raw, ctype) {
 }
 const act = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
 const slugify = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' dan ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-const abs = p => location.origin + p;
+const abs = p => /^https?:/.test(p) ? p : location.origin + p;
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Tautan disalin.'); }
   catch (e) { dlgSalin(text); }
@@ -462,14 +462,14 @@ function viewInvitations(v) {
             i.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
             i.status === 'belum' ? h('span', { class: 'badge gold' }, 'Belum aktif') : i.status === 'berakhir' ? h('span', { class: 'badge gold' }, 'Berakhir') : null,
             i.showOnLanding ? h('span', { class: 'badge' }, 'Di landing') : null,
-            h('span', { class: 'sub url' }, i.url)),
+            h('span', { class: 'sub url' }, i.link || i.url)),
           h('div', { style: 'margin-top:8px' },
             h('span', { class: 'badge ' + (i.roomCfg.enabled ? 'live' : '') }, i.roomCfg.enabled ? 'Room aktif' : 'Room mati'),
             h('span', { class: 'sub' }, i.livePlayers + ' tamu online · ' + i.liveRooms + ' room · min ' + i.roomCfg.min + ' / maks ' + i.roomCfg.max))),
         h('div', { class: 'row end' },
           h('button', { class: 'btn sm pri', onclick: () => { detail = i.slug; render(); } }, 'Kelola'),
-          h('a', { class: 'btn sm', href: i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
-          h('button', { class: 'btn sm', onclick: () => copy(abs(i.url)) }, 'Salin tautan'),
+          h('a', { class: 'btn sm', href: i.link || i.url, target: '_blank', rel: 'noopener' }, 'Buka'),
+          h('button', { class: 'btn sm', onclick: () => copy(abs(i.link || i.url)) }, 'Salin tautan'),
           i.demo ? null : h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Hapus undangan?', 'Undangan "' + i.title + '" beserta semua filenya akan dihapus. Ini tidak bisa dibatalkan.', async () => { await api('DELETE', '/invitations/' + i.slug); toast('Undangan dihapus.'); await reload(); }) }, 'Hapus')));
       const tgl = h('button', { class: 'tgl', type: 'button', 'aria-expanded': buka ? 'true' : 'false', 'aria-controls': id,
         onclick: () => { const open = !invOpen.has(i.slug); if (open) invOpen.add(i.slug); else invOpen.delete(i.slug); body.classList.toggle('hide', !open); tgl.setAttribute('aria-expanded', open ? 'true' : 'false'); } },
@@ -1060,7 +1060,7 @@ function dlgRoom(inv, rm0, refresh) {
     h('div', null, info, bar, ppl,
       h('div', { class: 'three', style: 'margin-top:10px' }, h('div', null, h('label', { class: 'f' }, 'Nama room'), nm), h('div', null, h('label', { class: 'f' }, 'Minimal'), mn), h('div', null, h('label', { class: 'f' }, 'Maksimal'), mx))),
     [h('button', { class: 'btn dng', onclick: () => dlgYa('Tutup room?', 'Room "' + rm.name + '" akan ditutup. Tamu di dalamnya dipindah ke room lain.', 'Tutup room', async () => { await api('DELETE', base + rm.id); toast('Room ditutup.'); m.close(); }) }, 'Tutup room'),
-      h('button', { class: 'btn', onclick: () => copy(abs(inv.url) + '?room=' + rm.id) }, 'Salin tautan'),
+      h('button', { class: 'btn', onclick: () => copy(abs(inv.link || inv.url) + '?room=' + rm.id) }, 'Salin tautan'),
       h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', base + rm.id, { name: nm.value, min: mn.value, max: mx.value }); toast('Room diperbarui.'); m.close(); }) }, 'Simpan')],
     () => { clearInterval(timer); refresh().catch(() => { }); });
   m.mask.classList.add('compact'); m.dlg.classList.add('compact');   // isi sedikit: di HP cukup kartu di tengah, tidak layar penuh
@@ -1119,7 +1119,7 @@ function viewDetail(v) {
       sideToggle(),
       USER ? h('button', { class: 'fv-back', onclick: () => $('#logout').click() }, 'Keluar') : h('button', { class: 'fv-back', onclick: () => { detail = null; fullKey = ''; render(); } }, '← Kembali'),
       h('h2', null, inv.title), inv.demo ? h('span', { class: 'badge gold' }, 'Demo') : null,
-      h('a', { class: 'btn sm', href: inv.url, target: '_blank', rel: 'noopener' }, 'Buka undangan')),
+      h('a', { class: 'btn sm', href: inv.link || inv.url, target: '_blank', rel: 'noopener' }, 'Buka undangan')),
     h('div', { class: 'fullv-t' }, h('div', { class: 'fullv-in' }, tabs)),
     scroller);
   document.body.appendChild(ov); document.documentElement.classList.add('lock');
@@ -1149,7 +1149,7 @@ function kirimCard(inv) {
   const kit = pagedList({ key: 'kirim:' + inv.slug, perPage: 10, pgSelalu: true, text: t => t.nama, empty: '',
     draw: (box, rows, awal) => rows.forEach((t, n) => box.appendChild(kartu(t, awal + n + 1))) });
   const hasil = h('div', null, kit.pgTop, kit.box, kit.pg);
-  const tautan = nama => abs(inv.url) + '?to=' + encodeURIComponent(nama).replace(/%20/g, '+');
+  const tautan = nama => abs(inv.link || inv.url) + '?to=' + encodeURIComponent(nama).replace(/%20/g, '+');
   const teks = t => { const link = tautan(t.nama), isi = pesan.value.split('{nama}').join(t.nama); return isi.includes('{link}') ? isi.split('{link}').join(link) : isi + '\n' + link; };
   function gambar() {
     const teman = daftar.value.split('\n').map(bacaTamu).filter(t => t.nama);
@@ -1400,6 +1400,16 @@ function viewSettings(v) {
     chat: h('input', { type: 'checkbox', checked: d.chat }), voice: h('input', { type: 'checkbox', checked: !!d.voice }), auto: h('input', { type: 'checkbox', checked: d.autoCreate }), enabled: h('input', { type: 'checkbox', checked: d.enabled }),
     maxRooms: h('input', { type: 'number', min: 1, max: 100, value: d.maxRooms }), chatMax: h('input', { type: 'number', min: 20, max: 400, value: d.chatMax }) };
   v.appendChild(h('h2', { style: 'font-family:var(--disp);margin-bottom:12px' }, 'Pengaturan'));
+  const al = S.settings.alamat || {};
+  const posisi = h('select', { 'aria-label': 'Letak slug' }, [['belakang', 'Di belakang: domain.com/undangan/nama/ (bawaan)'], ['depan', 'Di depan: nama.domain.com']].map(([k, l]) => h('option', { value: k, selected: k === (al.mode || 'belakang') }, l)));
+  const domain = h('input', { type: 'text', value: al.domain || '', placeholder: 'domainmu.com', autocapitalize: 'off', spellcheck: 'false' });
+  const isiDepan = h('div', null, h('label', { class: 'f' }, 'Domain utama'), domain,
+    h('div', { class: 'banner', style: 'margin-top:8px' }, 'Butuh DNS wildcard (*.domainmu.com), SSL wildcard, dan server yang meneruskan semua subdomain ke aplikasi ini. Hosting biasa atau LiteSpeed umumnya tidak bisa: tetap pakai "Di belakang". Alamat lama model belakang tetap bisa dibuka.'));
+  const lihat = () => isiDepan.classList.toggle('hide', posisi.value !== 'depan');
+  posisi.addEventListener('change', lihat); lihat();
+  v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Alamat undangan'), h('div', { class: 'sub' }, 'Letak nama undangan (slug) pada tautan yang dibagikan.'),
+    h('label', { class: 'f' }, 'Letak slug'), posisi, isiDepan,
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { await api('PUT', '/settings', { alamat: { mode: posisi.value, domain: domain.value } }); toast('Tersimpan.'); await reload(); }) }, 'Simpan'))));
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Kontak penjual (landing page)'), h('div', { class: 'sub' }, 'Nomor WhatsApp untuk tombol "Hubungi penjual".'),
     h('label', { class: 'f' }, 'Nomor WhatsApp'), wa,
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { whatsapp: wa.value }); S.settings = r.settings; wa.value = r.settings.whatsapp; toast('Nomor disimpan: ' + r.settings.whatsapp); }) }, 'Simpan'))));

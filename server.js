@@ -370,6 +370,35 @@ function getInv(slug) {
 }
 function invUrl(inv) { return inv.demo ? '/templates/' + inv.template + '/' : '/undangan/' + inv.slug + '/'; }
 
+/* ---------- letak slug di alamat ----------
+   'belakang' (bawaan): domain.com/undangan/<slug>/ , jalan di hosting mana pun.
+   'depan': <slug>.domain.com , butuh DNS dan SSL wildcard. Alamat model belakang tetap hidup. */
+const LABEL_DNS = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const lokal = d => d === 'localhost' || d.endsWith('.localhost');
+function alamatCfg() { const a = DB.settings.alamat || {}; return { mode: a.mode === 'depan' && a.domain ? 'depan' : 'belakang', domain: a.domain || '' }; }
+function normAlamat(x) {
+  const mode = x && x.mode === 'depan' ? 'depan' : 'belakang';
+  const domain = String((x && x.domain) || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:?#].*$/, '').replace(/^(\*|www)\./, '').replace(/\.$/, '');
+  const sah = domain === 'localhost' || (domain.length <= 190 && domain.includes('.') && /[a-z]/.test(domain.split('.').pop()) && domain.split('.').every(l => LABEL_DNS.test(l)));
+  if (domain && !sah) throw httpErr(400, 'Domain tidak valid. Contoh: domainmu.com');
+  if (mode === 'depan' && !domain) throw httpErr(400, 'Isi domain dulu untuk slug di depan.');
+  return { mode, domain };
+}
+function invLink(inv) {
+  const a = alamatCfg();
+  if (a.mode !== 'depan' || inv.demo || inv.slug === 'www' || !LABEL_DNS.test(inv.slug)) return invUrl(inv);
+  return (lokal(a.domain) ? 'http://' : 'https://') + inv.slug + '.' + a.domain + (lokal(a.domain) ? ':' + PORT : '') + '/';
+}
+/* slug dari nama host, mis. budi.domainmu.com -> budi */
+function slugHost(req) {
+  const a = alamatCfg();
+  if (a.mode !== 'depan') return '';
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  if (!host.endsWith('.' + a.domain)) return '';
+  const slug = host.slice(0, -a.domain.length - 1);
+  return slug !== 'www' && LABEL_DNS.test(slug) && Object.prototype.hasOwnProperty.call(DB.invitations, slug) && !DB.invitations[slug].demo ? slug : '';
+}
+
 /* ---------- definisi room (persisten) ---------- */
 function ensureRooms(slug) {
   const list = DB.rooms[slug] || (DB.rooms[slug] = []);
@@ -979,6 +1008,9 @@ function staticTarget(pathname) {
   return { file, base, trailing: p.endsWith('/'), isRoot: !rest.length };
 }
 function serveStatic(req, res, u) {
+  const asli = u.pathname, sub = slugHost(req);
+  // di <slug>.domain: semua alamat selain aset bersama berarti isi folder undangan itu
+  if (sub && !asli.startsWith('/assets/') && !asli.startsWith('/templates/') && !asli.startsWith('/undangan/' + sub + '/')) u.pathname = '/undangan/' + sub + asli;
   const t = staticTarget(u.pathname);
   if (!t) return notFound(res);
   if (t.base === INVITES_DIR && !t.isRoot) {
@@ -990,20 +1022,31 @@ function serveStatic(req, res, u) {
   let st;
   try { st = fs.statSync(t.file); } catch (e) { return notFound(res); }
   if (st.isDirectory()) {
-    if (!t.trailing) { res.writeHead(301, { Location: u.pathname + '/' + u.search }); return res.end(); }
+    if (!t.trailing) { res.writeHead(301, { Location: asli + '/' + u.search }); return res.end(); }
     const idx = path.join(t.file, 'index.html');
     if (!isFile(idx)) return notFound(res);
     if (t.base === INVITES_DIR && path.dirname(t.file) === INVITES_DIR) return sendInvite(req, res, idx);
     return sendFile(req, res, idx, fs.statSync(idx));
   }
   if (t.base === INVITES_DIR && path.basename(t.file) === 'index.html' && path.dirname(path.dirname(t.file)) === INVITES_DIR) return sendInvite(req, res, t.file);
+  if (sub && t.file === path.join(INVITES_DIR, sub, 'config.js')) return sendConfigSub(req, res, t.file, sub);
   return sendFile(req, res, t.file, st, t.admin ? { 'Content-Security-Policy': ADMIN_CSP, 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' } : null);
+}
+/* config.js di alamat <slug>.domain: jalur tidak lagi memuat slug, jadi diberitahukan di sini (room & suara memakainya).
+   Tautan promo relatif diarahkan ke domain utama, bukan kembali ke undangan ini. */
+function sendConfigSub(req, res, file, slug) {
+  const utama = (lokal(alamatCfg().domain) ? 'http://' : 'https://') + alamatCfg().domain;
+  const buf = Buffer.concat([fs.readFileSync(file), Buffer.from('\n;(function(u){if(!u)return;u.multi=Object.assign({},u.multi,{slug:' + JSON.stringify(slug) + '});' +
+    'var k=u.iklan;if(k&&!/^https?:/i.test(k.link||""))k.link=' + JSON.stringify(utama) + '+(k.link||"/");})(window.UNDANGAN);\n')]);
+  res.writeHead(200, Object.assign({ 'Content-Type': MIME['.js'], 'Cache-Control': 'no-cache', 'Content-Length': buf.length }, SEC));
+  res.end(req.method === 'HEAD' ? undefined : buf);
 }
 /* halaman utama undangan: sisipkan pencatat pengunjung (berlaku juga untuk undangan lama dan unggahan ZIP) */
 function sendInvite(req, res, file) {
   let html = fs.readFileSync(file, 'latin1');   // latin1: byte asli tidak berubah, apa pun pengodeannya
+  const slug = path.basename(path.dirname(file));
   // baca.js: undangan yang dibuat sebelum fitur "teks dibacakan" belum memuatnya sendiri
-  const tag = (html.includes('assets/baca.js') ? '' : '<script src="/assets/baca.js" defer></script>') + '<script src="/assets/catat.js" defer></script>', i = html.toLowerCase().lastIndexOf('</body>');
+  const tag = (html.includes('assets/baca.js') ? '' : '<script src="/assets/baca.js" defer></script>') + '<script src="/assets/catat.js" data-slug="' + (/^[a-z0-9._-]+$/i.test(slug) ? slug : '') + '" defer></script>', i = html.toLowerCase().lastIndexOf('</body>');
   html = i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
   let buf = Buffer.from(html, 'latin1');
   const h = Object.assign({ 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' }, SEC);
@@ -1073,7 +1116,7 @@ function invAdmin(inv) {
   let players = 0; for (const d of rooms) players += roomCount(inv.slug, d.id);
   const dir = inv.demo ? templateDir(inv.template) : inviteDir(inv.slug);
   return {
-    slug: inv.slug, title: inv.title, template: inv.template, demo: !!inv.demo, url: invUrl(inv), created: inv.created,
+    slug: inv.slug, title: inv.title, template: inv.template, demo: !!inv.demo, url: invUrl(inv), link: invLink(inv), created: inv.created,
     showOnLanding: !!inv.showOnLanding, roomCfg: inv.roomCfg, hasConfig: !!(dir && isFile(path.join(dir, 'config.js'))),
     liveRooms: rooms.length, livePlayers: players,
     jadwal: inv.demo ? null : normJadwal(null, inv.jadwal), status: statusJadwal(inv, 'aktif'), user: inv.akun ? inv.akun.user : ''
@@ -1430,6 +1473,7 @@ async function apiAdmin(req, res, u) {
       DB.settings.whatsapp = w;
     }
     if (b.ice !== undefined) DB.settings.ice = normIce(b.ice);
+    if (b.alamat !== undefined) DB.settings.alamat = normAlamat(b.alamat);
     if (b.defaults) { validateRoomInput(b.defaults, DB.defaults.min, DB.defaults.max); DB.defaults = normRoomCfg(b.defaults, DB.defaults); }
     save();
     return json(res, 200, { ok: true, settings: DB.settings, defaults: DB.defaults });

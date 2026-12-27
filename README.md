@@ -243,3 +243,12 @@ Daftar undangan dan daftar template tampil sama: satu per baris dan tertutup, ha
 Nomor halaman tampil di atas dan bawah daftar, termasuk bila hanya satu halaman.
 
 Daftar Room, Tamu hadir, dan Kirim ke siapa juga bernomor, rapat, dan bernomor halaman di atas dan bawah (tanpa buka-tutup).
+
+## Letak slug di alamat
+
+**Pengaturan > Alamat undangan** di admin:
+
+- **Di belakang** (bawaan): `domain.com/undangan/budi/`. Jalan di hosting mana pun, termasuk LiteSpeed.
+- **Di depan**: `budi.domain.com`. Butuh DNS wildcard `*.domain.com`, SSL wildcard, dan server depan (mis. Nginx/Caddy)
+  yang meneruskan semua subdomain ke aplikasi dengan header `Host` asli. Alamat model belakang tetap bisa dibuka.
+  Slug yang memakai titik atau garis bawah (dan `www`) tetap memakai alamat model belakang.

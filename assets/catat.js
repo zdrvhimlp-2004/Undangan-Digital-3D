@@ -2,9 +2,11 @@
    Dikirim: nama tamu, ID acak peramban ini, ukuran layar, dan lama halaman tampil di layar. IP, waktu, dan jenis HP dibaca server. */
 (function () {
   'use strict';
+  // di alamat <slug>.domain jalurnya tidak memuat slug: dipakai data-slug yang disisipkan server
   var m = location.pathname.match(/\/undangan\/([a-z0-9-]+)\//i);
-  if (!m) return;
-  var url = '/api/hadir/' + m[1].toLowerCase();
+  var slug = (document.currentScript && document.currentScript.getAttribute('data-slug')) || (m && m[1]);
+  if (!slug) return;
+  var url = '/api/hadir/' + slug.toLowerCase();
   var ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { } return null; };
   var id = ls('uw_vid');
   if (!/^[a-f0-9]{24}$/.test(id || '')) {
