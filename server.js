@@ -446,7 +446,7 @@ function makeAkun(input, slug, cur) {
  *  Satu baris = satu peramban + satu nama; kunjungan ulang hanya memperbarui waktunya.
  * ==================================================================== */
 const HADIR_MAX = 1000;          // per undangan; bila penuh, yang paling lama tidak berkunjung dibuang
-const HADIR_MAX_PER_IP = 100;    // agar satu sumber tidak bisa menggusur seluruh daftar
+const HADIR_MAX_PER_IP = 300;    // agar satu sumber tidak bisa menggusur seluruh daftar
 const HADIR_DIR = path.join(path.dirname(DATA_FILE), 'hadir');
 const hadirCache = new Map(), hadirDirty = new Set(), hadirHits = new Map();
 let hadirTimer = null;
@@ -471,7 +471,7 @@ function hadirFlush() {
   }
   hadirDirty.clear();
 }
-function hadirSave(slug) { hadirDirty.add(slug); if (!hadirTimer) hadirTimer = setTimeout(hadirFlush, 1000); }
+function hadirSave(slug) { hadirDirty.add(slug); if (!hadirTimer) hadirTimer = setTimeout(hadirFlush, 5000); }
 function hadirHapus(slug) { hadirCache.delete(slug); hadirDirty.delete(slug); rmrf(hadirFile(slug)); }
 /* nama HP sebisanya dari User-Agent; peramban tidak memberikan IMEI atau nomor seri */
 function namaPerangkat(ua) {
@@ -486,7 +486,7 @@ async function catatHadir(req, res, slug) {
   const h = hadirHits.get(ip) || { n: 0, reset: t + 60000 };
   if (h.reset < t) { h.n = 0; h.reset = t + 60000; }
   hadirHits.set(ip, h);
-  if (++h.n > 120) throw httpErr(429, 'Terlalu sering.');
+  if (++h.n > 900) throw httpErr(429, 'Terlalu sering.');
   const body = await readBody(req, 2048);
   let b; try { b = JSON.parse(body.toString('utf8')); } catch (e) { b = null; }
   const inv = validSlug(slug) ? DB.invitations[slug] : null;
@@ -500,11 +500,14 @@ async function catatHadir(req, res, slug) {
     const dariIp = list.filter(x => x.ip === ip);
     const buang = dariIp.length >= HADIR_MAX_PER_IP ? dariIp : list.length >= HADIR_MAX ? list : null;
     if (buang) list.splice(list.indexOf(buang.reduce((a, x) => (x.akhir < a.akhir ? x : a))), 1);
-    e = { id: b.id, nama, awal: t, akhir: 0, kali: 0, masuk: false };
+    e = { id: b.id, nama, awal: t, akhir: 0, kali: 0, detik: 0, masuk: false };
     list.push(e);
   }
   if (t - e.akhir > 30 * 60000) e.kali++;   // dihitung kunjungan baru setelah jeda 30 menit
   if (nama) e.nama = nama;
+  // lama membuka: tidak boleh melebihi waktu yang benar-benar berlalu, agar tidak bisa digelembungkan
+  const detik = Math.min(60, Math.max(0, Number(b.detik) || 0), (t - e.akhir) / 1000 + 2);
+  e.detik = Math.round(((e.detik || 0) + detik) * 10) / 10;
   e.akhir = t; e.ip = ip; e.masuk = e.masuk || b.masuk === true;
   e.hp = namaPerangkat(String(req.headers['user-agent'] || ''));
   e.layar = /^\d{2,5}x\d{2,5}$/.test(String(b.layar)) ? b.layar : '';

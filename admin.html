@@ -1178,11 +1178,12 @@ function paneAkses(b, inv) {
 }
 
 /* ---------- daftar pengunjung ---------- */
+const lamaTeks = d => { d = Math.round(d || 0); if (d < 60) return d + ' detik'; const m = Math.floor(d / 60); return m < 60 ? m + ' menit' : Math.floor(m / 60) + ' jam ' + (m % 60) + ' menit'; };
 function unduhCsv(nama, rows) {
   // sel yang diawali = + - @ diberi tanda kutip agar tidak dijalankan sebagai rumus oleh Excel
   const sel = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const baris = [['Nama', 'Status', 'Pertama datang', 'Terakhir datang', 'Kunjungan', 'Perangkat', 'Layar', 'IP', 'ID perangkat']]
-    .concat(rows.map(x => [x.nama || '(tanpa nama)', x.masuk ? 'Masuk' : 'Hanya membuka', tglTeks(x.awal), tglTeks(x.akhir), x.kali, x.hp, x.layar, x.ip, x.id]));
+  const baris = [['Nama', 'Status', 'Pertama datang', 'Terakhir datang', 'Kunjungan', 'Lama (menit)', 'Perangkat', 'Layar', 'IP', 'ID perangkat']]
+    .concat(rows.map(x => [x.nama || '(tanpa nama)', x.masuk ? 'Masuk' : 'Hanya membuka', tglTeks(x.awal), tglTeks(x.akhir), x.kali, ((x.detik || 0) / 60).toFixed(1), x.hp, x.layar, x.ip, x.id]));
   const u = URL.createObjectURL(new Blob(['\ufeff' + baris.map(r => r.map(sel).join(',')).join('\r\n')], { type: 'text/csv' }));
   const a = h('a', { href: u, download: nama }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
 }
@@ -1192,9 +1193,10 @@ function paneHadir(b, inv) {
   let semua = [];
   const kit = pagedList({ key: 'hadir:' + inv.slug, perPage: 20, empty: 'Belum ada pengunjung.', text: x => (x.nama || 'tanpa nama') + ' ' + x.ip + ' ' + x.hp,
     filters: [{ id: 'status', label: 'Status', opts: [['', 'Semua'], ['masuk', 'Masuk'], ['buka', 'Hanya membuka']], test: (x, v) => v === 'masuk' ? x.masuk : !x.masuk }],
-    sorts: [['az', 'Nama A–Z', (a, b) => a.nama.localeCompare(b.nama, 'id')], ['awal', 'Datang pertama', (a, b) => a.awal - b.awal]],
+    sorts: [['az', 'Nama A–Z', (a, b) => a.nama.localeCompare(b.nama, 'id')], ['awal', 'Datang pertama', (a, b) => a.awal - b.awal], ['lama', 'Paling lama', (a, b) => (b.detik || 0) - (a.detik || 0)]],
     draw: (box, rows) => rows.forEach(x => box.appendChild(h('div', { class: 'room' },
       h('div', { class: 'row' }, h('span', { class: 'nm' }, x.nama || '(tanpa nama)'), h('span', { class: 'badge ' + (x.masuk ? 'live' : '') }, x.masuk ? 'masuk' : 'hanya membuka')),
+      h('div', null, 'Lama membuka: ', h('b', null, lamaTeks(x.detik))),
       h('div', { class: 'sub' }, tglTeks(x.akhir) + (x.kali > 1 ? ' · ' + x.kali + ' kunjungan, pertama ' + tglTeks(x.awal) : '')),
       h('div', { class: 'sub', style: 'overflow-wrap:anywhere' }, [x.hp, x.layar, 'IP ' + x.ip, 'ID ' + x.id.slice(0, 8)].filter(Boolean).join(' · '))))) });
   async function muat() {

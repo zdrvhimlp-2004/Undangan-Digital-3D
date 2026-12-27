@@ -1,5 +1,5 @@
 /* Mencatat pengunjung undangan (disisipkan server.js ke halaman undangan).
-   Dikirim: nama tamu, ID acak peramban ini, dan ukuran layar. IP, waktu, dan jenis HP dibaca server. */
+   Dikirim: nama tamu, ID acak peramban ini, ukuran layar, dan lama halaman tampil di layar. IP, waktu, dan jenis HP dibaca server. */
 (function () {
   'use strict';
   var m = location.pathname.match(/\/undangan\/([a-z0-9-]+)\//i);
@@ -15,17 +15,31 @@
   var to = '';
   try { to = (new URLSearchParams(location.search).get('to') || '').trim(); } catch (e) { }
   function nama() { var i = document.getElementById('guestName'); return (i && i.value.trim()) || to || ls('uw_name') || ''; }
+  var dipakai = nama();   // nama yang sudah pasti; detak tidak membaca kolom yang sedang diketik
+  var tampil = function () { return document.visibilityState !== 'hidden'; };
+  var sejak = tampil() ? Date.now() : 0;
+  function lama() {   // detik tampil di layar sejak laporan terakhir
+    if (!sejak) return 0;
+    var s = (Date.now() - sejak) / 1000; sejak = Date.now();
+    return Math.min(60, Math.max(0, s));
+  }
   function kirim(masuk) {
     fetch(url, {
       method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: id, nama: nama(), masuk: !!masuk, layar: screen.width + 'x' + screen.height })
+      body: JSON.stringify({ id: id, nama: dipakai, masuk: !!masuk, detik: lama(), layar: screen.width + 'x' + screen.height })
     }).catch(function () { });
   }
   kirim(false);
+  setInterval(function () { if (tampil()) kirim(false); }, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (tampil()) { sejak = Date.now(); return; }
+    kirim(false); sejak = 0;
+  });
+  window.addEventListener('pagehide', function () { if (sejak) kirim(false); sejak = 0; });
   /* "masuk" = tamu benar-benar masuk dunia undangan atau membuka kartunya (bukan sekadar membuka tautan) */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest && e.target.closest('#goBtn,#envLetter');
-    if (b && (b.id === 'envLetter' || nama())) kirim(true);
+    if (b && (b.id === 'envLetter' || nama())) { dipakai = nama(); kirim(true); }
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'guestName' && nama()) kirim(true); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'guestName' && nama()) { dipakai = nama(); kirim(true); } }, true);
 })();
