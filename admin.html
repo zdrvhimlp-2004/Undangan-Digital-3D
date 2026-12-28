@@ -195,7 +195,7 @@ html.lock{overflow:hidden}
   .lk-bar select.sf,.lk-bar .btn{flex:1 1 calc(50% - 6px)}
   .fullv-t{padding:0 12px}.fullv-b{padding:12px 12px 60px}
   /* tab Kelola: semua tab muat satu baris tanpa digeser; ukuran huruf mengecil mengikuti lebar layar */
-  .fullv-t .tabs{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;padding:8px 0}
+  .fullv-t .tabs{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px;padding:8px 0}
   .fullv-t .tabs button{padding:7px clamp(4px,1.6vw,10px);font-size:clamp(9.5px,3vw,12.5px);text-align:center}
   .mask.formm{padding:0}
   .dlg.form{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
@@ -1149,7 +1149,7 @@ function viewDetail(v) {
   const key = inv.slug + '|' + dtab;
   const keepScroll = key === fullKey ? fullScroll : 0; fullKey = key;
   const tabs = h('div', { class: 'tabs' });
-  [['room', 'Room & obrolan'], ['link', 'Kirim & info']].concat(inv.demo ? [] : [['hadir', 'Tamu hadir']], inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : [], inv.demo ? [] : [['akses', USER ? 'Masa aktif & password' : 'Masa aktif & akun']]).forEach(([k, t]) =>
+  [['room', 'Room & obrolan'], ['link', 'Kirim & info']].concat(inv.demo ? [] : [['hadir', 'Tamu hadir'], ['rsvp', 'RSVP'], ['ucapan', 'Buku tamu']], inv.hasConfig && !inv.demo ? [['data', 'Data undangan']] : [], inv.demo ? [] : [['akses', USER ? 'Masa aktif & password' : 'Masa aktif & akun']]).forEach(([k, t]) =>
     tabs.appendChild(h('button', { class: dtab === k ? 'on' : '', onclick: () => { dtab = k; render(); } }, t)));
   const body = h('div');
   const scroller = h('div', { class: 'fullv-b' }, h('div', { class: 'fullv-in' }, body));
@@ -1163,7 +1163,7 @@ function viewDetail(v) {
     h('div', { class: 'fullv-t' }, h('div', { class: 'fullv-in' }, tabs)),
     scroller);
   document.body.appendChild(ov); document.documentElement.classList.add('lock');
-  if (dtab === 'hadir' && !inv.demo) paneHadir(body, inv); else if (dtab === 'akses' && !inv.demo) paneAkses(body, inv); else if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
+  if (dtab === 'hadir' && !inv.demo) paneHadir(body, inv); else if ((dtab === 'rsvp' || dtab === 'ucapan') && !inv.demo) paneKiriman(body, inv, dtab); else if (dtab === 'akses' && !inv.demo) paneAkses(body, inv); else if (dtab === 'room') paneRoom(body, inv); else if (dtab === 'data' && inv.hasConfig && !inv.demo) paneData(body, inv); else paneLink(body, inv);
   scroller.scrollTop = keepScroll;
 }
 let fullScroll = 0;
@@ -1265,6 +1265,46 @@ function unduhCsv(nama, rows) {
     .concat(rows.map(x => [x.nama || '(tanpa nama)', x.masuk ? 'Masuk' : 'Hanya membuka', tglTeks(x.awal), tglTeks(x.akhir), x.kali, ((x.detik || 0) / 60).toFixed(1), x.hp, x.layar, x.ip, x.id]));
   const u = URL.createObjectURL(new Blob(['\ufeff' + baris.map(r => r.map(sel).join(',')).join('\r\n')], { type: 'text/csv' }));
   const a = h('a', { href: u, download: nama }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+}
+/* konfirmasi kehadiran dan buku tamu */
+function unduhTabel(nama, baris) {
+  const sel = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const u = URL.createObjectURL(new Blob(['\ufeff' + baris.map(r => r.map(sel).join(',')).join('\r\n')], { type: 'text/csv' }));
+  const a = h('a', { href: u, download: nama }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+}
+function paneKiriman(b, inv, jenis) {
+  const rsvp = jenis === 'rsvp', judul = rsvp ? 'Konfirmasi kehadiran' : 'Buku tamu';
+  const path = '/invitations/' + inv.slug + '/' + jenis;
+  const ringkas = h('div', { class: 'sub' }, 'Memuat…');
+  const tidak = x => /belum bisa/i.test(x.jawab);
+  let semua = [];
+  const kit = pagedList({ key: jenis + ':' + inv.slug, perPage: 10, pgSelalu: true, empty: rsvp ? 'Belum ada konfirmasi.' : 'Belum ada ucapan.', text: x => x.nama + ' ' + (x.pesan || x.jawab || ''),
+    filters: rsvp ? [{ id: 'jawab', label: 'Jawaban', opts: [['', 'Semua jawaban'], ['hadir', 'Hadir'], ['tidak', 'Tidak hadir']], test: (x, v) => v === 'tidak' ? tidak(x) : !tidak(x) }] : [],
+    sorts: [['az', 'Nama A–Z', (a, b) => a.nama.localeCompare(b.nama, 'id')], ['lama', 'Paling lama dulu', (a, b) => a.waktu - b.waktu]],
+    draw: (box, rows, awal) => rows.forEach((x, n) => box.appendChild(h('div', { class: 'room' },
+      h('div', { class: 'row' }, h('span', { class: 'no' }, (awal + n + 1) + '.'), h('span', { class: 'nm' }, x.nama),
+        rsvp ? h('span', { class: 'badge ' + (tidak(x) ? 'gold' : 'live') }, x.jawab) : null, h('span', { class: 'sp' }),
+        h('button', { class: 'btn sm dng', onclick: () => dlgHapus(rsvp ? 'Hapus konfirmasi?' : 'Hapus ucapan?', 'Dari ' + x.nama + '.', async () => { await api('DELETE', path + '?kunci=' + encodeURIComponent(x.kunci)); await muat(); }) }, 'Hapus')),
+      rsvp ? (x.jumlah ? h('div', null, x.jumlah + ' orang') : null) : h('div', { style: 'overflow-wrap:anywhere' }, x.pesan),
+      h('div', { class: 'sub' }, tglTeks(x.waktu))))) });
+  async function muat() {
+    const r = await api('GET', path); semua = r.daftar;
+    const datang = semua.filter(x => !tidak(x));
+    // jumlah orang: yang tidak mengisi angka dihitung 1
+    ringkas.textContent = rsvp ? datang.length + ' hadir (' + datang.reduce((a, x) => a + (x.jumlah || 1), 0) + ' orang) · ' + (semua.length - datang.length) + ' tidak bisa hadir'
+      : semua.length + ' ucapan';
+    kit.set(semua);
+  }
+  const csv = () => unduhTabel(jenis + '-' + inv.slug + '.csv', [rsvp ? ['Nama', 'Jawaban', 'Jumlah orang', 'Waktu'] : ['Nama', 'Ucapan', 'Waktu']]
+    .concat(semua.map(x => rsvp ? [x.nama, x.jawab, x.jumlah || '', tglTeks(x.waktu)] : [x.nama, x.pesan, tglTeks(x.waktu)])));
+  b.appendChild(h('div', { class: 'card' },
+    h('h3', null, judul), ringkas,
+    h('div', { class: 'row end', style: 'margin-top:10px' },
+      h('button', { class: 'btn sm', onclick: act(muat) }, 'Muat ulang'),
+      h('button', { class: 'btn sm', onclick: () => semua.length ? dlgYa('Unduh ' + judul.toLowerCase() + '?', semua.length + ' data akan disimpan sebagai file CSV di perangkat ini.', 'Unduh', csv, 'pri') : toast('Belum ada data.', true) }, 'Unduh CSV'),
+      h('button', { class: 'btn sm dng', onclick: () => dlgHapus('Kosongkan ' + judul.toLowerCase() + '?', 'Semua data di daftar ini akan dihapus dan tidak bisa dikembalikan.', async () => { await api('DELETE', path); await muat(); }) }, 'Kosongkan')),
+    kit.bar, kit.pgTop, kit.box, kit.pg));
+  muat().catch(e => { ringkas.textContent = e.message; });
 }
 function paneHadir(b, inv) {
   const path = '/invitations/' + inv.slug + '/hadir';
@@ -1450,6 +1490,17 @@ function viewSettings(v) {
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Alamat undangan'), h('div', { class: 'sub' }, 'Letak nama undangan (slug) pada tautan yang dibagikan.'),
     h('label', { class: 'f' }, 'Letak slug'), posisi, isiDepan,
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: () => dlgYa('Ubah alamat undangan?', posisi.value === 'depan' ? 'Tautan yang dibagikan akan berbentuk nama.' + (domain.value.trim() || 'domainmu.com') + '. Pastikan DNS dan SSL wildcard sudah siap.' : 'Tautan yang dibagikan akan memakai /undangan/nama/.', 'Simpan', async () => { await api('PUT', '/settings', { alamat: { mode: posisi.value, domain: domain.value } }); toast('Tersimpan.'); await reload(); }, 'pri') }, 'Simpan'))));
+  const unduhCadangan = async () => {
+    const r = await fetch(API + '/cadangan', { credentials: 'same-origin' });
+    if (!r.ok) throw new Error('Gagal membuat cadangan (' + r.status + ').');
+    const u = URL.createObjectURL(await r.blob());
+    const a = h('a', { href: u, download: (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [0, 'cadangan.zip'])[1] });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+  };
+  const cadangan = h('div', { class: 'card' }, h('h3', null, 'Cadangan data'),
+    h('div', { class: 'sub' }, 'Satu file ZIP berisi semua undangan, akun, daftar tamu, RSVP, dan buku tamu. Simpan di tempat aman, dan unduh ulang secara berkala.'),
+    h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: () => dlgYa('Unduh cadangan?', 'File ini memuat data pribadi tamu dan akun (password tersimpan teracak). Jangan dibagikan ke siapa pun.', 'Unduh', unduhCadangan, 'pri') }, 'Unduh cadangan')));
+  v.appendChild(cadangan);
   v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Kontak penjual (landing page)'), h('div', { class: 'sub' }, 'Nomor WhatsApp untuk tombol "Hubungi penjual".'),
     h('label', { class: 'f' }, 'Nomor WhatsApp'), wa,
     h('div', { class: 'row end', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: act(async () => { const r = await api('PUT', '/settings', { whatsapp: wa.value }); S.settings = r.settings; wa.value = r.settings.whatsapp; toast('Nomor disimpan: ' + r.settings.whatsapp); }) }, 'Simpan'))));

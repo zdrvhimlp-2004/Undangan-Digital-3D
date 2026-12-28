@@ -20,11 +20,12 @@
     mail: 'M3 6h18v12H3zM3 7l9 7 9-7', layers: 'M12 3 2 8l10 5 10-5zM2 13l10 5 10-5',
     gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
     stop: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12',
+    book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7M8 11h5',
     dot: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'
   };
   // urutan penting: aturan yang lebih khusus di atas
   const ATURAN = [
-    [/^×$/, 'x'], [/^Tutup semua/, 'up'], [/^Buka semua/, 'down'], [/^Tutup room/, 'stop'],
+    [/^×$/, 'x'], [/^RSVP/, 'check'], [/^Buku tamu/, 'book'], [/^Tutup semua/, 'up'], [/^Buka semua/, 'down'], [/^Tutup room/, 'stop'],
     [/^(Undangan)$/, 'mail'], [/^Template$/, 'layers'], [/^Pengaturan$/, 'gear'],
     [/^Room/, 'chat'], [/^Kirim &/, 'send'], [/^Tamu hadir/, 'users'], [/^Data undangan/, 'file'], [/^Masa aktif &/, 'calendar'],
     [/^Simpan/, 'save'], [/^Ganti password/, 'key'], [/^Masuk/, 'login'], [/^Keluarkan/, 'userx'], [/^Keluar/, 'logout'],

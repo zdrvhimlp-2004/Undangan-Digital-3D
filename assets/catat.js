@@ -1,4 +1,4 @@
-/* Mencatat pengunjung undangan (disisipkan server.js ke halaman undangan).
+/* Mencatat pengunjung undangan (disisipkan server.js ke halaman undangan), juga konfirmasi kehadiran dan buku tamu.
    Dikirim: nama tamu, ID acak peramban ini, ukuran layar, dan lama halaman tampil di layar. IP, waktu, dan jenis HP dibaca server. */
 (function () {
   'use strict';
@@ -44,4 +44,22 @@
     if (b && (b.id === 'envLetter' || nama())) { dipakai = nama(); kirim(true); }
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'guestName' && nama()) { dipakai = nama(); kirim(true); } }, true);
+
+  /* RSVP dan ucapan disimpan juga di server, agar terlihat oleh pemilik. Dibaca pada fase tangkap, sebelum kolomnya dikosongkan game. */
+  var ambil = function (i) { var x = document.getElementById(i); return x ? x.value.trim() : ''; };
+  function setor(jenis, isi) {
+    isi.id = id;
+    fetch('/api/' + jenis + '/' + slug.toLowerCase(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(isi), keepalive: true }).catch(function () { });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#rsvSend,#rsvCopy,#gbSave') : null;
+    if (!t) return;
+    if (t.id === 'gbSave') {
+      var n = ambil('gbName'), m = ambil('gbMsg');
+      if (n && m) setor('ucapan', { nama: n, pesan: m });
+      return;
+    }
+    var pilih = document.querySelector('#rsvOpts button.sel');
+    if (pilih) setor('rsvp', { nama: (window.W && window.W.guest) || nama(), jawab: pilih.getAttribute('data-v'), jumlah: ambil('rsvPax') });
+  }, true);
 })();

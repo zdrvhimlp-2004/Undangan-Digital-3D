@@ -258,3 +258,14 @@ Daftar Room, Tamu hadir, dan Kirim ke siapa juga bernomor, rapat, dan bernomor h
 
 Hapus (undangan, template, daftar tamu, audio, sprite) meminta mengetik `hapus`. Keluar, unduh CSV, kembalikan ke
 bawaan, tutup room, keluarkan tamu, ganti password, simpan akun pemilik, dan ubah letak slug meminta konfirmasi.
+
+## RSVP dan buku tamu
+
+Konfirmasi kehadiran (saat tamu menekan "Kirim lewat WhatsApp" atau "Salin pesan") dan ucapan buku tamu juga disimpan di
+server, di tab **RSVP** dan **Buku tamu** pada Kelola undangan (admin dan pemilik). Bisa dicari, diunduh CSV, dan dihapus.
+Demo template tidak dicatat.
+
+## Cadangan data
+
+**Pengaturan > Cadangan data > Unduh cadangan** menghasilkan satu ZIP berisi `data/` dan `undangan/`. Untuk memulihkan:
+hentikan server, ekstrak ZIP di folder aplikasi (menimpa `data/` dan `undangan/`), lalu jalankan lagi.

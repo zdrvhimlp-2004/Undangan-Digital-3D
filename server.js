@@ -546,6 +546,126 @@ async function catatHadir(req, res, slug) {
 setInterval(() => { const t = now(); for (const [k, v] of hadirHits) if (v.reset < t) hadirHits.delete(k); }, 60000);
 
 /* ====================================================================
+ *  KIRIMAN TAMU: konfirmasi kehadiran (RSVP) dan buku tamu
+ *  data/rsvp/<slug>.json dan data/ucapan/<slug>.json
+ * ==================================================================== */
+const KIRIMAN_MAX = { rsvp: 2000, ucapan: 1000 };
+const KIRIMAN_MAX_PER_IP = 100;
+const JAWABAN = ['Insya Allah hadir', 'Hadir bersama keluarga', 'Mohon maaf, belum bisa hadir'];
+const kirimanCache = new Map(), kirimanHits = new Map();
+const kirimanFile = (jenis, slug) => path.join(path.dirname(DATA_FILE), jenis, slug + '.json');
+function kirimanList(jenis, slug) {
+  const k = jenis + '/' + slug;
+  let a = kirimanCache.get(k);
+  if (!a) {
+    try { a = JSON.parse(fs.readFileSync(kirimanFile(jenis, slug), 'utf8')); }
+    catch (e) { if (e.code !== 'ENOENT') { console.error('Gagal membaca ' + k + ':', e.message); throw httpErr(500, 'Data tidak terbaca.'); } }
+    if (!Array.isArray(a)) a = [];
+    kirimanCache.set(k, a);
+  }
+  return a;
+}
+/* langsung ditulis: tamu tidak boleh kehilangan konfirmasinya bila server dimatikan */
+function kirimanSimpan(jenis, slug) {
+  const f = kirimanFile(jenis, slug);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f + '.tmp', JSON.stringify(kirimanList(jenis, slug)));
+  fs.renameSync(f + '.tmp', f);
+}
+function kirimanHapus(jenis, slug) { kirimanCache.delete(jenis + '/' + slug); rmrf(kirimanFile(jenis, slug)); }
+async function terimaKiriman(req, res, jenis, slug) {
+  if (req.method !== 'POST' || !/^application\/json/.test(String(req.headers['content-type'] || ''))) throw httpErr(405, 'Method not allowed');
+  const ip = clientIp(req).slice(0, 60), t = now();
+  const hit = kirimanHits.get(ip) || { n: 0, reset: t + 60000 };
+  if (hit.reset < t) { hit.n = 0; hit.reset = t + 60000; }
+  kirimanHits.set(ip, hit);
+  if (++hit.n > 60) throw httpErr(429, 'Terlalu sering.');
+  const body = await readBody(req, 4096);
+  let b; try { b = JSON.parse(body.toString('utf8')); } catch (e) { b = null; }
+  if (!b || !/^[a-f0-9]{24}$/.test(String(b.id))) throw httpErr(400, 'Data tidak valid.');
+  const inv = validSlug(slug) ? DB.invitations[slug] : null;
+  if (!inv || inv.demo || !terbuka(inv, 'aktif')) return json(res, 200, { ok: true, dicatat: false });
+  const nama = cleanText(b.nama, 40) || '(tanpa nama)';
+  const list = kirimanList(jenis, slug);
+  let e;
+  if (jenis === 'rsvp') {
+    if (!JAWABAN.includes(b.jawab)) throw httpErr(400, 'Pilihan konfirmasi tidak dikenal.');
+    // satu tamu (peramban + nama) satu konfirmasi: yang terbaru menggantikan
+    e = list.find(x => x.id === b.id && x.nama.toLowerCase() === nama.toLowerCase());
+    if (!e) e = { kunci: rid(6), id: b.id, nama };
+    else list.splice(list.indexOf(e), 1);
+    e.jawab = b.jawab;
+    e.jumlah = b.jawab === JAWABAN[2] ? 0 : Math.min(10, Math.max(0, parseInt(b.jumlah, 10) || 0));
+  } else {
+    const pesan = cleanText(b.pesan, 240);
+    if (!pesan) throw httpErr(400, 'Ucapan kosong.');
+    if (list.some(x => x.id === b.id && x.nama === nama && x.pesan === pesan)) return json(res, 200, { ok: true, dicatat: true });
+    e = { kunci: rid(6), id: b.id, nama, pesan };
+  }
+  e.waktu = t; e.ip = ip;
+  // penuh: buang yang terlama, dari pengirim yang sama lebih dulu agar satu sumber tidak menggusur yang lain
+  const dariIp = list.filter(x => x.ip === ip);
+  if (dariIp.length >= KIRIMAN_MAX_PER_IP) list.splice(list.indexOf(dariIp[0]), 1);
+  else if (list.length >= KIRIMAN_MAX[jenis]) list.shift();
+  list.push(e);
+  kirimanSimpan(jenis, slug);
+  return json(res, 200, { ok: true, dicatat: true });
+}
+setInterval(() => { const t = now(); for (const [k, v] of kirimanHits) if (v.reset < t) kirimanHits.delete(k); }, 60000);
+
+/* ====================================================================
+ *  CADANGAN: seluruh data dan folder undangan dalam satu ZIP
+ * ==================================================================== */
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function daftarFile(dir, nama, out) {
+  let isi = [];
+  try { isi = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { if (e.code !== 'ENOENT') throw e; return out; }
+  for (const d of isi) {
+    const f = path.join(dir, d.name), n = nama + '/' + d.name;
+    if (d.isDirectory()) daftarFile(f, n, out);
+    else if (d.isFile() && !d.name.endsWith('.tmp')) out.push([f, n]);   // symlink dilewati
+  }
+  return out;
+}
+async function kirimCadangan(res) {
+  saveNow(); hadirFlush();
+  const dir = path.dirname(DATA_FILE);
+  const files = [];
+  if (isFile(DATA_FILE)) files.push([DATA_FILE, 'data/data.json']);
+  for (const k of ['hadir', 'rsvp', 'ucapan']) daftarFile(path.join(dir, k), 'data/' + k, files);
+  daftarFile(INVITES_DIR, 'undangan', files);
+  if (files.length > 65000) throw httpErr(400, 'Terlalu banyak file untuk satu ZIP. Salin folder data/ dan undangan/ langsung dari server.');
+  const d = new Date(), tgl = d.toISOString().slice(0, 10);
+  const dosT = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosD = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  res.writeHead(200, Object.assign({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="cadangan-undangan-' + tgl + '.zip"', 'Cache-Control': 'no-store' }, SEC));
+  const pusat = [];
+  let posisi = 0;
+  const tulis = async buf => {
+    posisi += buf.length;
+    if (posisi > 0xfffffff0) throw new Error('Cadangan melebihi 4 GB.');
+    if (res.destroyed) throw new Error('Unduhan dibatalkan.');
+    if (!res.write(buf)) await new Promise(ok => { const lanjut = () => { res.off('drain', lanjut); res.off('close', lanjut); ok(); }; res.on('drain', lanjut); res.on('close', lanjut); });
+  };
+  for (const [file, nama] of files) {
+    let data;
+    try { data = fs.readFileSync(file); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }   // terhapus di tengah jalan
+    const padat = zlib.deflateRawSync(data), n = Buffer.from(nama, 'utf8'), crc = crc32(data), awal = posisi;
+    const lok = Buffer.alloc(30);
+    lok.writeUInt32LE(0x04034b50, 0); lok.writeUInt16LE(20, 4); lok.writeUInt16LE(0x800, 6); lok.writeUInt16LE(8, 8);
+    lok.writeUInt16LE(dosT, 10); lok.writeUInt16LE(dosD, 12); lok.writeUInt32LE(crc, 14); lok.writeUInt32LE(padat.length, 18); lok.writeUInt32LE(data.length, 22); lok.writeUInt16LE(n.length, 26);
+    await tulis(Buffer.concat([lok, n, padat]));
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); lok.copy(c, 6, 4, 30); c.writeUInt32LE(awal, 42);
+    pusat.push(Buffer.concat([c, n]));
+  }
+  const cd = Buffer.concat(pusat), akhir = Buffer.alloc(22);
+  akhir.writeUInt32LE(0x06054b50, 0); akhir.writeUInt16LE(pusat.length, 8); akhir.writeUInt16LE(pusat.length, 10); akhir.writeUInt32LE(cd.length, 12); akhir.writeUInt32LE(posisi, 16);
+  await tulis(Buffer.concat([cd, akhir]));
+  res.end();
+}
+
+/* ====================================================================
  *  ROOM (memori): pemain, chat, posisi
  * ==================================================================== */
 const live = new Map();   // slug -> Map(roomId -> room)
@@ -1152,6 +1272,7 @@ function removeInvitation(inv) {
   delete DB.rooms[inv.slug];
   delete DB.invitations[inv.slug];
   hadirHapus(inv.slug);
+  kirimanHapus('rsvp', inv.slug); kirimanHapus('ucapan', inv.slug);
   save();
 }
 
@@ -1287,6 +1408,21 @@ async function apiInvite(req, res, u, p, owner) {
     const inv = mustInv(m[1]);
     if (method === 'GET') return done(json(res, 200, { ok: true, max: HADIR_MAX, hadir: hadirList(inv.slug).slice().sort((a, b) => b.akhir - a.akhir) }));
     if (method === 'DELETE') { hadirHapus(inv.slug); return done(json(res, 200, { ok: true })); }
+  }
+
+  /* ---------- RSVP dan buku tamu ---------- */
+  if ((m = p.match(/^\/invitations\/([a-z0-9-]+)\/(rsvp|ucapan)$/))) {
+    const inv = mustInv(m[1]), jenis = m[2];
+    if (method === 'GET') return done(json(res, 200, { ok: true, daftar: kirimanList(jenis, inv.slug).slice().reverse().map(({ id, ip, ...x }) => x) }));
+    if (method === 'DELETE') {
+      const kunci = u.searchParams.get('kunci');
+      if (!kunci) kirimanHapus(jenis, inv.slug);
+      else {
+        const list = kirimanList(jenis, inv.slug), i = list.findIndex(x => x.kunci === kunci);
+        if (i >= 0) { list.splice(i, 1); kirimanSimpan(jenis, inv.slug); }
+      }
+      return done(json(res, 200, { ok: true }));
+    }
   }
 
   /* ---------- room ---------- */
@@ -1534,6 +1670,7 @@ async function apiAdmin(req, res, u) {
     const inv = newInvitation(slug, u.searchParams.get('title') || slug, null);
     return json(res, 200, { ok: true, files: n, invitation: invAdmin(inv) });
   }
+  if (p === '/cadangan' && method === 'GET') return await kirimCadangan(res);
   if (await apiInvite(req, res, u, p, false)) return;
 
   throw httpErr(404, 'Endpoint tidak ditemukan.');
@@ -1547,6 +1684,8 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname.startsWith('/api/admin/') || u.pathname === '/api/admin') return await apiAdmin(req, res, u);
     if (u.pathname.startsWith('/api/user/')) return await apiUser(req, res, u);
+    const kiriman = u.pathname.match(/^\/api\/(rsvp|ucapan)\/([^/]+)$/);
+    if (kiriman) return await terimaKiriman(req, res, kiriman[1], kiriman[2]);
     if (u.pathname.startsWith('/api/hadir/')) return await catatHadir(req, res, u.pathname.slice('/api/hadir/'.length));
     if (u.pathname.startsWith('/api/')) return apiPublic(req, res, u);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
