@@ -80,8 +80,12 @@ main{max-width:1060px;margin:0 auto;padding:18px 16px 70px}
 .btn.tg{background:var(--card)}
 .btn.tg:hover{background:var(--card);border-color:var(--gold)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-label.f{display:block;font:600 12px var(--ui);color:var(--mute);margin:10px 0 3px}
+label.f{display:block;font:600 12px var(--ui);color:var(--mute);margin:8px 0 3px}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=url],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 14px var(--ui);padding:9px 11px;outline:none}
+/* isian satu baris: pendek, dan selebar ruang yang tersedia */
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=url],select{height:36px;min-width:0;padding:0 10px;font-size:14px;border-radius:9px}
+input[type=range]{display:block;width:100%;height:24px;margin:0;accent-color:var(--gold)}
+input[type=file]{width:100%}
 input:focus,select:focus,textarea:focus{border-color:var(--gold)}
 textarea{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;resize:vertical;white-space:pre}
 /* pemilih warna amplop pembuka */
