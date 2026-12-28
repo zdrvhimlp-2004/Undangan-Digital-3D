@@ -573,8 +573,39 @@ function extrasEditor(data, ta, err, onChange, slug) {
     cb.addEventListener('change', () => { if (!isObj('baca')) data.baca = {}; data.baca.aktif = cb.checked; touch(); });
     el.appendChild(h('h3', null, 'Teks dibacakan'));
     el.appendChild(h('label', { class: 'chk' }, cb, 'Bacakan teks untuk tamu (percakapan warga dan kartu undangan)'));
-    el.appendChild(h('div', { class: 'sub', style: 'margin:-2px 0 8px 26px' }, 'Huruf Latin dibaca dengan suara Indonesia, huruf Arab dengan suara Arab. Memakai suara bawaan perangkat tamu, jadi mutunya berbeda tiap HP.'));
-    syncs.push(() => { cb.checked = !!(isObj('baca') && data.baca.aktif); });
+    el.appendChild(h('div', { class: 'sub', style: 'margin:-2px 0 8px 26px' }, 'Huruf Arab selalu dibaca dengan suara Arab. Memakai suara bawaan perangkat tamu, jadi mutunya berbeda tiap HP.'));
+    const set = (k, v) => { if (!isObj('baca')) data.baca = {}; data.baca[k] = v; touch(); };
+    const BHS = [['id-ID', 'Indonesia'], ['en-US', 'Inggris (Amerika)'], ['en-GB', 'Inggris (Britania)'], ['ms-MY', 'Melayu'], ['jv-ID', 'Jawa'], ['su-ID', 'Sunda']];
+    const bhs = () => String((isObj('baca') && data.baca.bahasa) || 'id-ID');
+    const pilih = h('select', { 'aria-label': 'Bahasa teks Latin' }, BHS.concat([['', 'Lainnya (isi kode bahasa)']]).map(([k, l]) => h('option', { value: k }, l)));
+    const lain = h('input', { type: 'text', 'aria-label': 'Kode bahasa', placeholder: 'mis. tr-TR, fr-FR, ja-JP', maxlength: '20', autocapitalize: 'off', spellcheck: 'false' });
+    const laju = h('input', { type: 'range', min: '0.5', max: '2', step: '0.1', 'aria-label': 'Kecepatan baca' });
+    const angka = h('b');
+    const lajuKini = () => Math.min(2, Math.max(0.5, Number(isObj('baca') && data.baca.kecepatan) || 1));
+    const tampil = () => {
+      const kenal = BHS.some(x => x[0] === bhs());
+      pilih.value = kenal ? bhs() : ''; lain.classList.toggle('hide', kenal); if (!kenal && lain.value !== bhs().trim()) lain.value = bhs().trim();
+      laju.value = lajuKini(); angka.textContent = lajuKini().toFixed(1) + '×';
+    };
+    pilih.addEventListener('change', () => { set('bahasa', pilih.value || ' '); tampil(); if (!pilih.value) { lain.value = ''; lain.focus(); } });
+    lain.addEventListener('input', () => set('bahasa', lain.value.trim() || ' '));
+    laju.addEventListener('input', () => { set('kecepatan', Number(laju.value)); tampil(); });
+    const coba = h('button', { type: 'button', class: 'btn sm', onclick: () => {
+      const s = window.speechSynthesis; if (!s) return toast('Peramban ini tidak bisa membacakan teks.', true);
+      const lang = bhs().trim() || 'id-ID', pokok = lang.toLowerCase().split('-')[0];
+      const contoh = pokok === 'en' ? 'Welcome, we are so happy that you could join our wedding.' : pokok === 'id' ? 'Selamat datang, terima kasih sudah hadir di acara pernikahan kami.' : 'Salman & Salma. 1, 2, 3.';
+      const u = new SpeechSynthesisUtterance(contoh); u.lang = lang; u.rate = lajuKini();
+      const v = s.getVoices().find(x => x.lang.toLowerCase().replace(/_/g, '-').replace(/^in-/, 'id-').startsWith(pokok));
+      if (v) u.voice = v; else if (s.getVoices().length) toast('Perangkat ini tidak punya suara untuk bahasa "' + lang + '".', true);
+      s.cancel(); s.speak(u);
+    } }, 'Coba suara');
+    el.appendChild(h('label', { class: 'f' }, 'Bahasa untuk huruf Latin'));
+    el.appendChild(pilih); el.appendChild(lain);
+    el.appendChild(h('label', { class: 'f' }, 'Kecepatan baca: ', angka));
+    el.appendChild(laju);
+    el.appendChild(h('div', { class: 'row end', style: 'margin:6px 0 8px' }, coba));
+    tampil();
+    syncs.push(() => { cb.checked = !!(isObj('baca') && data.baca.aktif); tampil(); });
   }
   if (isObj('sinematik')) {
     any = true;

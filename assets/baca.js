@@ -1,9 +1,18 @@
 /* Teks dibacakan: percakapan warga dan kartu undangan dibaca dengan suara bawaan peramban.
-   Huruf Latin dibaca dalam bahasa Indonesia, huruf Arab dalam bahasa Arab (per potongan, jadi boleh bercampur).
-   Diaktifkan per undangan lewat config.js: baca: { aktif: true }. */
+   Huruf Arab dibaca dalam bahasa Arab; huruf Latin memakai bahasa yang dipilih (bawaan Indonesia) karena dari
+   hurufnya saja bahasa Indonesia dan Inggris tidak bisa dibedakan. Boleh bercampur, dibaca per potongan.
+   Diatur per undangan lewat config.js: baca: { aktif: true, bahasa: 'id-ID', kecepatan: 1 }. */
 (() => {
   const synth = window.speechSynthesis, cfg = window.UNDANGAN && window.UNDANGAN.baca;
   if (!synth || !window.SpeechSynthesisUtterance || !(cfg && cfg.aktif)) return;
+  const LATIN_BHS = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(cfg.bahasa || '') ? cfg.bahasa : 'id-ID';
+  const LAJU = Math.min(2, Math.max(0.5, Number(cfg.kecepatan) || 1));
+  // sebagian HP Android masih menyebut bahasa Indonesia "in" (kode lama), bukan "id"
+  const kode = l => String(l).toLowerCase().replace(/_/g, '-').replace(/^in(?=-|$)/, 'id');
+  function pilihSuara(daftar, lang) {
+    const mau = kode(lang), pokok = mau.split('-')[0];
+    return daftar.find(x => kode(x.lang) === mau) || daftar.find(x => kode(x.lang).split('-')[0] === pokok);
+  }
   const ARAB = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/, LATIN = /[A-Za-z\u00C0-\u024F]/;
 
   /* pecah teks menurut aksara; angka dan tanda baca ikut potongan yang sedang berjalan */
@@ -27,9 +36,9 @@
     const suara = synth.getVoices();
     potong(teks).forEach(([b, t]) => {
       const u = new SpeechSynthesisUtterance(t);
-      u.lang = b === 'ar' ? 'ar-SA' : 'id-ID';
-      const v = suara.find(x => x.lang.toLowerCase().replace('_', '-').startsWith(b)); if (v) u.voice = v;
-      u.rate = b === 'ar' ? 0.85 : 1;
+      u.lang = b === 'ar' ? 'ar-SA' : LATIN_BHS;
+      const v = pilihSuara(suara, u.lang); if (v) u.voice = v;
+      u.rate = b === 'ar' ? LAJU * 0.85 : LAJU;   // Arab dibaca sedikit lebih pelan
       synth.speak(u);
     });
   }

@@ -233,8 +233,9 @@ pindah otomatis, kick, tutup), dan klien browser dua sampai tiga tamu sudah diuj
 ## Teks dibacakan
 
 Di **Data undangan > Teks dibacakan** (juga saat membuat undangan dari template) bisa diaktifkan pembacaan percakapan
-warga dan kartu undangan (`assets/baca.js`, `baca: { aktif: true }` di `config.js`). Huruf Latin dibaca dengan suara
-`id-ID`, huruf Arab dengan `ar-SA`. Suaranya bawaan perangkat tamu: bila perangkat tidak punya suara Arab, bagian itu
+warga dan kartu undangan (`assets/baca.js`, `baca: { aktif: true }` di `config.js`). Huruf Arab dibaca dengan
+suara `ar-SA`. Bahasa untuk huruf Latin dipilih sendiri (`bahasa`, bawaan `id-ID`; dari hurufnya saja Indonesia dan
+Inggris tidak bisa dibedakan) dan kecepatannya bisa diatur 0,5 sampai 2 (`kecepatan`). Suaranya bawaan perangkat tamu: bila perangkat tidak punya suara Arab, bagian itu
 bisa terlewat. Tombol suara di dalam undangan juga mematikan pembacaan.
 
 ## Daftar undangan di admin

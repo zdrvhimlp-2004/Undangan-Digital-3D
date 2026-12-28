@@ -67,9 +67,10 @@ window.UNDANGAN = {
      Pilihan: 'putih', 'biru' (biru muda), 'pink', 'hijau', 'krem', 'lavender',
      atau kode warna sendiri, misalnya '#cfe8ff'. */
   /* ---------- teks dibacakan ----------
-     aktif: true = percakapan warga dan kartu undangan dibacakan (huruf Latin: suara Indonesia, huruf Arab: suara Arab).
+     aktif: true = percakapan warga dan kartu undangan dibacakan. Huruf Arab selalu dengan suara Arab.
+     bahasa: bahasa untuk huruf Latin ('id-ID' Indonesia, 'en-US' Inggris, dll). kecepatan: 0.5 (pelan) - 2 (cepat).
      Bisa diubah di admin: Undangan > Data > Teks dibacakan. */
-  baca: { aktif: false },
+  baca: { aktif: false, bahasa: 'id-ID', kecepatan: 1 },
 
   tema: { amplop: 'putih' },
 

@@ -69,9 +69,10 @@ window.UNDANGAN = {
      font: satu keluarga font untuk SEMUA tulisan (kartu, tombol, judul, papan di dunia 3D). Bawaan 'Poppins'. Pilihan: Poppins, Inter, Montserrat,
      Nunito, DM Sans, Raleway, Quicksand, Playfair Display, Lora, Cormorant Garamond (lebih mudah lewat admin: Undangan > Data > Font). */
   /* ---------- teks dibacakan ----------
-     aktif: true = percakapan warga dan kartu undangan dibacakan (huruf Latin: suara Indonesia, huruf Arab: suara Arab).
+     aktif: true = percakapan warga dan kartu undangan dibacakan. Huruf Arab selalu dengan suara Arab.
+     bahasa: bahasa untuk huruf Latin ('id-ID' Indonesia, 'en-US' Inggris, dll). kecepatan: 0.5 (pelan) - 2 (cepat).
      Bisa diubah di admin: Undangan > Data > Teks dibacakan. */
-  baca: { aktif: false },
+  baca: { aktif: false, bahasa: 'id-ID', kecepatan: 1 },
 
   tema: { amplop: 'putih', font: 'Poppins' },
 

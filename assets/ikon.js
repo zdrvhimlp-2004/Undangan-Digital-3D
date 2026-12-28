@@ -30,7 +30,7 @@
     [/^Simpan/, 'save'], [/^Ganti password/, 'key'], [/^Masuk/, 'login'], [/^Keluarkan/, 'userx'], [/^Keluar/, 'logout'],
     [/^Kembalikan|^Atur ulang/, 'undo'], [/^Kembali/, 'back'], [/^Muat ulang/, 'refresh'], [/Unduh/, 'download'], [/Unggah|Mengunggah/, 'upload'],
     [/^Gandakan/, 'copy'], [/^Buat|^Tambah/, 'plus'], [/^Kirim|^Pesan|WhatsApp/, 'send'], [/^Salin/, 'copy'], [/^(Hapus|Kosongkan)/, 'trash'],
-    [/^Kelola/, 'sliders'], [/^Buka/, 'open'], [/^(Tutup|Batal)/, 'x'], [/^Selesai/, 'check'], [/demo/i, 'play']
+    [/^Kelola/, 'sliders'], [/^Buka/, 'open'], [/^(Tutup|Batal)/, 'x'], [/^Selesai/, 'check'], [/demo|^Coba/i, 'play']
   ];
   const svg = nama => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
