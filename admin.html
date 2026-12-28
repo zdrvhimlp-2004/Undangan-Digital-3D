@@ -1282,10 +1282,9 @@ function paneKiriman(b, inv, jenis) {
     filters: rsvp ? [{ id: 'jawab', label: 'Jawaban', opts: [['', 'Semua jawaban'], ['hadir', 'Hadir'], ['tidak', 'Tidak hadir']], test: (x, v) => v === 'tidak' ? tidak(x) : !tidak(x) }] : [],
     sorts: [['az', 'Nama A–Z', (a, b) => a.nama.localeCompare(b.nama, 'id')], ['lama', 'Paling lama dulu', (a, b) => a.waktu - b.waktu]],
     draw: (box, rows, awal) => rows.forEach((x, n) => box.appendChild(h('div', { class: 'room' },
-      h('div', { class: 'row' }, h('span', { class: 'no' }, (awal + n + 1) + '.'), h('span', { class: 'nm' }, x.nama),
-        rsvp ? h('span', { class: 'badge ' + (tidak(x) ? 'gold' : 'live') }, x.jawab) : null, h('span', { class: 'sp' }),
+      h('div', { class: 'row' }, h('span', { class: 'no' }, (awal + n + 1) + '.'), h('span', { class: 'nm', style: 'flex:1;min-width:0;overflow-wrap:anywhere' }, x.nama),
         h('button', { class: 'btn sm dng', onclick: () => dlgHapus(rsvp ? 'Hapus konfirmasi?' : 'Hapus ucapan?', 'Dari ' + x.nama + '.', async () => { await api('DELETE', path + '?kunci=' + encodeURIComponent(x.kunci)); await muat(); }) }, 'Hapus')),
-      rsvp ? (x.jumlah ? h('div', null, x.jumlah + ' orang') : null) : h('div', { style: 'overflow-wrap:anywhere' }, x.pesan),
+      rsvp ? h('div', { style: 'margin-top:6px' }, h('span', { class: 'badge ' + (tidak(x) ? 'gold' : 'live') }, x.jawab), x.jumlah ? ' ' + x.jumlah + ' orang' : '') : h('div', { style: 'overflow-wrap:anywhere' }, x.pesan),
       h('div', { class: 'sub' }, tglTeks(x.waktu))))) });
   async function muat() {
     const r = await api('GET', path); semua = r.daftar;
